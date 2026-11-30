@@ -1,9 +1,9 @@
 /* =========================================================
    Chat 聊天详情页 (apps/chat-details.js)
    - 拦截 #ctRoomMoreBtn，不改动 apps/chat.js
-   - 聊天界面设定：优先以主题为主，想改的再单独改；「显示头像」开关与主题完全独立
-   - 修复 isPureDefaultTheme 判断（涵盖头像形状/大小、气泡缩放/字体/字号/文字配色）
-   - 保护 .is-typing 状态，不覆盖顶部「对方正在输入中…」
+   - 聊天界面设定：两列主题卡片（默认 / 微信 / 已保存主题），皮肤仅作用于聊天室内
+   - 皮肤切换机制：进聊天室挂载 body.ct-skin-default / body.ct-skin-wechat，退出即清除
+   - 「显示头像」开关独立于主题；保护 .is-typing 状态
    ========================================================= */
 (function () {
     const SETTINGS_KEY = 'chat_thread_settings_v1';
@@ -107,27 +107,19 @@
 
     /* ---------------- iOS Safari 键盘防遮挡与防卡死 ---------------- */
     function isCtdInput(el) {
-        if (!el) return false;
-        if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return false;
+        if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
         if (el.type === 'color' || el.type === 'range') return false;
         return Boolean(el.closest('#ctDetailsOverlay, .ctd-sheet-backdrop, .ctd-modal-backdrop'));
     }
     function syncViewportForKeyboard() {
-        const vv = window.visualViewport;
-        const h = vv ? vv.height : window.innerHeight;
+        const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
         const isKb = vv ? (window.innerHeight - vv.height > 90) : false;
         if (activeInputEl && isKb) {
             window.scrollTo(0, 0);
-            if (overlayEl && overlayEl.classList.contains('open')) {
-                overlayEl.style.top = '0px'; overlayEl.style.bottom = 'auto'; overlayEl.style.height = h + 'px';
-            }
-            document.querySelectorAll('.ctd-sheet-backdrop.open, .ctd-modal-backdrop.open').forEach(el => {
-                el.style.top = '0px'; el.style.height = h + 'px';
-            });
+            if (overlayEl && overlayEl.classList.contains('open')) { overlayEl.style.top = '0px'; overlayEl.style.bottom = 'auto'; overlayEl.style.height = h + 'px'; }
+            document.querySelectorAll('.ctd-sheet-backdrop.open, .ctd-modal-backdrop.open').forEach(el => { el.style.top = '0px'; el.style.height = h + 'px'; });
             ensureInputVisibleInScroll(activeInputEl);
-        } else if (!activeInputEl) {
-            resetViewportContainers();
-        }
+        } else if (!activeInputEl) resetViewportContainers();
     }
     function resetViewportContainers() {
         if (overlayEl) { overlayEl.style.top = ''; overlayEl.style.bottom = ''; overlayEl.style.height = ''; }
@@ -157,26 +149,18 @@
         document.addEventListener('focusout', (e) => {
             if (!isCtdInput(e.target)) return;
             clearTimeout(blurResetTimer);
-            blurResetTimer = setTimeout(() => {
-                if (!isCtdInput(document.activeElement)) { activeInputEl = null; resetViewportContainers(); }
-            }, 140);
+            blurResetTimer = setTimeout(() => { if (!isCtdInput(document.activeElement)) { activeInputEl = null; resetViewportContainers(); } }, 140);
         });
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', syncViewportForKeyboard);
-            window.visualViewport.addEventListener('scroll', () => {
-                if (activeInputEl) { window.scrollTo(0, 0); syncViewportForKeyboard(); }
-            });
+            window.visualViewport.addEventListener('scroll', () => { if (activeInputEl) { window.scrollTo(0, 0); syncViewportForKeyboard(); } });
         }
     }
 
     /* ---------------- 基础工具 ---------------- */
-    function loadJSON(key, fallback) {
-        try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
-    }
+    function loadJSON(key, fallback) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; } }
     function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-    function escapeHtml(str) {
-        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
+    function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function bindPressed(el) {
         if (!el || el.dataset.ctdPressedBound) return;
         el.dataset.ctdPressedBound = '1';
@@ -187,12 +171,11 @@
     }
     function bindAllPressed(root) {
         if (!root) return;
-        root.querySelectorAll('.ctd-back-btn, .ctd-top-action-btn, .ctd-icon-more-btn, .ctd-mini-reset, .ctd-profile-card, .ctd-row:not(.ctd-row-static), .ctd-switch, .ctd-cal-nav-btn, .ctd-cal-day.has-msg, .ctd-date-pill-clear, .ctd-msg-item, .ctd-sheet-btn, .ctd-modal-btn, .ctd-primary-btn, .ctd-provider-pill, .ctd-region-btn, .ctd-fetch-btn').forEach(bindPressed);
+        root.querySelectorAll('.ctd-back-btn, .ctd-top-action-btn, .ctd-icon-more-btn, .ctd-mini-reset, .ctd-profile-card, .ctd-row:not(.ctd-row-static), .ctd-theme-card, .ctd-switch, .ctd-cal-nav-btn, .ctd-cal-day.has-msg, .ctd-date-pill-clear, .ctd-msg-item, .ctd-sheet-btn, .ctd-modal-btn, .ctd-primary-btn, .ctd-provider-pill, .ctd-region-btn, .ctd-fetch-btn').forEach(bindPressed);
     }
     function showToast(msg) {
         if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'ctd-toast'; document.body.appendChild(toastEl); }
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
+        toastEl.textContent = msg; toastEl.classList.add('show');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
@@ -209,6 +192,7 @@
             voiceMinimaxRegion: 'cn', voiceApiUrl: 'https://api.minimax.chat/v1/t2a_v2', voiceApiKey: '',
             voiceGroupId: '', voiceModel: 'speech-02-hd', voiceVoiceId: '', voiceSpeed: '1.0',
             voiceLoreOverride: false, voiceLoreIds: [],
+            uiThemeSkin: 'default',
             uiShowAvatar: true, uiAvatarShape: 'squircle', uiAvatarSize: 40, uiHasAvatarFrame: false,
             uiBubbleScale: 100, uiBubbleFontOther: '', uiBubbleFontMe: '', uiBubbleFontSize: 0,
             uiBubbleBgOther: '', uiBubbleTextOther: '', uiBubbleBgMe: '', uiBubbleTextMe: '',
@@ -225,21 +209,40 @@
         saveJSON(SETTINGS_KEY, all);
         return next;
     }
-    function isPureDefaultTheme(s) {
-        if (!s) return true;
-        return !s.uiActiveThemeId &&
-            (s.uiAvatarShape || 'squircle') === 'squircle' &&
-            (Number(s.uiAvatarSize) || 40) === 40 &&
-            !s.uiHasAvatarFrame &&
-            (Number(s.uiBubbleScale) || 100) === 100 &&
-            !s.uiBubbleFontOther &&
-            !s.uiBubbleFontMe &&
-            !(Number(s.uiBubbleFontSize) > 0) &&
-            !s.uiBubbleBgOther &&
-            !s.uiBubbleTextOther &&
-            !s.uiBubbleBgMe &&
-            !s.uiBubbleTextMe &&
-            !s.uiHasBubbleImg;
+    function hasCustomThemeOverrides(s) {
+        if (!s) return false;
+        return (s.uiAvatarShape || 'squircle') !== 'squircle' ||
+            (Number(s.uiAvatarSize) || 40) !== 40 ||
+            Boolean(s.uiHasAvatarFrame) ||
+            (Number(s.uiBubbleScale) || 100) !== 100 ||
+            Boolean(s.uiBubbleFontOther) ||
+            Boolean(s.uiBubbleFontMe) ||
+            Number(s.uiBubbleFontSize) > 0 ||
+            Boolean(s.uiBubbleBgOther) ||
+            Boolean(s.uiBubbleTextOther) ||
+            Boolean(s.uiBubbleBgMe) ||
+            Boolean(s.uiBubbleTextMe) ||
+            Boolean(s.uiHasBubbleImg);
+    }
+    function isRoomCurrentlyOpen() {
+        const rv = document.getElementById('ctRoomView');
+        if (!rv) return false;
+        return rv.classList.contains('open') || rv.classList.contains('active') || rv.style.display === 'flex' || rv.style.display === 'block' || getComputedStyle(rv).pointerEvents !== 'none';
+    }
+    function clearRoomSkinClass() {
+        document.body.classList.remove('ct-skin-default', 'ct-skin-wechat');
+        const rv = document.getElementById('ctRoomView');
+        if (rv) delete rv.dataset.chatSkin;
+    }
+    function syncRoomSkinClass(threadId) {
+        const rv = document.getElementById('ctRoomView');
+        if (!rv || !isRoomCurrentlyOpen()) { clearRoomSkinClass(); return; }
+        const tid = threadId || resolveActiveThreadId();
+        const s = tid ? getThreadSettings(tid) : { uiThemeSkin: 'default' };
+        const skin = s.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
+        document.body.classList.toggle('ct-skin-default', skin === 'default');
+        document.body.classList.toggle('ct-skin-wechat', skin === 'wechat');
+        rv.dataset.chatSkin = skin;
     }
     function getProviderMeta(id) { return VOICE_PROVIDERS.find(p => p.id === id) || VOICE_PROVIDERS[0]; }
     function getThreads() {
@@ -271,14 +274,14 @@
     }
     function getThreadMessages(threadId) { const msgs = loadJSON(MSGS_PREFIX + threadId, []); return Array.isArray(msgs) ? msgs : []; }
 
-    /* ---------------- 主题库 ---------------- */
+    /* ---------------- 主题库（默认 / 微信 / 已保存） ---------------- */
     function getSavedThemes() { const list = loadJSON(SAVED_THEMES_KEY, []); return Array.isArray(list) ? list : []; }
     function saveThemesList(list) { saveJSON(SAVED_THEMES_KEY, list); }
     function buildThemeSummary(t) {
-        const parts = [`${t.uiAvatarShape === 'circle' ? '圆形' : '方圆'} ${t.uiAvatarSize || 40}px`, `气泡 ${t.uiBubbleScale || 100}%`];
+        const parts = [t.uiThemeSkin === 'wechat' ? '微信底座' : '默认底座'];
         if (t.uiBubbleBgOther || t.uiBubbleBgMe) parts.push('自定义配色');
-        if (t.hasFrame) parts.push('含头像框');
-        if (t.hasBubbleImg) parts.push('含气泡图');
+        if (t.hasFrame) parts.push('头像框');
+        if (t.hasBubbleImg) parts.push('气泡图');
         return parts.join(' · ');
     }
     async function saveCurrentAsTheme(name) {
@@ -293,6 +296,7 @@
         }
         const item = {
             id: themeId, name: name || '未命名主题', createdAt: Date.now(),
+            uiThemeSkin: s.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
             uiAvatarShape: s.uiAvatarShape || 'squircle', uiAvatarSize: Number(s.uiAvatarSize) || 40,
             uiBubbleScale: Number(s.uiBubbleScale) || 100, uiBubbleFontOther: s.uiBubbleFontOther || '',
             uiBubbleFontMe: s.uiBubbleFontMe || '', uiBubbleFontSize: Number(s.uiBubbleFontSize) || 0,
@@ -321,6 +325,7 @@
             } else { await window.PhoneDB.del(bubbleKey); bubbleImgCache.delete(bubbleKey); }
         }
         updateThreadSettings(currentThreadId, {
+            uiThemeSkin: theme.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
             uiAvatarShape: theme.uiAvatarShape || 'squircle', uiAvatarSize: Number(theme.uiAvatarSize) || 40,
             uiHasAvatarFrame: Boolean(theme.hasFrame), uiBubbleScale: Number(theme.uiBubbleScale) || 100,
             uiBubbleFontOther: theme.uiBubbleFontOther || '', uiBubbleFontMe: theme.uiBubbleFontMe || '',
@@ -332,13 +337,15 @@
         renderThemeSubView();
         showToast(`已应用主题「${theme.name}」`);
     }
-    async function applyDefaultTheme() {
+    async function applyBuiltinSkin(skin) {
         if (!currentThreadId) return;
+        const targetSkin = skin === 'wechat' ? 'wechat' : 'default';
         const frameKey = 'chat_avatar_frame_' + currentThreadId, bubbleKey = 'chat_bubble_img_' + currentThreadId;
         if (window.PhoneDB && typeof window.PhoneDB.del === 'function') { await window.PhoneDB.del(frameKey); await window.PhoneDB.del(bubbleKey); }
         avatarFrameCache.delete(frameKey);
         bubbleImgCache.delete(bubbleKey);
         updateThreadSettings(currentThreadId, {
+            uiThemeSkin: targetSkin,
             uiAvatarShape: 'squircle', uiAvatarSize: 40, uiHasAvatarFrame: false, uiBubbleScale: 100,
             uiBubbleFontOther: '', uiBubbleFontMe: '', uiBubbleFontSize: 0,
             uiBubbleBgOther: '', uiBubbleTextOther: '', uiBubbleBgMe: '', uiBubbleTextMe: '',
@@ -346,7 +353,7 @@
         });
         await applyRoomThemeStyle(currentThreadId);
         renderThemeSubView();
-        showToast('已切换为默认主题');
+        showToast(targetSkin === 'wechat' ? '已切换为微信主题' : '已切换为默认主题');
     }
     async function exportSavedThemeJson(theme) {
         let frameDataUrl = '', bubbleDataUrl = '';
@@ -356,8 +363,7 @@
         }
         const payload = Object.assign({ version: 1 }, theme, { frameDataUrl, bubbleDataUrl });
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
         a.href = url; a.download = `theme_${theme.name || 'chat'}.json`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -373,8 +379,7 @@
                 document.fonts.forEach(ff => {
                     const fam = (ff.family || '').replace(/^['"]|['"]$/g, '').trim();
                     if (!fam || fam.startsWith('CtdFont_') || uploadedSet.has(fam) || seen.has(fam)) return;
-                    seen.add(fam);
-                    result.push({ name: fam, family: fam, source: 'appearance' });
+                    seen.add(fam); result.push({ name: fam, family: fam, source: 'appearance' });
                 });
             }
         } catch (e) {}
@@ -402,8 +407,7 @@
     }
     function uploadCustomFontFile(onUploaded) {
         const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
+        input.type = 'file'; input.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
         input.onchange = () => {
             const file = input.files && input.files[0];
             if (!file) return;
@@ -415,8 +419,7 @@
                 const id = 'uf_' + Date.now(), family = 'CtdFont_' + id;
                 if (window.PhoneDB && typeof window.PhoneDB.set === 'function') await window.PhoneDB.set('chat_uploaded_font_' + id, dataUrl);
                 const list = getUploadedFonts(), item = { id, name: cleanName, family };
-                list.unshift(item);
-                saveJSON(UPLOADED_FONTS_KEY, list);
+                list.unshift(item); saveJSON(UPLOADED_FONTS_KEY, list);
                 await ensureFontFaceLoaded(item);
                 showToast(`已上传字体「${cleanName}」`);
                 if (typeof onUploaded === 'function') onUploaded(item);
@@ -451,11 +454,12 @@
         return candidates.filter(p => p && (p.id || p.name) && !seen.has(p.id || p.name) && seen.add(p.id || p.name));
     }
 
-    /* ---------------- 实时应用聊天界面美化样式 ---------------- */
+    /* ---------------- 实时应用聊天界面皮肤与微调样式 ---------------- */
     async function applyRoomThemeStyle(threadId) {
         const tid = threadId || resolveActiveThreadId();
         let styleEl = document.getElementById('ctdRoomThemeStyle');
-        if (!tid) { if (styleEl) styleEl.textContent = ''; return; }
+        if (!tid) { if (styleEl) styleEl.textContent = ''; clearRoomSkinClass(); return; }
+        syncRoomSkinClass(tid);
         await loadAllUploadedFonts();
         const s = getThreadSettings(tid);
         if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'ctdRoomThemeStyle'; document.head.appendChild(styleEl); }
@@ -477,18 +481,20 @@
             css += `#app-chat #ctRoomMessages .ct-msg-avatar { display: none !important; }\n`;
             css += `#app-chat #ctRoomMessages .ct-msg-quote, #app-chat #ctRoomMessages .ct-msg-subcard { margin-left: 0 !important; margin-right: 0 !important; }\n`;
             css += `#app-chat #ctRoomMessages .ct-msg-bubble::before, #app-chat #ctRoomMessages .ct-msg-bubble::after { display: none !important; content: none !important; border: none !important; }\n`;
-        } else {
+        } else if (s.uiAvatarShape === 'circle' || avSize !== 40 || frameUrl) {
             css += `#app-chat #ctRoomMessages .ct-msg-avatar { width: ${avSize}px !important; height: ${avSize}px !important; border-radius: ${avRadius} !important; position: relative !important; overflow: visible !important; }\n`;
             css += `#app-chat #ctRoomMessages .ct-msg-avatar img { border-radius: ${avRadius} !important; }\n`;
             if (frameUrl) css += `#app-chat #ctRoomMessages .ct-msg-avatar::after { content: ""; position: absolute; inset: -14%; background: url("${frameUrl}") center/contain no-repeat; pointer-events: none; z-index: 3; }\n`;
         }
 
-        const bubbleSel = `#app-chat #ctRoomMessages .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble)`;
-        const otherSel = `#app-chat #ctRoomMessages .ct-msg-row:not(.me) .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble)`;
-        const meSel = `#app-chat #ctRoomMessages .ct-msg-row.me .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble)`;
+        const bubbleSel = `#app-chat #ctRoomMessages .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble):not(.ctl-listen-bubble)`;
+        const otherSel = `#app-chat #ctRoomMessages .ct-msg-row:not(.me) .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble):not(.ctl-listen-bubble)`;
+        const meSel = `#app-chat #ctRoomMessages .ct-msg-row.me .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble):not(.ctl-listen-bubble)`;
 
-        css += `${bubbleSel} { padding: ${padV}px ${padH}px !important; min-height: ${minH}px !important; max-width: ${maxW}% !important; ${fontSizeRule} }\n`;
-        if (s.uiShowAvatar) css += `${bubbleSel}::before { top: ${tailTop}px !important; }\n`;
+        if (scale !== 1 || fontSizeRule) {
+            css += `${bubbleSel} { padding: ${padV}px ${padH}px !important; min-height: ${minH}px !important; max-width: ${maxW}% !important; ${fontSizeRule} }\n`;
+            if (s.uiShowAvatar && scale !== 1) css += `${bubbleSel}::before { top: ${tailTop}px !important; }\n`;
+        }
         if (fontOtherRule) css += `${otherSel} { ${fontOtherRule} }\n`;
         if (fontMeRule) css += `${meSel} { ${fontMeRule} }\n`;
         if (s.uiBubbleBgOther) {
@@ -962,8 +968,7 @@
         if (!pageEl) return;
         const prevTop = pageStack.length ? pageStack[pageStack.length - 1] : rootPageEl;
         if (prevTop) prevTop.classList.add('is-behind');
-        pageEl.classList.remove('is-behind');
-        pageEl.classList.add('open');
+        pageEl.classList.remove('is-behind'); pageEl.classList.add('open');
         pageStack.push(pageEl);
     }
     function popSubPage() {
@@ -1014,7 +1019,7 @@
             { title: '启用语音模型', kw: '语音 tts minimax elevenlabs fish openai 硅基 播放 情绪', action: () => { renderVoiceSubView(); pushSubPage(subPages.ctDetailsVoiceView); } },
             { title: '语音模型世界书', kw: '语音 世界书 音色', action: () => { renderVoiceLoreView(); pushSubPage(subPages.ctDetailsVoiceLoreView); } },
             { title: '表情包（联想搜图 / 挂载 / 识取 / 读取 / 偷表情包）', kw: '表情包 搜图 挂载 识取 读取 偷', action: () => { renderStickerSubView(); pushSubPage(subPages.ctDetailsStickerView); } },
-            { title: '聊天界面设定（头像 / 颜色 / 气泡 / 字体 / 主题）', kw: '界面 设定 美化 气泡 颜色 底色 字色 头像 头像框 字体 导入 保存 主题 png', action: () => { renderThemeSubView(); pushSubPage(subPages.ctDetailsThemeView); } },
+            { title: '聊天界面设定（默认 / 微信 / 头像 / 气泡 / 字体 / 主题）', kw: '界面 设定 美化 微信 默认 皮肤 气泡 颜色 底色 字色 头像 头像框 字体 导入 保存 主题 png', action: () => { renderThemeSubView(); pushSubPage(subPages.ctDetailsThemeView); } },
             { title: '记忆宫殿（上下文条数 / 自动总结 / 长期记忆）', kw: '记忆 宫殿 上下文 轮数 总结 长期记忆', action: () => { renderMemorySubView(); pushSubPage(subPages.ctDetailsMemoryView); } },
             { title: '拉黑', kw: '拉黑 黑名单 屏蔽', action: () => triggerBlockSheet(thread) },
             { title: '导出聊天记录', kw: '导出 备份 json', action: () => exportThreadMessages(thread) },
@@ -1074,7 +1079,8 @@
         const packCount = Array.isArray(settings.stickerPackIds) ? settings.stickerPackIds.length : 0;
         const stickerSummary = packCount ? `已挂载 ${packCount} 组` : (settings.stickerAssocSearch || settings.stickerVision ? '已启用' : '默认');
         const activeThemeObj = settings.uiActiveThemeId ? getSavedThemes().find(t => t.id === settings.uiActiveThemeId) : null;
-        const themeLabel = activeThemeObj ? activeThemeObj.name : (isPureDefaultTheme(settings) ? '默认' : '已自定义');
+        const baseSkinLabel = settings.uiThemeSkin === 'wechat' ? '微信' : '默认';
+        const themeLabel = activeThemeObj ? activeThemeObj.name : (hasCustomThemeOverrides(settings) ? `${baseSkinLabel} · 已微调` : baseSkinLabel);
         const memCount = getCharMemories(thread).length;
         const memSummary = memCount ? `${memCount} 条` : (settings.memoryAutoSummary ? '自动总结' : '暂无');
 
@@ -1139,15 +1145,13 @@
             e.stopPropagation();
             const next = updateThreadSettings(currentThreadId, { pinned: !getThreadSettings(currentThreadId).pinned });
             e.currentTarget.classList.toggle('on', next.pinned);
-            sortThreadsByPin();
-            showToast(next.pinned ? '已置顶该聊天' : '已取消置顶');
+            sortThreadsByPin(); showToast(next.pinned ? '已置顶该聊天' : '已取消置顶');
         });
         document.getElementById('ctdMuteSwitch').addEventListener('click', (e) => {
             e.stopPropagation();
             const next = updateThreadSettings(currentThreadId, { muted: !getThreadSettings(currentThreadId).muted });
             e.currentTarget.classList.toggle('on', next.muted);
-            syncRoomTitleAndBellUI();
-            showToast(next.muted ? '已开启消息免打扰' : '已关闭消息免打扰');
+            syncRoomTitleAndBellUI(); showToast(next.muted ? '已开启消息免打扰' : '已关闭消息免打扰');
         });
         document.getElementById('ctdBgRow').addEventListener('click', () => openActionSheet({
             title: '设置聊天背景',
@@ -1165,8 +1169,7 @@
             e.stopPropagation();
             const cur = getThreadSettings(currentThreadId), enable = !cur.realWeather;
             updateThreadSettings(currentThreadId, { realWeather: enable });
-            e.currentTarget.classList.toggle('on', enable);
-            renderMainBody();
+            e.currentTarget.classList.toggle('on', enable); renderMainBody();
             if (enable) { try { await refreshRealContext(cur.realLocation, true); renderMainBody(); showToast('已开启实时天气感知'); } catch (err) { showToast('未能获取天气信息'); } }
             else showToast('已关闭实时天气感知');
         });
@@ -1174,8 +1177,7 @@
             e.stopPropagation();
             const cur = getThreadSettings(currentThreadId), enable = !cur.realLocation;
             updateThreadSettings(currentThreadId, { realLocation: enable });
-            e.currentTarget.classList.toggle('on', enable);
-            renderMainBody();
+            e.currentTarget.classList.toggle('on', enable); renderMainBody();
             if (enable) { try { await refreshRealContext(true, cur.realWeather); renderMainBody(); showToast('已开启实时地点感知'); } catch (err) { showToast('未能获取位置信息'); } }
             else showToast('已关闭实时地点感知');
         });
@@ -1255,10 +1257,8 @@
         </div>`;
         bindAllPressed(scrollEl);
         const bindSw = (id, key) => document.getElementById(id).addEventListener('click', (e) => { e.stopPropagation(); const next = updateThreadSettings(currentThreadId, { [key]: !getThreadSettings(currentThreadId)[key] }); e.currentTarget.classList.toggle('on', next[key]); });
-        bindSw('ctdSubStickerAssocSw', 'stickerAssocSearch');
-        bindSw('ctdSubStickerVisionSw', 'stickerVision');
-        bindSw('ctdSubStickerReadSw', 'stickerCharRead');
-        bindSw('ctdSubStickerStealSw', 'stickerAllowSteal');
+        bindSw('ctdSubStickerAssocSw', 'stickerAssocSearch'); bindSw('ctdSubStickerVisionSw', 'stickerVision');
+        bindSw('ctdSubStickerReadSw', 'stickerCharRead'); bindSw('ctdSubStickerStealSw', 'stickerAllowSteal');
         document.getElementById('ctdSubStickerPackRow').addEventListener('click', () => { renderStickerPackSubView(); pushSubPage(subPages.ctDetailsStickerPackView); });
     }
 
@@ -1276,8 +1276,7 @@
         scrollEl.innerHTML = `<div class="ctd-section-label">选择挂载的表情包分组（可多选）</div><div class="ctd-card">${rowsHtml}</div>`;
         bindAllPressed(scrollEl);
         scrollEl.querySelectorAll('.ctd-spack-row').forEach(row => row.addEventListener('click', () => {
-            const pid = row.dataset.packId, cur = getThreadSettings(currentThreadId);
-            const set = new Set(Array.isArray(cur.stickerPackIds) ? cur.stickerPackIds : []);
+            const pid = row.dataset.packId, cur = getThreadSettings(currentThreadId), set = new Set(Array.isArray(cur.stickerPackIds) ? cur.stickerPackIds : []);
             if (set.has(pid)) set.delete(pid); else set.add(pid);
             updateThreadSettings(currentThreadId, { stickerPackIds: Array.from(set) });
             renderStickerPackSubView();
@@ -1292,7 +1291,7 @@
                 { label: '导入头像框（PNG / WebP）', onClick: () => pickThemeImageAsset('frame') },
                 { label: '导入气泡贴图（PNG / WebP / JPG）', onClick: () => pickThemeImageAsset('bubble') },
                 { label: '导入主题配置文件（JSON）', onClick: () => importThemeConfigJson() },
-                { label: '恢复全部默认界面设置', danger: true, onClick: () => applyDefaultTheme() }
+                { label: '恢复全部默认界面设置', danger: true, onClick: () => applyBuiltinSkin('default') }
             ]
         });
     }
@@ -1344,6 +1343,7 @@
                     }
                     const newTheme = {
                         id: themeId, name: themeName, createdAt: Date.now(),
+                        uiThemeSkin: cfg.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
                         uiAvatarShape: cfg.uiAvatarShape || 'squircle', uiAvatarSize: Number(cfg.uiAvatarSize) || 40,
                         uiBubbleScale: Number(cfg.uiBubbleScale) || 100, uiBubbleFontOther: cfg.uiBubbleFontOther || '',
                         uiBubbleFontMe: cfg.uiBubbleFontMe || '', uiBubbleFontSize: Number(cfg.uiBubbleFontSize) || 0,
@@ -1389,11 +1389,31 @@
         ` : '';
 
         const savedThemes = getSavedThemes(), activeThemeId = s.uiActiveThemeId || '';
-        const savedRowsHtml = savedThemes.map(t => {
+        const curSkin = s.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
+        const noOverrides = !activeThemeId && !hasCustomThemeOverrides(s);
+        const isDefaultActive = noOverrides && curSkin === 'default';
+        const isWechatActive = noOverrides && curSkin === 'wechat';
+
+        const savedCardsHtml = savedThemes.map(t => {
             const isActive = activeThemeId === t.id;
-            return `<div class="ctd-row ctd-saved-theme-row" data-theme-id="${escapeHtml(t.id)}"><div class="ctd-row-left"><div class="ctd-row-title">${escapeHtml(t.name)}</div><div class="ctd-row-sub">${escapeHtml(buildThemeSummary(t))}</div></div><div class="ctd-row-right"><div class="ctd-check-circle ${isActive ? 'checked' : ''}">${isActive ? SVG_CHECK : ''}</div><button type="button" class="ctd-icon-more-btn ctd-theme-more-btn" data-theme-more="${escapeHtml(t.id)}" aria-label="更多">${SVG_MORE}</button></div></div>`;
+            const isWc = t.uiThemeSkin === 'wechat';
+            const ob = t.uiBubbleBgOther ? `background:${escapeHtml(t.uiBubbleBgOther)};` : '';
+            const mb = t.uiBubbleBgMe ? `background:${escapeHtml(t.uiBubbleBgMe)};` : '';
+            const avCls = t.uiAvatarShape === 'circle' ? 'circle' : '';
+            return `<div class="ctd-theme-card ctd-saved-theme-card ${isActive ? 'active' : ''}" data-theme-id="${escapeHtml(t.id)}">
+                <div class="ctd-theme-card-preview ${isWc ? 'skin-wechat' : ''}">
+                    <div class="ctd-mini-row"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl other" style="${ob}"></div></div>
+                    <div class="ctd-mini-row me"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl me" style="${mb}"></div></div>
+                </div>
+                <div class="ctd-theme-card-foot">
+                    <div class="ctd-theme-card-meta"><div class="ctd-theme-card-name">${escapeHtml(t.name)}</div><div class="ctd-theme-card-sub">${escapeHtml(buildThemeSummary(t))}</div></div>
+                    <div class="ctd-theme-card-actions">
+                        <div class="ctd-check-circle ${isActive ? 'checked' : ''}">${isActive ? SVG_CHECK : ''}</div>
+                        <button type="button" class="ctd-icon-more-btn ctd-theme-more-btn" data-theme-more="${escapeHtml(t.id)}" aria-label="更多">${SVG_MORE}</button>
+                    </div>
+                </div>
+            </div>`;
         }).join('');
-        const isPureDefault = isPureDefaultTheme(s);
 
         scrollEl.innerHTML = `
             ${previewHtml}
@@ -1411,10 +1431,29 @@
                 <div class="ctd-row" id="ctdFontMeRow"><div class="ctd-row-left"><div class="ctd-row-title">我方气泡字体</div></div><div class="ctd-row-right"><span class="ctd-row-value">${escapeHtml(getFontLabel(s.uiBubbleFontMe))}</span><span class="ctd-chevron">${SVG_CHEVRON}</span></div></div>
                 <div class="ctd-slider-row"><div class="ctd-slider-head"><span class="ctd-row-title">气泡字体大小</span><span class="ctd-row-value" id="ctdBubbleFsVal">${s.uiBubbleFontSize > 0 ? s.uiBubbleFontSize + ' px' : '跟随全局'}</span></div><input type="range" class="ctd-range" id="ctdBubbleFsRange" min="0" max="22" step="1" value="${s.uiBubbleFontSize}"></div>
             </div>
-            <div class="ctd-section-label">已导入的主题</div>
-            <div class="ctd-card">
-                <div class="ctd-row" id="ctdThemeDefaultItem"><div class="ctd-row-left"><div class="ctd-row-title">默认主题</div><div class="ctd-row-sub">恢复系统标准气泡与头像框（保留头像显示开关）</div></div><div class="ctd-row-right"><div class="ctd-check-circle ${isPureDefault ? 'checked' : ''}">${isPureDefault ? SVG_CHECK : ''}</div></div></div>
-                ${savedRowsHtml}
+            <div class="ctd-section-label">聊天室主题（含全套界面与日夜配色）</div>
+            <div class="ctd-theme-grid">
+                <div class="ctd-theme-card ${isDefaultActive ? 'active' : ''}" id="ctdThemeDefaultCard">
+                    <div class="ctd-theme-card-preview">
+                        <div class="ctd-mini-row"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl other pill"></div></div>
+                        <div class="ctd-mini-row me"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl me pill"></div></div>
+                    </div>
+                    <div class="ctd-theme-card-foot">
+                        <div class="ctd-theme-card-meta"><div class="ctd-theme-card-name">默认</div><div class="ctd-theme-card-sub">系统默认界面</div></div>
+                        <div class="ctd-check-circle ${isDefaultActive ? 'checked' : ''}">${isDefaultActive ? SVG_CHECK : ''}</div>
+                    </div>
+                </div>
+                <div class="ctd-theme-card ${isWechatActive ? 'active' : ''}" id="ctdThemeWechatCard">
+                    <div class="ctd-theme-card-preview skin-wechat">
+                        <div class="ctd-mini-row"><div class="ctd-mini-av"></div><div class="ctd-mini-bbl other"></div></div>
+                        <div class="ctd-mini-row me"><div class="ctd-mini-av"></div><div class="ctd-mini-bbl me"></div></div>
+                    </div>
+                    <div class="ctd-theme-card-foot">
+                        <div class="ctd-theme-card-meta"><div class="ctd-theme-card-name">微信</div><div class="ctd-theme-card-sub">经典全套样式</div></div>
+                        <div class="ctd-check-circle ${isWechatActive ? 'checked' : ''}">${isWechatActive ? SVG_CHECK : ''}</div>
+                    </div>
+                </div>
+                ${savedCardsHtml}
             </div>
         `;
         bindAllPressed(scrollEl);
@@ -1444,10 +1483,11 @@
         const fsRange = document.getElementById('ctdBubbleFsRange');
         fsRange.addEventListener('input', () => { const v = Number(fsRange.value); document.getElementById('ctdBubbleFsVal').textContent = v > 0 ? `${Math.max(12, v)} px` : '跟随全局'; });
         fsRange.addEventListener('change', async () => { const v = Number(fsRange.value); updateThreadSettings(currentThreadId, { uiBubbleFontSize: v > 0 ? Math.max(12, v) : 0 }); await applyRoomThemeStyle(currentThreadId); renderThemeSubView(); });
-        document.getElementById('ctdThemeDefaultItem').addEventListener('click', () => applyDefaultTheme());
-        scrollEl.querySelectorAll('.ctd-saved-theme-row').forEach(row => row.addEventListener('click', (e) => {
+        document.getElementById('ctdThemeDefaultCard').addEventListener('click', () => applyBuiltinSkin('default'));
+        document.getElementById('ctdThemeWechatCard').addEventListener('click', () => applyBuiltinSkin('wechat'));
+        scrollEl.querySelectorAll('.ctd-saved-theme-card').forEach(card => card.addEventListener('click', (e) => {
             if (e.target.closest('.ctd-theme-more-btn')) return;
-            const target = getSavedThemes().find(item => item.id === row.dataset.themeId);
+            const target = getSavedThemes().find(item => item.id === card.dataset.themeId);
             if (target) applySavedTheme(target);
         }));
         scrollEl.querySelectorAll('.ctd-theme-more-btn').forEach(btn => btn.addEventListener('click', (e) => {
@@ -1501,8 +1541,7 @@
                 if (window.PhoneDB && typeof window.PhoneDB.set === 'function') await window.PhoneDB.set(key, dataUrl);
                 customAvatarCache.set(key, dataUrl);
                 updateThreadSettings(currentThreadId, { hasCustomAvatar: true });
-                syncHomeListUI(); syncRoomCustomAvatarsUI(); renderProfileSubView();
-                showToast('头像已更新');
+                syncHomeListUI(); syncRoomCustomAvatarsUI(); renderProfileSubView(); showToast('头像已更新');
             };
             reader.readAsDataURL(file);
         };
@@ -1812,11 +1851,11 @@
             new MutationObserver(() => {
                 if (syncQueued) return;
                 syncQueued = true;
-                requestAnimationFrame(() => { syncQueued = false; syncHomeListUI(); syncRoomTitleAndBellUI(); syncRoomCustomAvatarsUI(); });
-            }).observe(appChat, { childList: true, subtree: true });
+                requestAnimationFrame(() => { syncQueued = false; syncHomeListUI(); syncRoomTitleAndBellUI(); syncRoomCustomAvatarsUI(); syncRoomSkinClass(currentThreadId); });
+            }).observe(appChat, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
         }
         const roomBackBtn = document.getElementById('ctRoomBackBtn');
-        if (roomBackBtn) roomBackBtn.addEventListener('click', () => setTimeout(() => syncHomeListUI(), 60));
+        if (roomBackBtn) roomBackBtn.addEventListener('click', () => { clearRoomSkinClass(); setTimeout(() => syncHomeListUI(), 60); });
     }
 
     /* ---------------- 对外接口 ---------------- */
@@ -1824,6 +1863,7 @@
         open: openDetails,
         close: closeDetails,
         getSettings: getThreadSettings,
+        getActiveSkin: (threadId) => (getThreadSettings(threadId || resolveActiveThreadId()).uiThemeSkin === 'wechat' ? 'wechat' : 'default'),
         getEffectivePreset: (threadId) => getPresetDisplayInfo(getThreadSettings(threadId || resolveActiveThreadId())).preset,
         getEffectiveLorebookIds: (threadId) => { const s = getThreadSettings(threadId || resolveActiveThreadId()); return !s.loreOverride ? null : (Array.isArray(s.loreIds) ? s.loreIds : []); },
         getEffectiveVoiceLorebookIds: (threadId) => { const s = getThreadSettings(threadId || resolveActiveThreadId()); return !s.voiceLoreOverride ? [] : (Array.isArray(s.voiceLoreIds) ? s.voiceLoreIds : []); },
@@ -1839,7 +1879,7 @@
         }
     };
 
-    function init() { setupKeyboardViewportFix(); setupObserversAndHooks(); loadAllUploadedFonts(); sortThreadsByPin(); syncRoomTitleAndBellUI(); }
+    function init() { setupKeyboardViewportFix(); setupObserversAndHooks(); loadAllUploadedFonts(); sortThreadsByPin(); syncRoomTitleAndBellUI(); syncRoomSkinClass(currentThreadId); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 })();
