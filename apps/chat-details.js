@@ -1,9 +1,8 @@
 /* =========================================================
    Chat 聊天详情页 (apps/chat-details.js)
    - 拦截 #ctRoomMoreBtn，不改动 apps/chat.js
-   - 聊天界面设定：两列主题卡片（默认 / 微信 / 已保存主题），皮肤仅作用于聊天室内
-   - 皮肤切换机制：进聊天室挂载 body.ct-skin-default / body.ct-skin-wechat，退出即清除
-   - 「显示头像」开关独立于主题；保护 .is-typing 状态
+   - 两列主题卡片（默认 / 微信 / 已保存主题），皮肤仅作用于聊天室内
+   - 修复 iOS Safari 选背景/头像/素材时文件选择器被回收导致无法上传的问题
    ========================================================= */
 (function () {
     const SETTINGS_KEY = 'chat_thread_settings_v1';
@@ -105,10 +104,28 @@
     const SVG_GROUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
     const SVG_MUTE_BELL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.2a1.6 1.6 0 0 1 3.2 0"/><path d="M8.9 6.3A5.6 5.6 0 0 1 17.6 11v2.9c0 1.4.6 2.6 1.6 3.4H4.8c1-.8 1.6-2 1.6-3.4v-2.6"/><path d="M10.2 17.5a1.8 1.8 0 0 0 3.6 0"/><line x1="4.2" y1="4.2" x2="19.8" y2="19.8"/></svg>`;
 
+    /* iOS Safari 安全文件选择器（挂载 DOM 防 GC 丢回调） */
+    function openNativeFilePicker(accept, onFile) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        if (accept) input.accept = accept;
+        input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+        document.body.appendChild(input);
+        let done = false;
+        const cleanup = () => { if (done) return; done = true; setTimeout(() => { if (input.parentNode) input.parentNode.removeChild(input); }, 300); };
+        input.addEventListener('change', () => {
+            const file = input.files && input.files[0];
+            cleanup();
+            if (file && typeof onFile === 'function') onFile(file);
+        });
+        input.addEventListener('cancel', cleanup);
+        input.click();
+    }
+
     /* ---------------- iOS Safari 键盘防遮挡与防卡死 ---------------- */
     function isCtdInput(el) {
         if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
-        if (el.type === 'color' || el.type === 'range') return false;
+        if (el.type === 'color' || el.type === 'range' || el.type === 'file') return false;
         return Boolean(el.closest('#ctDetailsOverlay, .ctd-sheet-backdrop, .ctd-modal-backdrop'));
     }
     function syncViewportForKeyboard() {
@@ -304,9 +321,7 @@
             uiBubbleBgMe: s.uiBubbleBgMe || '', uiBubbleTextMe: s.uiBubbleTextMe || '',
             hasFrame: Boolean(frameUrl), hasBubbleImg: Boolean(bubbleUrl)
         };
-        const list = getSavedThemes();
-        list.unshift(item);
-        saveThemesList(list);
+        const list = getSavedThemes(); list.unshift(item); saveThemesList(list);
         updateThreadSettings(currentThreadId, { uiActiveThemeId: themeId });
         renderThemeSubView();
         showToast(`已保存主题「${item.name}」`);
@@ -342,8 +357,7 @@
         const targetSkin = skin === 'wechat' ? 'wechat' : 'default';
         const frameKey = 'chat_avatar_frame_' + currentThreadId, bubbleKey = 'chat_bubble_img_' + currentThreadId;
         if (window.PhoneDB && typeof window.PhoneDB.del === 'function') { await window.PhoneDB.del(frameKey); await window.PhoneDB.del(bubbleKey); }
-        avatarFrameCache.delete(frameKey);
-        bubbleImgCache.delete(bubbleKey);
+        avatarFrameCache.delete(frameKey); bubbleImgCache.delete(bubbleKey);
         updateThreadSettings(currentThreadId, {
             uiThemeSkin: targetSkin,
             uiAvatarShape: 'squircle', uiAvatarSize: 40, uiHasAvatarFrame: false, uiBubbleScale: 100,
@@ -406,11 +420,7 @@
         return ap ? ap.name : val;
     }
     function uploadCustomFontFile(onUploaded) {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = '.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2', (file) => {
             const reader = new FileReader();
             reader.onload = async () => {
                 const dataUrl = reader.result;
@@ -425,8 +435,7 @@
                 if (typeof onUploaded === 'function') onUploaded(item);
             };
             reader.readAsDataURL(file);
-        };
-        input.click();
+        });
     }
     async function deleteUploadedFont(fontItem) {
         if (!fontItem || !fontItem.id) return;
@@ -1296,11 +1305,7 @@
         });
     }
     function pickThemeImageAsset(kind) {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = 'image/png,image/webp,image/jpeg,image/gif,image/*';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('image/*', (file) => {
             const reader = new FileReader();
             reader.onload = async () => {
                 const dataUrl = reader.result;
@@ -1322,15 +1327,10 @@
                 renderThemeSubView();
             };
             reader.readAsDataURL(file);
-        };
-        input.click();
+        });
     }
     function importThemeConfigJson() {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = '.json,application/json';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('.json,application/json', (file) => {
             const reader = new FileReader();
             reader.onload = async () => {
                 try {
@@ -1355,8 +1355,7 @@
                 } catch (e) { showToast('主题文件解析失败'); }
             };
             reader.readAsText(file);
-        };
-        input.click();
+        });
     }
 
     async function renderThemeSubView() {
@@ -1395,8 +1394,7 @@
         const isWechatActive = noOverrides && curSkin === 'wechat';
 
         const savedCardsHtml = savedThemes.map(t => {
-            const isActive = activeThemeId === t.id;
-            const isWc = t.uiThemeSkin === 'wechat';
+            const isActive = activeThemeId === t.id, isWc = t.uiThemeSkin === 'wechat';
             const ob = t.uiBubbleBgOther ? `background:${escapeHtml(t.uiBubbleBgOther)};` : '';
             const mb = t.uiBubbleBgMe ? `background:${escapeHtml(t.uiBubbleBgMe)};` : '';
             const avCls = t.uiAvatarShape === 'circle' ? 'circle' : '';
@@ -1436,7 +1434,7 @@
                 <div class="ctd-theme-card ${isDefaultActive ? 'active' : ''}" id="ctdThemeDefaultCard">
                     <div class="ctd-theme-card-preview">
                         <div class="ctd-mini-row"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl other pill"></div></div>
-                        <div class="ctd-mini-row me"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl me pill"></div></div>
+                        <div class="ctd-mini-row me"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl me pill" style="background:#ffffff;"></div></div>
                     </div>
                     <div class="ctd-theme-card-foot">
                         <div class="ctd-theme-card-meta"><div class="ctd-theme-card-name">默认</div><div class="ctd-theme-card-sub">系统默认界面</div></div>
@@ -1528,11 +1526,7 @@
         }));
     }
     function pickCustomAvatar() {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = 'image/*';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('image/*', (file) => {
             const reader = new FileReader();
             reader.onload = async () => {
                 const dataUrl = reader.result;
@@ -1544,8 +1538,7 @@
                 syncHomeListUI(); syncRoomCustomAvatarsUI(); renderProfileSubView(); showToast('头像已更新');
             };
             reader.readAsDataURL(file);
-        };
-        input.click();
+        });
     }
 
     function renderApiSubView() {
@@ -1758,11 +1751,7 @@
 
     /* ---------------- 背景 / 导入 / 导出 / 清空 ---------------- */
     function pickChatBackground() {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = 'image/*';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('image/*', (file) => {
             const reader = new FileReader();
             reader.onload = async () => {
                 const dataUrl = reader.result;
@@ -1774,8 +1763,7 @@
                 } catch (e) { showToast('背景保存失败'); }
             };
             reader.readAsDataURL(file);
-        };
-        input.click();
+        });
     }
     function exportThreadMessages(thread) {
         if (!currentThreadId) return;
@@ -1789,11 +1777,7 @@
     }
     function importThreadMessages() {
         if (!currentThreadId) return;
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = '.json,application/json';
-        input.onchange = () => {
-            const file = input.files && input.files[0];
-            if (!file) return;
+        openNativeFilePicker('.json,application/json', (file) => {
             const reader = new FileReader();
             reader.onload = () => {
                 try {
@@ -1812,8 +1796,7 @@
                 } catch (e) { showToast('导入文件解析失败'); }
             };
             reader.readAsText(file);
-        };
-        input.click();
+        });
     }
     function clearThreadMessages() {
         if (!currentThreadId) return;
