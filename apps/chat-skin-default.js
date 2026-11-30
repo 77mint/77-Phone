@@ -2,8 +2,7 @@
    Chat 默认聊天室皮肤 (apps/chat-skin-default.js)
    - 仅在 body.ct-skin-default 生效（切「微信」或退出聊天室自动无损还原）
    - 不做日夜切换：始终保持极简浅色空气感，屏蔽 dark.css 侵入
-   - 含：顶栏双人重叠头像 / 分组头(@名字+设备时间) / 纯白我方胶囊 /
-         左下角悬浮翻译白卡 / 底部双胶囊([+|Send...|🎤] + [😊|✈]) / 全套菜单面板
+   - 修复：方角翻译卡 / 去底栏灰块 / 支持聊天背景透出 / 串联主页用户昵称
    ========================================================= */
 (function () {
     const STYLE_ID = 'ctSkinDefaultStyle';
@@ -13,7 +12,7 @@
     const SVG_SEND = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L4.5 20.5l7.5-4 7.5 4L12 3z"/></svg>`;
 
     let myAvatarUrl = '';
-    let myDisplayName = '我';
+    let myDisplayName = '';
     let savedFooterNodes = null;
     let savedIcons = new WeakMap();
     let savedPlaceholder = null;
@@ -25,7 +24,7 @@
 /* ===== 新默认聊天室皮肤（仅 body.ct-skin-default，屏蔽深色侵入） ===== */
 body.ct-skin-default #ctRoomView,
 html[data-theme="dark"] body.ct-skin-default #ctRoomView {
-    background: #f6f6f8 !important;
+    background: #fafafa !important;
     color: #1c1c1e !important;
     font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif) !important;
 }
@@ -38,6 +37,8 @@ html[data-theme="dark"] body.ct-skin-default #ctRoomView .ct-room-head {
     background: #ffffff !important;
     border-bottom: none !important;
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03) !important;
+    position: relative;
+    z-index: 6;
 }
 body.ct-skin-default #ctRoomView .ct-room-head .ct-glass-circle,
 html[data-theme="dark"] body.ct-skin-default #ctRoomView .ct-room-head .ct-glass-circle {
@@ -60,43 +61,31 @@ body.ct-skin-default #ctRoomMoreBtn {
     justify-self: end !important;
     overflow: visible !important;
 }
-.ctsd-dual-av {
-    display: inline-flex;
-    align-items: center;
-    pointer-events: none;
-}
+.ctsd-dual-av { display: inline-flex; align-items: center; pointer-events: none; }
 .ctsd-dual-av-item {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #e5e5ea;
-    color: #1c1c1e;
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border: 1.5px solid #ffffff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-    flex-shrink: 0;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #e5e5ea; color: #1c1c1e;
+    font-size: calc(var(--app-font-size, 15px) - 4px); font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border: 1.5px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); flex-shrink: 0;
 }
-.ctsd-dual-av-item + .ctsd-dual-av-item {
-    margin-left: -10px;
-}
-.ctsd-dual-av-item img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
+.ctsd-dual-av-item + .ctsd-dual-av-item { margin-left: -10px; }
+.ctsd-dual-av-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-/* 消息画布 */
+/* 消息画布（支持聊天背景图完整铺满） */
 body.ct-skin-default #ctRoomMessages,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages {
-    background-color: #f6f6f8 !important;
-    padding: 12px 14px 20px !important;
+    background-color: #fafafa !important;
+    padding: 12px 14px 86px !important;
     gap: 10px !important;
+}
+body.ct-skin-default #ctRoomMessages.ctd-has-bg,
+html[data-theme="dark"] body.ct-skin-default #ctRoomMessages.ctd-has-bg {
+    background-color: transparent !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-msg-time,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-time {
@@ -107,92 +96,46 @@ html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-time {
 
 /* 消息分组与顶部发信人头（头像 + @名字 + 设备时间） */
 body.ct-skin-default #ctRoomMessages .ct-msg-group {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 4px !important;
+    display: flex !important; flex-direction: column !important; gap: 4px !important;
 }
-body.ct-skin-default #ctRoomMessages .ct-msg-group.ctsd-cont {
-    margin-top: -5px !important;
-}
+body.ct-skin-default #ctRoomMessages .ct-msg-group.ctsd-cont { margin-top: -5px !important; }
 .ctsd-sender-head {
-    order: -3;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 3px;
-    padding: 0 2px;
+    order: -3; display: flex; align-items: center; gap: 8px;
+    margin-bottom: 3px; padding: 0 2px;
 }
-body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ctsd-sender-head {
-    flex-direction: row-reverse;
-}
+body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ctsd-sender-head { flex-direction: row-reverse; }
 .ctsd-head-av {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #e5e5ea;
-    color: #1c1c1e;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    flex-shrink: 0;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #e5e5ea; color: #1c1c1e;
+    font-size: calc(var(--app-font-size, 15px) - 2px); font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; flex-shrink: 0;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
-.ctsd-head-av img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-.ctsd-head-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-}
-body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ctsd-head-meta {
-    align-items: flex-end;
-}
+.ctsd-head-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ctsd-head-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ctsd-head-meta { align-items: flex-end; }
 .ctsd-head-name {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    font-weight: 600;
-    color: #3a3a3c;
-    line-height: 1.25;
+    font-size: calc(var(--app-font-size, 15px) - 2px); font-weight: 600;
+    color: #3a3a3c; line-height: 1.25;
 }
 .ctsd-head-time {
     font-size: calc(var(--app-font-size, 15px) - 4px);
-    color: #9a9aa0;
-    line-height: 1.2;
+    color: #9a9aa0; line-height: 1.2;
 }
-body.ct-skin-default.ctsd-hide-avatar .ctsd-head-av {
-    display: none !important;
-}
+body.ct-skin-default.ctsd-hide-avatar .ctsd-head-av { display: none !important; }
 
 /* 隐藏行内老头像，让胶囊气泡干净对齐 */
-body.ct-skin-default #ctRoomMessages .ct-msg-row .ct-msg-avatar {
-    display: none !important;
-}
-body.ct-skin-default #ctRoomMessages .ct-msg-row {
-    order: 0;
-    gap: 0 !important;
-}
-body.ct-skin-default #ctRoomMessages .ct-cot-wrap {
-    order: -2;
-    margin-left: 2px !important;
-}
+body.ct-skin-default #ctRoomMessages .ct-msg-row .ct-msg-avatar { display: none !important; }
+body.ct-skin-default #ctRoomMessages .ct-msg-row { order: 0; gap: 0 !important; }
+body.ct-skin-default #ctRoomMessages .ct-cot-wrap { order: -2; margin-left: 2px !important; }
 body.ct-skin-default #ctRoomMessages .ct-cot-pill,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-cot-pill {
-    background: #ffffff !important;
-    border-color: rgba(0, 0, 0, 0.06) !important;
-    color: #636366 !important;
+    background: #ffffff !important; border-color: rgba(0, 0, 0, 0.06) !important; color: #636366 !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-cot-card,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-cot-card {
-    background: #ffffff !important;
-    border-left-color: #d1d1d6 !important;
-    color: #48484a !important;
+    background: #ffffff !important; border-left-color: #d1d1d6 !important; color: #48484a !important;
 }
 
 /* 胶囊气泡：对方柔和浅灰，我方纯白微阴影，彻底无尖角尾巴 */
@@ -201,7 +144,7 @@ html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-bubble:not(
     border-radius: 20px !important;
     padding: 9px 15px !important;
     min-height: 38px !important;
-    background: #e9e9eb !important;
+    background: #ebebed !important;
     color: #1c1c1e !important;
     box-shadow: none !important;
     line-height: 1.48 !important;
@@ -210,172 +153,126 @@ body.ct-skin-default #ctRoomMessages .ct-msg-row.me .ct-msg-bubble:not(.ctp-img-
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-row.me .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble):not(.ctl-listen-bubble):not(.ctp-card-bubble):not(.ctp-loc-bubble) {
     background: #ffffff !important;
     color: #1c1c1e !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06) !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-msg-bubble::before,
 body.ct-skin-default #ctRoomMessages .ct-msg-bubble::after {
-    display: none !important;
-    content: none !important;
-    border: none !important;
+    display: none !important; content: none !important; border: none !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-voice-sec,
-html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-voice-sec {
-    color: #1c1c1e !important;
-}
+html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-voice-sec { color: #1c1c1e !important; }
 
 /* 引用行：极简 Re : ... 贴在气泡上方 */
 body.ct-skin-default #ctRoomMessages .ct-msg-quote,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-quote {
-    order: -1;
-    margin: 0 4px 2px !important;
-    padding: 0 !important;
-    max-width: 76% !important;
-    background: transparent !important;
-    color: #48484a !important;
-    font-size: calc(var(--app-font-size, 15px) - 3px) !important;
-    font-weight: 600 !important;
-    line-height: 1.35 !important;
-    border-radius: 0 !important;
+    order: -1; margin: 0 4px 2px !important; padding: 0 !important;
+    max-width: 76% !important; background: transparent !important;
+    color: #48484a !important; font-size: calc(var(--app-font-size, 15px) - 3px) !important;
+    font-weight: 600 !important; line-height: 1.35 !important; border-radius: 0 !important;
 }
-body.ct-skin-default #ctRoomMessages .ct-msg-quote::before {
-    content: "Re : ";
-    color: #636366;
-}
+body.ct-skin-default #ctRoomMessages .ct-msg-quote::before { content: "Re : "; color: #636366; }
 
-/* 翻译 / 转文字浮卡：纯白微阴影轻叠在气泡左下角 */
+/* 翻译 / 转文字浮卡：方形纯白微阴影卡片，轻叠在气泡左下角 */
 body.ct-skin-default #ctRoomMessages .ct-msg-subcard,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-subcard {
-    order: 1;
-    position: relative;
-    z-index: 2;
-    margin: -8px 0 2px 12px !important;
+    order: 1; position: relative; z-index: 2;
+    margin: -8px 0 2px 10px !important;
     max-width: 74% !important;
-    background: #ffffff !important;
-    color: #1c1c1e !important;
-    border-radius: 8px !important;
-    padding: 7px 11px !important;
+    background: #ffffff !important; color: #1c1c1e !important;
+    border-radius: 2px !important;
+    padding: 6px 10px !important;
     font-size: calc(var(--app-font-size, 15px) - 1.5px) !important;
-    line-height: 1.45 !important;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
-    border: 0.5px solid rgba(0, 0, 0, 0.03) !important;
+    line-height: 1.42 !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08) !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.04) !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ct-msg-subcard,
 html[data-theme="dark"] body.ct-skin-default #ctRoomMessages .ct-msg-group.me .ct-msg-subcard {
-    margin: -8px 12px 2px 0 !important;
+    margin: -8px 10px 2px 0 !important;
 }
 body.ct-skin-default #ctRoomMessages .ct-msg-subdivider,
-body.ct-skin-default #ctRoomMessages .ct-msg-trans-foot {
-    display: none !important;
-}
+body.ct-skin-default #ctRoomMessages .ct-msg-trans-foot { display: none !important; }
 
-/* 底部输入区：左右悬浮白胶囊 ([+|Send...|🎤] + [😊|✈]) */
+/* 底部输入区：彻底透明悬浮（去掉灰条块），左右白胶囊 ([+|Send...|🎤] + [😊|✈]) */
 body.ct-skin-default #ctRoomView .ct-room-footer,
 html[data-theme="dark"] body.ct-skin-default #ctRoomView .ct-room-footer {
+    position: relative !important;
+    margin-top: -66px !important;
+    z-index: 12 !important;
     background: transparent !important;
     border-top: none !important;
-    padding: 6px 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    box-shadow: none !important;
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+    pointer-events: none;
+}
+body.ct-skin-default #ctRoomView .ct-room-footer > * {
+    pointer-events: auto;
 }
 body.ct-skin-default #ctRoomView.is-kb-open .ct-room-footer {
+    margin-top: 0 !important;
     padding-bottom: 8px !important;
+    background: #fafafa !important;
 }
 body.ct-skin-default #ctRoomView .ct-room-input-bar {
-    padding: 0 !important;
-    gap: 8px !important;
-    align-items: center !important;
+    padding: 0 !important; gap: 8px !important; align-items: center !important;
+    background: transparent !important;
 }
 .ctsd-pill-left,
 .ctsd-pill-right {
-    display: flex;
-    align-items: center;
-    height: 44px;
-    border-radius: 999px;
+    display: flex; align-items: center; height: 44px; border-radius: 999px;
     background: #ffffff !important;
     border: 1px solid rgba(0, 0, 0, 0.04);
-    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
     box-sizing: border-box;
 }
-.ctsd-pill-left {
-    flex: 1;
-    min-width: 0;
-    padding: 0 8px 0 8px;
-    gap: 6px;
-}
-.ctsd-pill-right {
-    flex-shrink: 0;
-    padding: 0 6px;
-    gap: 2px;
-}
+.ctsd-pill-left { flex: 1; min-width: 0; padding: 0 8px; gap: 6px; }
+.ctsd-pill-right { flex-shrink: 0; padding: 0 6px; gap: 2px; }
+
 body.ct-skin-default #ctRoomView .ct-room-icon-btn,
 html[data-theme="dark"] body.ct-skin-default #ctRoomView .ct-room-icon-btn,
 body.ct-skin-default #ctRoomSendBtn,
 html[data-theme="dark"] body.ct-skin-default #ctRoomSendBtn {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 32px !important;
-    height: 32px !important;
-    border-radius: 50% !important;
-    border: none !important;
-    background: transparent !important;
-    color: #1c1c1e !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    flex-shrink: 0 !important;
-    box-shadow: none !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    width: 32px !important; height: 32px !important; border-radius: 50% !important;
+    border: none !important; background: transparent !important; color: #1c1c1e !important;
+    padding: 0 !important; margin: 0 !important; flex-shrink: 0 !important; box-shadow: none !important;
     transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease !important;
 }
 body.ct-skin-default #ctRoomView .ct-room-icon-btn.is-pressed,
-body.ct-skin-default #ctRoomSendBtn.is-pressed {
-    transform: scale(0.86) !important;
-    opacity: 0.55 !important;
-}
+body.ct-skin-default #ctRoomSendBtn.is-pressed { transform: scale(0.86) !important; opacity: 0.55 !important; }
+
 body.ct-skin-default #ctRoomInput,
 html[data-theme="dark"] body.ct-skin-default #ctRoomInput {
-    flex: 1 !important;
-    min-width: 0 !important;
-    height: 36px !important;
-    background: transparent !important;
-    color: #1c1c1e !important;
-    padding: 0 4px !important;
-    border-radius: 0 !important;
-    font-size: max(16px, var(--app-font-size, 15px)) !important;
-    text-align: left !important;
+    flex: 1 !important; min-width: 0 !important; height: 36px !important;
+    background: transparent !important; color: #1c1c1e !important;
+    padding: 0 4px !important; border-radius: 0 !important;
+    font-size: max(16px, var(--app-font-size, 15px)) !important; text-align: left !important;
 }
 body.ct-skin-default #ctRoomInput::placeholder,
 html[data-theme="dark"] body.ct-skin-default #ctRoomInput::placeholder {
-    color: #aeaeb2 !important;
-    text-align: left !important;
+    color: #aeaeb2 !important; text-align: left !important;
     font-size: calc(var(--app-font-size, 15px) - 0.5px) !important;
 }
 body.ct-skin-default .ct-hold-talk-btn,
 html[data-theme="dark"] body.ct-skin-default .ct-hold-talk-btn {
-    background: transparent !important;
-    color: #1c1c1e !important;
-    font-size: var(--app-font-size, 15px) !important;
+    background: transparent !important; color: #1c1c1e !important; font-size: var(--app-font-size, 15px) !important;
 }
 body.ct-skin-default .ct-quote-bar,
 html[data-theme="dark"] body.ct-skin-default .ct-quote-bar {
-    margin: 0 4px 8px !important;
-    background: #ffffff !important;
-    color: #48484a !important;
-    border-radius: 14px !important;
-    padding: 7px 12px !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important;
+    margin: 0 4px 8px !important; background: #ffffff !important; color: #48484a !important;
+    border-radius: 14px !important; padding: 7px 12px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06) !important;
 }
 
 /* 全套配套：长按菜单 / + 面板 / 表情面板统一纯白圆角空气感 */
 body.ct-skin-default .ctm-menu,
 html[data-theme="dark"] body.ct-skin-default .ctm-menu {
-    background: #ffffff !important;
-    color: #1c1c1e !important;
-    border-radius: 18px !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12) !important;
+    background: #ffffff !important; color: #1c1c1e !important;
+    border-radius: 18px !important; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12) !important;
     border: 0.5px solid rgba(0, 0, 0, 0.05) !important;
 }
 body.ct-skin-default .ctm-menu *,
-html[data-theme="dark"] body.ct-skin-default .ctm-menu * {
-    color: #1c1c1e !important;
-}
+html[data-theme="dark"] body.ct-skin-default .ctm-menu * { color: #1c1c1e !important; }
 body.ct-skin-default .ctp-panel,
 body.ct-skin-default .ctp-drawer,
 body.ct-skin-default #ctpPanel,
@@ -388,26 +285,18 @@ html[data-theme="dark"] body.ct-skin-default #ctpPanel,
 html[data-theme="dark"] body.ct-skin-default .cte-panel,
 html[data-theme="dark"] body.ct-skin-default #ctePanel,
 html[data-theme="dark"] body.ct-skin-default .ct-emoji-panel {
-    background: #f6f6f8 !important;
-    border-top: 0.5px solid rgba(0, 0, 0, 0.05) !important;
-    color: #1c1c1e !important;
+    background: #fafafa !important; border-top: 0.5px solid rgba(0, 0, 0, 0.05) !important; color: #1c1c1e !important;
 }
 body.ct-skin-default .ctp-tile-icon,
 html[data-theme="dark"] body.ct-skin-default .ctp-tile-icon {
-    background: #ffffff !important;
-    border-radius: 18px !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important;
-    color: #1c1c1e !important;
+    background: #ffffff !important; border-radius: 18px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important; color: #1c1c1e !important;
 }
 body.ct-skin-default .ctp-tile-label,
-html[data-theme="dark"] body.ct-skin-default .ctp-tile-label {
-    color: #48484a !important;
-}
+html[data-theme="dark"] body.ct-skin-default .ctp-tile-label { color: #48484a !important; }
 body.ct-skin-default .ctm-bar,
 html[data-theme="dark"] body.ct-skin-default .ctm-bar {
-    background: #ffffff !important;
-    color: #1c1c1e !important;
-    border-top: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+    background: #ffffff !important; color: #1c1c1e !important; border-top: 0.5px solid rgba(0, 0, 0, 0.06) !important;
 }
 `;
 
@@ -438,24 +327,69 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
         el.addEventListener('touchcancel', off, { passive: true });
     }
 
-    function refreshMyProfile() {
+    function resolveMyNameFromSources() {
         try {
-            if (window.PhoneChatMe) {
-                if (typeof window.PhoneChatMe.getActiveProfile === 'function') {
-                    const p = window.PhoneChatMe.getActiveProfile();
-                    if (p && p.name) myDisplayName = p.name;
-                } else if (typeof window.PhoneChatMe.getActiveName === 'function') {
-                    const n = window.PhoneChatMe.getActiveName();
-                    if (n) myDisplayName = n;
+            const me = window.PhoneChatMe;
+            if (me) {
+                for (const fn of ['getActiveAccount', 'getActiveProfile', 'getCurrentAccount', 'getProfile', 'getMe', 'getActiveMask']) {
+                    if (typeof me[fn] === 'function') {
+                        const obj = me[fn]();
+                        const n = obj && (obj.name || obj.nickname || obj.displayName || obj.title);
+                        if (n && String(n).trim()) return String(n).trim();
+                    }
                 }
-                if (typeof window.PhoneChatMe.getActiveAvatarDataUrl === 'function') {
-                    Promise.resolve(window.PhoneChatMe.getActiveAvatarDataUrl()).then((url) => {
-                        if (url && url !== myAvatarUrl) {
-                            myAvatarUrl = url;
-                            scheduleSync();
-                        }
-                    }).catch(() => {});
+                for (const fn of ['getActiveName', 'getName', 'getDisplayName']) {
+                    if (typeof me[fn] === 'function') {
+                        const n = me[fn]();
+                        if (n && String(n).trim()) return String(n).trim();
+                    }
                 }
+            }
+        } catch (e) {}
+
+        try {
+            const domName = document.querySelector('#app-chat .ct-me-name, #app-chat .ctm-me-name, #app-chat [data-me-name]');
+            if (domName && domName.textContent.trim()) return domName.textContent.trim();
+        } catch (e) {}
+
+        try {
+            const preferredKeys = ['chat_me_profile_v1', 'chat_me_state_v1', 'phone_chat_me_v1', 'chat_me_v1', 'phone_chat_profile_v1', 'phone_mask_active_v1'];
+            for (const k of preferredKeys) {
+                const raw = localStorage.getItem(k);
+                if (!raw) continue;
+                const d = JSON.parse(raw);
+                if (d && typeof d === 'object') {
+                    const n = d.name || d.nickname || (d.profile && d.profile.name) || (d.me && d.me.name);
+                    if (n && String(n).trim()) return String(n).trim();
+                }
+            }
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k || (!k.includes('chat_me') && !k.includes('chat-me') && !k.includes('me_profile'))) continue;
+                const raw = localStorage.getItem(k);
+                if (!raw || raw[0] !== '{') continue;
+                const d = JSON.parse(raw);
+                const n = d && (d.name || d.nickname || d.userName || (d.user && d.user.name));
+                if (n && String(n).trim()) return String(n).trim();
+            }
+        } catch (e) {}
+
+        return '我';
+    }
+
+    function refreshMyProfile() {
+        const resolved = resolveMyNameFromSources();
+        if (resolved && resolved !== myDisplayName) {
+            myDisplayName = resolved;
+        }
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getActiveAvatarDataUrl === 'function') {
+                Promise.resolve(window.PhoneChatMe.getActiveAvatarDataUrl()).then((url) => {
+                    if (url && url !== myAvatarUrl) {
+                        myAvatarUrl = url;
+                        scheduleSync();
+                    }
+                }).catch(() => {});
             }
         } catch (e) {}
     }
@@ -488,18 +422,16 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
         const moreBtn = document.getElementById('ctRoomMoreBtn');
         if (!moreBtn) return;
         if (!isDefault) {
-            if (savedMoreHtml !== null) {
-                moreBtn.innerHTML = savedMoreHtml;
-                savedMoreHtml = null;
-            }
+            if (savedMoreHtml !== null) { moreBtn.innerHTML = savedMoreHtml; savedMoreHtml = null; }
             return;
         }
         if (savedMoreHtml === null) savedMoreHtml = moreBtn.innerHTML;
         bindPress(moreBtn);
         const peer = getPeerInfo();
+        const meName = myDisplayName || resolveMyNameFromSources();
         const meAv = myAvatarUrl || (document.querySelector('#ctRoomMessages .ct-msg-row.me .ct-msg-avatar img')?.getAttribute('src') || '');
         const pHtml = peer.av ? `<img src="${esc(peer.av)}" alt="">` : esc(peer.name.slice(0, 1));
-        const mHtml = meAv ? `<img src="${esc(meAv)}" alt="">` : esc((myDisplayName || '我').slice(0, 1));
+        const mHtml = meAv ? `<img src="${esc(meAv)}" alt="">` : esc(meName.slice(0, 1));
         const nextHtml = `<span class="ctsd-dual-av"><span class="ctsd-dual-av-item">${pHtml}</span><span class="ctsd-dual-av-item">${mHtml}</span></span>`;
         if (moreBtn.innerHTML !== nextHtml) moreBtn.innerHTML = nextHtml;
     }
@@ -524,10 +456,7 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
     }
 
     function restoreBtnIcon(btn) {
-        if (btn && savedIcons.has(btn)) {
-            btn.innerHTML = savedIcons.get(btn);
-            savedIcons.delete(btn);
-        }
+        if (btn && savedIcons.has(btn)) { btn.innerHTML = savedIcons.get(btn); savedIcons.delete(btn); }
     }
 
     function syncFooterPills(isDefault) {
@@ -537,15 +466,9 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
 
         if (!isDefault) {
             if (footerWrapped && savedFooterNodes) {
-                savedFooterNodes.forEach(n => {
-                    restoreBtnIcon(n);
-                    bar.appendChild(n);
-                });
+                savedFooterNodes.forEach(n => { restoreBtnIcon(n); bar.appendChild(n); });
                 bar.querySelectorAll('.ctsd-pill-left, .ctsd-pill-right').forEach(w => w.remove());
-                if (inputEl && savedPlaceholder !== null) {
-                    inputEl.setAttribute('placeholder', savedPlaceholder);
-                    savedPlaceholder = null;
-                }
+                if (inputEl && savedPlaceholder !== null) { inputEl.setAttribute('placeholder', savedPlaceholder); savedPlaceholder = null; }
                 footerWrapped = false;
             }
             return;
@@ -554,10 +477,8 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
         if (!footerWrapped) {
             savedFooterNodes = Array.from(bar.children);
             const { holdBtn, sendBtn, voiceBtn, emojiBtn, plusBtn } = detectFooterButtons(bar);
-            const leftPill = document.createElement('div');
-            leftPill.className = 'ctsd-pill-left';
-            const rightPill = document.createElement('div');
-            rightPill.className = 'ctsd-pill-right';
+            const leftPill = document.createElement('div'); leftPill.className = 'ctsd-pill-left';
+            const rightPill = document.createElement('div'); rightPill.className = 'ctsd-pill-right';
 
             if (plusBtn) leftPill.appendChild(plusBtn);
             if (inputEl) leftPill.appendChild(inputEl);
@@ -575,10 +496,7 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
             setBtnIcon(emojiBtn, SVG_SMILE);
             setBtnIcon(sendBtn, SVG_SEND);
 
-            if (inputEl) {
-                savedPlaceholder = inputEl.getAttribute('placeholder') || '';
-                inputEl.setAttribute('placeholder', 'Send...');
-            }
+            if (inputEl) { savedPlaceholder = inputEl.getAttribute('placeholder') || ''; inputEl.setAttribute('placeholder', 'Send...'); }
             footerWrapped = true;
         } else {
             const sendBtn = bar.querySelector('#ctRoomSendBtn');
@@ -595,6 +513,9 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
             return;
         }
 
+        const latestName = resolveMyNameFromSources();
+        if (latestName) myDisplayName = latestName;
+
         try {
             const s = window.PhoneChatDetails && typeof window.PhoneChatDetails.getSettings === 'function'
                 ? window.PhoneChatDetails.getSettings(null) : null;
@@ -608,19 +529,14 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
         let prevSender = null;
 
         children.forEach((el) => {
-            if (el.classList.contains('ct-msg-time')) {
-                prevSender = null;
-                return;
-            }
+            if (el.classList.contains('ct-msg-time')) { prevSender = null; return; }
             if (!el.classList.contains('ct-msg-group')) return;
 
             const isMe = el.classList.contains('me') || Boolean(el.querySelector('.ct-msg-row.me'));
             const senderName = isMe ? (myDisplayName || '我') : peer.name;
             const senderKey = (isMe ? 'me:' : 'other:') + senderName;
 
-            if (!el.dataset.ctsdTime) {
-                el.dataset.ctsdTime = nowHHMM();
-            }
+            if (!el.dataset.ctsdTime) el.dataset.ctsdTime = nowHHMM();
 
             const existingHead = el.querySelector(':scope > .ctsd-sender-head');
             if (prevSender === senderKey) {
@@ -662,22 +578,11 @@ html[data-theme="dark"] body.ct-skin-default .ctm-bar {
     function init() {
         injectStyle();
         refreshMyProfile();
-
-        new MutationObserver(scheduleSync).observe(document.body, {
-            attributes: true,
-            attributeFilter: ['class']
-        });
-
+        new MutationObserver(scheduleSync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
         const appChat = document.getElementById('app-chat');
-        if (appChat) {
-            new MutationObserver(scheduleSync).observe(appChat, {
-                childList: true,
-                subtree: true
-            });
-        }
-
-        window.addEventListener('phone:chat-account-changed', () => { myAvatarUrl = ''; refreshMyProfile(); scheduleSync(); });
-        window.addEventListener('phone-mask-updated', () => { myAvatarUrl = ''; refreshMyProfile(); scheduleSync(); });
+        if (appChat) new MutationObserver(scheduleSync).observe(appChat, { childList: true, subtree: true });
+        window.addEventListener('phone:chat-account-changed', () => { myAvatarUrl = ''; myDisplayName = ''; refreshMyProfile(); scheduleSync(); });
+        window.addEventListener('phone-mask-updated', () => { myAvatarUrl = ''; myDisplayName = ''; refreshMyProfile(); scheduleSync(); });
         scheduleSync();
     }
 
