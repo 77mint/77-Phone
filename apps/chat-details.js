@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 聊天详情页 (apps/chat-details.js)
    - 拦截 #ctRoomMoreBtn，不改动 apps/chat.js
-   - 两列主题卡片（默认 / 微信 / 已保存主题），皮肤仅作用于聊天室内
+   - 两列主题卡片（默认 / 微信 / 已保存主题），顶部预览与色盘实时联动当前皮肤
    - 修复 iOS Safari 选背景/头像/素材时文件选择器被回收导致无法上传的问题
    ========================================================= */
 (function () {
@@ -1368,17 +1368,24 @@
         const frameUrl = s.uiHasAvatarFrame ? await loadDBAsset('chat_avatar_frame_' + currentThreadId, avatarFrameCache) : '';
         const bubbleImgUrl = s.uiHasBubbleImg ? await loadDBAsset('chat_bubble_img_' + currentThreadId, bubbleImgCache) : '';
 
-        const avSize = Number(s.uiAvatarSize) || 40, avRadius = s.uiAvatarShape === 'circle' ? '50%' : '5px';
-        const scale = (Number(s.uiBubbleScale) || 100) / 100, padV = Math.round(9 * scale), padH = Math.round(12 * scale);
+        const isWechat = s.uiThemeSkin === 'wechat';
+        const avSize = Number(s.uiAvatarSize) || 40;
+        const avRadius = s.uiAvatarShape === 'circle' ? '50%' : (isWechat ? '5px' : '50%');
+        const scale = (Number(s.uiBubbleScale) || 100) / 100, padV = Math.round(9 * scale), padH = Math.round((isWechat ? 12 : 15) * scale);
         const bFontSize = s.uiBubbleFontSize > 0 ? `${s.uiBubbleFontSize}px` : 'var(--app-font-size, 15px)';
         const bgImgStyle = bubbleImgUrl ? `background-image:url('${bubbleImgUrl}');background-size:cover;background-position:center;` : '';
-        const imgCls = (bubbleImgUrl || !s.uiShowAvatar) ? 'has-img' : '';
-        const otherBg = s.uiBubbleBgOther || '#ffffff', otherColor = s.uiBubbleTextOther || '#1c1c1e';
-        const meBg = s.uiBubbleBgMe || '#95ec69', meColor = s.uiBubbleTextMe || '#1c1c1e';
+        const imgCls = (bubbleImgUrl || !s.uiShowAvatar || !isWechat) ? 'has-img' : '';
+        const otherBg = s.uiBubbleBgOther || (isWechat ? '#ffffff' : '#ebebed');
+        const otherColor = s.uiBubbleTextOther || '#1c1c1e';
+        const meBg = s.uiBubbleBgMe || (isWechat ? '#95ec69' : '#ffffff');
+        const meColor = s.uiBubbleTextMe || '#1c1c1e';
+        const previewCanvasBg = isWechat ? '#ededed' : '#fafafa';
+        const bRadius = isWechat ? '4px' : '20px';
+        const meShadow = (!isWechat && !bubbleImgUrl) ? 'box-shadow:0 2px 8px rgba(0,0,0,0.06);' : '';
 
-        const previewHtml = `<div class="ctd-theme-preview">
-            <div class="ctd-prev-row">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">${otherAv ? `<img src="${escapeHtml(otherAv)}" alt="">` : escapeHtml(otherInitial)}</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${otherBg};--ctd-prev-color:${otherColor};padding:${padV}px ${padH}px;font-size:${bFontSize};${s.uiBubbleFontOther ? `font-family:'${s.uiBubbleFontOther}',sans-serif;` : ''}${bgImgStyle}">对方气泡样式预览</div></div>
-            <div class="ctd-prev-row me">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">我</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${meBg};--ctd-prev-color:${meColor};padding:${padV}px ${padH}px;font-size:${bFontSize};${s.uiBubbleFontMe ? `font-family:'${s.uiBubbleFontMe}',sans-serif;` : ''}${bgImgStyle}">hi</div></div>
+        const previewHtml = `<div class="ctd-theme-preview" style="background:${previewCanvasBg};">
+            <div class="ctd-prev-row">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">${otherAv ? `<img src="${escapeHtml(otherAv)}" alt="">` : escapeHtml(otherInitial)}</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${otherBg};--ctd-prev-color:${otherColor};border-radius:${bRadius};padding:${padV}px ${padH}px;font-size:${bFontSize};${s.uiBubbleFontOther ? `font-family:'${s.uiBubbleFontOther}',sans-serif;` : ''}${bgImgStyle}">对方气泡样式预览</div></div>
+            <div class="ctd-prev-row me">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">我</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${meBg};--ctd-prev-color:${meColor};border-radius:${bRadius};padding:${padV}px ${padH}px;font-size:${bFontSize};${meShadow}${s.uiBubbleFontMe ? `font-family:'${s.uiBubbleFontMe}',sans-serif;` : ''}${bgImgStyle}">hi</div></div>
         </div>`;
 
         const avatarSettingsHtml = s.uiShowAvatar ? `
@@ -1388,20 +1395,20 @@
         ` : '';
 
         const savedThemes = getSavedThemes(), activeThemeId = s.uiActiveThemeId || '';
-        const curSkin = s.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
+        const curSkin = isWechat ? 'wechat' : 'default';
         const noOverrides = !activeThemeId && !hasCustomThemeOverrides(s);
         const isDefaultActive = noOverrides && curSkin === 'default';
         const isWechatActive = noOverrides && curSkin === 'wechat';
 
         const savedCardsHtml = savedThemes.map(t => {
             const isActive = activeThemeId === t.id, isWc = t.uiThemeSkin === 'wechat';
-            const ob = t.uiBubbleBgOther ? `background:${escapeHtml(t.uiBubbleBgOther)};` : '';
-            const mb = t.uiBubbleBgMe ? `background:${escapeHtml(t.uiBubbleBgMe)};` : '';
-            const avCls = t.uiAvatarShape === 'circle' ? 'circle' : '';
+            const ob = t.uiBubbleBgOther ? `background:${escapeHtml(t.uiBubbleBgOther)};` : (isWc ? '' : 'background:#e5e5ea;');
+            const mb = t.uiBubbleBgMe ? `background:${escapeHtml(t.uiBubbleBgMe)};` : (isWc ? '' : 'background:#ffffff;');
+            const avCls = t.uiAvatarShape === 'circle' || !isWc ? 'circle' : '';
             return `<div class="ctd-theme-card ctd-saved-theme-card ${isActive ? 'active' : ''}" data-theme-id="${escapeHtml(t.id)}">
                 <div class="ctd-theme-card-preview ${isWc ? 'skin-wechat' : ''}">
-                    <div class="ctd-mini-row"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl other" style="${ob}"></div></div>
-                    <div class="ctd-mini-row me"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl me" style="${mb}"></div></div>
+                    <div class="ctd-mini-row"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl other ${isWc ? '' : 'pill'}" style="${ob}"></div></div>
+                    <div class="ctd-mini-row me"><div class="ctd-mini-av ${avCls}"></div><div class="ctd-mini-bbl me ${isWc ? '' : 'pill'}" style="${mb}"></div></div>
                 </div>
                 <div class="ctd-theme-card-foot">
                     <div class="ctd-theme-card-meta"><div class="ctd-theme-card-name">${escapeHtml(t.name)}</div><div class="ctd-theme-card-sub">${escapeHtml(buildThemeSummary(t))}</div></div>
@@ -1432,8 +1439,8 @@
             <div class="ctd-section-label">聊天室主题（含全套界面与日夜配色）</div>
             <div class="ctd-theme-grid">
                 <div class="ctd-theme-card ${isDefaultActive ? 'active' : ''}" id="ctdThemeDefaultCard">
-                    <div class="ctd-theme-card-preview">
-                        <div class="ctd-mini-row"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl other pill"></div></div>
+                    <div class="ctd-theme-card-preview" style="background:#f5f5f7;">
+                        <div class="ctd-mini-row"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl other pill" style="background:#e5e5ea;"></div></div>
                         <div class="ctd-mini-row me"><div class="ctd-mini-av circle"></div><div class="ctd-mini-bbl me pill" style="background:#ffffff;"></div></div>
                     </div>
                     <div class="ctd-theme-card-foot">
