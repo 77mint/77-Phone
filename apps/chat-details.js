@@ -1,8 +1,8 @@
 /* =========================================================
    Chat 聊天详情页 (apps/chat-details.js)
    - 拦截 #ctRoomMoreBtn，不改动 apps/chat.js
-   - 两列主题卡片（默认 / 微信 / 已保存主题），顶部预览与色盘实时联动当前皮肤
-   - 修复 iOS Safari 选背景/头像/素材时文件选择器被回收导致无法上传的问题
+   - 两列主题卡片（默认 / 微信 / 已保存主题），顶部预览与色盘/头像实时联动当前皮肤
+   - 修复：默认皮肤头像形状同步为圆形 + 预览框接入 PhoneChatMe 真人头像
    ========================================================= */
 (function () {
     const SETTINGS_KEY = 'chat_thread_settings_v1';
@@ -104,7 +104,7 @@
     const SVG_GROUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
     const SVG_MUTE_BELL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.2a1.6 1.6 0 0 1 3.2 0"/><path d="M8.9 6.3A5.6 5.6 0 0 1 17.6 11v2.9c0 1.4.6 2.6 1.6 3.4H4.8c1-.8 1.6-2 1.6-3.4v-2.6"/><path d="M10.2 17.5a1.8 1.8 0 0 0 3.6 0"/><line x1="4.2" y1="4.2" x2="19.8" y2="19.8"/></svg>`;
 
-    /* iOS Safari 安全文件选择器（挂载 DOM 防 GC 丢回调） */
+    /* iOS Safari 安全文件选择器 */
     function openNativeFilePicker(accept, onFile) {
         const input = document.createElement('input');
         input.type = 'file';
@@ -120,6 +120,17 @@
         });
         input.addEventListener('cancel', cleanup);
         input.click();
+    }
+
+    async function getActiveMeAvatarUrl() {
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getActiveAvatarDataUrl === 'function') {
+                const url = await Promise.resolve(window.PhoneChatMe.getActiveAvatarDataUrl());
+                if (url) return url;
+            }
+        } catch (e) {}
+        const domImg = document.querySelector('#ctRoomMessages .ct-msg-row.me .ct-msg-avatar img');
+        return (domImg && domImg.getAttribute('src')) || '';
     }
 
     /* ---------------- iOS Safari 键盘防遮挡与防卡死 ---------------- */
@@ -200,6 +211,9 @@
     function getThreadSettings(threadId) {
         if (!threadId) return {};
         const all = getAllSettings();
+        const raw = all[threadId] || {};
+        const skin = raw.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
+        const defaultShape = skin === 'wechat' ? 'squircle' : 'circle';
         return Object.assign({
             remark: '', hasCustomAvatar: false, pinned: false, muted: false,
             realTime: false, realWeather: false, realLocation: false, apiBundleId: '',
@@ -210,13 +224,13 @@
             voiceGroupId: '', voiceModel: 'speech-02-hd', voiceVoiceId: '', voiceSpeed: '1.0',
             voiceLoreOverride: false, voiceLoreIds: [],
             uiThemeSkin: 'default',
-            uiShowAvatar: true, uiAvatarShape: 'squircle', uiAvatarSize: 40, uiHasAvatarFrame: false,
+            uiShowAvatar: true, uiAvatarShape: defaultShape, uiAvatarSize: 40, uiHasAvatarFrame: false,
             uiBubbleScale: 100, uiBubbleFontOther: '', uiBubbleFontMe: '', uiBubbleFontSize: 0,
             uiBubbleBgOther: '', uiBubbleTextOther: '', uiBubbleBgMe: '', uiBubbleTextMe: '',
             uiHasBubbleImg: false, uiActiveThemeId: '',
             stickerAssocSearch: false, stickerPackIds: [], stickerCharRead: false, stickerVision: false, stickerAllowSteal: false,
             memoryContextLimit: 30, memoryAutoSummary: false, memoryAutoEvery: 30, blocked: false, hasBg: false
-        }, all[threadId] || {});
+        }, raw);
     }
     function updateThreadSettings(threadId, patch) {
         if (!threadId) return {};
@@ -228,7 +242,8 @@
     }
     function hasCustomThemeOverrides(s) {
         if (!s) return false;
-        return (s.uiAvatarShape || 'squircle') !== 'squircle' ||
+        const baseShape = s.uiThemeSkin === 'wechat' ? 'squircle' : 'circle';
+        return (s.uiAvatarShape || baseShape) !== baseShape ||
             (Number(s.uiAvatarSize) || 40) !== 40 ||
             Boolean(s.uiHasAvatarFrame) ||
             (Number(s.uiBubbleScale) || 100) !== 100 ||
@@ -314,7 +329,7 @@
         const item = {
             id: themeId, name: name || '未命名主题', createdAt: Date.now(),
             uiThemeSkin: s.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
-            uiAvatarShape: s.uiAvatarShape || 'squircle', uiAvatarSize: Number(s.uiAvatarSize) || 40,
+            uiAvatarShape: s.uiAvatarShape || (s.uiThemeSkin === 'wechat' ? 'squircle' : 'circle'), uiAvatarSize: Number(s.uiAvatarSize) || 40,
             uiBubbleScale: Number(s.uiBubbleScale) || 100, uiBubbleFontOther: s.uiBubbleFontOther || '',
             uiBubbleFontMe: s.uiBubbleFontMe || '', uiBubbleFontSize: Number(s.uiBubbleFontSize) || 0,
             uiBubbleBgOther: s.uiBubbleBgOther || '', uiBubbleTextOther: s.uiBubbleTextOther || '',
@@ -339,9 +354,10 @@
                 if (bData) { await window.PhoneDB.set(bubbleKey, bData); bubbleImgCache.set(bubbleKey, bData); }
             } else { await window.PhoneDB.del(bubbleKey); bubbleImgCache.delete(bubbleKey); }
         }
+        const skin = theme.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
         updateThreadSettings(currentThreadId, {
-            uiThemeSkin: theme.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
-            uiAvatarShape: theme.uiAvatarShape || 'squircle', uiAvatarSize: Number(theme.uiAvatarSize) || 40,
+            uiThemeSkin: skin,
+            uiAvatarShape: theme.uiAvatarShape || (skin === 'wechat' ? 'squircle' : 'circle'), uiAvatarSize: Number(theme.uiAvatarSize) || 40,
             uiHasAvatarFrame: Boolean(theme.hasFrame), uiBubbleScale: Number(theme.uiBubbleScale) || 100,
             uiBubbleFontOther: theme.uiBubbleFontOther || '', uiBubbleFontMe: theme.uiBubbleFontMe || '',
             uiBubbleFontSize: Number(theme.uiBubbleFontSize) || 0, uiBubbleBgOther: theme.uiBubbleBgOther || '',
@@ -360,7 +376,7 @@
         avatarFrameCache.delete(frameKey); bubbleImgCache.delete(bubbleKey);
         updateThreadSettings(currentThreadId, {
             uiThemeSkin: targetSkin,
-            uiAvatarShape: 'squircle', uiAvatarSize: 40, uiHasAvatarFrame: false, uiBubbleScale: 100,
+            uiAvatarShape: targetSkin === 'wechat' ? 'squircle' : 'circle', uiAvatarSize: 40, uiHasAvatarFrame: false, uiBubbleScale: 100,
             uiBubbleFontOther: '', uiBubbleFontMe: '', uiBubbleFontSize: 0,
             uiBubbleBgOther: '', uiBubbleTextOther: '', uiBubbleBgMe: '', uiBubbleTextMe: '',
             uiHasBubbleImg: false, uiActiveThemeId: ''
@@ -473,8 +489,9 @@
         const s = getThreadSettings(tid);
         if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'ctdRoomThemeStyle'; document.head.appendChild(styleEl); }
 
+        const isWechat = s.uiThemeSkin === 'wechat';
         const avSize = Number(s.uiAvatarSize) || 40;
-        const avRadius = s.uiAvatarShape === 'circle' ? '50%' : '5px';
+        const avRadius = (s.uiAvatarShape || (isWechat ? 'squircle' : 'circle')) === 'circle' ? '50%' : '5px';
         const scale = (Number(s.uiBubbleScale) || 100) / 100;
         const padV = Math.round(9 * scale), padH = Math.round(12 * scale), minH = Math.round(40 * scale);
         const tailTop = Math.max(10, Math.round(minH / 2 - 5));
@@ -490,10 +507,13 @@
             css += `#app-chat #ctRoomMessages .ct-msg-avatar { display: none !important; }\n`;
             css += `#app-chat #ctRoomMessages .ct-msg-quote, #app-chat #ctRoomMessages .ct-msg-subcard { margin-left: 0 !important; margin-right: 0 !important; }\n`;
             css += `#app-chat #ctRoomMessages .ct-msg-bubble::before, #app-chat #ctRoomMessages .ct-msg-bubble::after { display: none !important; content: none !important; border: none !important; }\n`;
-        } else if (s.uiAvatarShape === 'circle' || avSize !== 40 || frameUrl) {
-            css += `#app-chat #ctRoomMessages .ct-msg-avatar { width: ${avSize}px !important; height: ${avSize}px !important; border-radius: ${avRadius} !important; position: relative !important; overflow: visible !important; }\n`;
-            css += `#app-chat #ctRoomMessages .ct-msg-avatar img { border-radius: ${avRadius} !important; }\n`;
-            if (frameUrl) css += `#app-chat #ctRoomMessages .ct-msg-avatar::after { content: ""; position: absolute; inset: -14%; background: url("${frameUrl}") center/contain no-repeat; pointer-events: none; z-index: 3; }\n`;
+        } else {
+            css += `#app-chat #ctRoomMessages .ct-msg-avatar, body.ct-skin-default #ctRoomMessages .ctsd-head-av { border-radius: ${avRadius} !important; }\n`;
+            if (avSize !== 40 || frameUrl || s.uiAvatarShape === 'circle') {
+                css += `#app-chat #ctRoomMessages .ct-msg-avatar { width: ${avSize}px !important; height: ${avSize}px !important; position: relative !important; overflow: visible !important; }\n`;
+                css += `#app-chat #ctRoomMessages .ct-msg-avatar img { border-radius: ${avRadius} !important; }\n`;
+                if (frameUrl) css += `#app-chat #ctRoomMessages .ct-msg-avatar::after { content: ""; position: absolute; inset: -14%; background: url("${frameUrl}") center/contain no-repeat; pointer-events: none; z-index: 3; }\n`;
+            }
         }
 
         const bubbleSel = `#app-chat #ctRoomMessages .ct-msg-bubble:not(.ctp-img-bubble):not(.ctp-transfer-bubble):not(.ct-gift-bubble):not(.ctp-gift-bubble):not(.ctl-listen-bubble)`;
@@ -1341,10 +1361,11 @@
                         if (cfg && cfg.frameDataUrl) { await window.PhoneDB.set('chat_theme_frame_' + themeId, cfg.frameDataUrl); hasFrame = true; }
                         if (cfg && cfg.bubbleDataUrl) { await window.PhoneDB.set('chat_theme_bubble_' + themeId, cfg.bubbleDataUrl); hasBubbleImg = true; }
                     }
+                    const skin = cfg.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
                     const newTheme = {
                         id: themeId, name: themeName, createdAt: Date.now(),
-                        uiThemeSkin: cfg.uiThemeSkin === 'wechat' ? 'wechat' : 'default',
-                        uiAvatarShape: cfg.uiAvatarShape || 'squircle', uiAvatarSize: Number(cfg.uiAvatarSize) || 40,
+                        uiThemeSkin: skin,
+                        uiAvatarShape: cfg.uiAvatarShape || (skin === 'wechat' ? 'squircle' : 'circle'), uiAvatarSize: Number(cfg.uiAvatarSize) || 40,
                         uiBubbleScale: Number(cfg.uiBubbleScale) || 100, uiBubbleFontOther: cfg.uiBubbleFontOther || '',
                         uiBubbleFontMe: cfg.uiBubbleFontMe || '', uiBubbleFontSize: Number(cfg.uiBubbleFontSize) || 0,
                         uiBubbleBgOther: cfg.uiBubbleBgOther || '', uiBubbleTextOther: cfg.uiBubbleTextOther || '',
@@ -1365,12 +1386,14 @@
         const thread = getThreadById(currentThreadId), s = getThreadSettings(currentThreadId), c = thread ? getCharById(thread.charId) : null;
         const customAv = s.hasCustomAvatar ? await loadDBAsset('chat_custom_avatar_' + currentThreadId, customAvatarCache) : '';
         const otherAv = customAv || getArchiveCharAvatar(c), otherInitial = getDisplayName(thread, s).slice(0, 1);
+        const meAv = await getActiveMeAvatarUrl();
         const frameUrl = s.uiHasAvatarFrame ? await loadDBAsset('chat_avatar_frame_' + currentThreadId, avatarFrameCache) : '';
         const bubbleImgUrl = s.uiHasBubbleImg ? await loadDBAsset('chat_bubble_img_' + currentThreadId, bubbleImgCache) : '';
 
         const isWechat = s.uiThemeSkin === 'wechat';
+        const curShape = s.uiAvatarShape || (isWechat ? 'squircle' : 'circle');
         const avSize = Number(s.uiAvatarSize) || 40;
-        const avRadius = s.uiAvatarShape === 'circle' ? '50%' : (isWechat ? '5px' : '50%');
+        const avRadius = curShape === 'circle' ? '50%' : '5px';
         const scale = (Number(s.uiBubbleScale) || 100) / 100, padV = Math.round(9 * scale), padH = Math.round((isWechat ? 12 : 15) * scale);
         const bFontSize = s.uiBubbleFontSize > 0 ? `${s.uiBubbleFontSize}px` : 'var(--app-font-size, 15px)';
         const bgImgStyle = bubbleImgUrl ? `background-image:url('${bubbleImgUrl}');background-size:cover;background-position:center;` : '';
@@ -1385,11 +1408,11 @@
 
         const previewHtml = `<div class="ctd-theme-preview" style="background:${previewCanvasBg};">
             <div class="ctd-prev-row">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">${otherAv ? `<img src="${escapeHtml(otherAv)}" alt="">` : escapeHtml(otherInitial)}</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${otherBg};--ctd-prev-color:${otherColor};border-radius:${bRadius};padding:${padV}px ${padH}px;font-size:${bFontSize};${s.uiBubbleFontOther ? `font-family:'${s.uiBubbleFontOther}',sans-serif;` : ''}${bgImgStyle}">对方气泡样式预览</div></div>
-            <div class="ctd-prev-row me">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">我</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${meBg};--ctd-prev-color:${meColor};border-radius:${bRadius};padding:${padV}px ${padH}px;font-size:${bFontSize};${meShadow}${s.uiBubbleFontMe ? `font-family:'${s.uiBubbleFontMe}',sans-serif;` : ''}${bgImgStyle}">hi</div></div>
+            <div class="ctd-prev-row me">${s.uiShowAvatar ? `<div class="ctd-prev-av-wrap"><div class="ctd-prev-av" style="width:${avSize}px;height:${avSize}px;border-radius:${avRadius};">${meAv ? `<img src="${escapeHtml(meAv)}" alt="">` : '我'}</div>${frameUrl ? `<img class="ctd-prev-frame" src="${escapeHtml(frameUrl)}" alt="">` : ''}</div>` : ''}<div class="ctd-prev-bubble ${imgCls}" style="--ctd-prev-bg:${meBg};--ctd-prev-color:${meColor};border-radius:${bRadius};padding:${padV}px ${padH}px;font-size:${bFontSize};${meShadow}${s.uiBubbleFontMe ? `font-family:'${s.uiBubbleFontMe}',sans-serif;` : ''}${bgImgStyle}">hi</div></div>
         </div>`;
 
         const avatarSettingsHtml = s.uiShowAvatar ? `
-            <div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">头像形状</div></div><div class="ctd-row-right"><div class="ctd-region-bar" style="width:136px;"><button type="button" class="ctd-region-btn ${s.uiAvatarShape !== 'circle' ? 'active' : ''}" data-av-shape="squircle">方圆</button><button type="button" class="ctd-region-btn ${s.uiAvatarShape === 'circle' ? 'active' : ''}" data-av-shape="circle">圆形</button></div></div></div>
+            <div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">头像形状</div></div><div class="ctd-row-right"><div class="ctd-region-bar" style="width:136px;"><button type="button" class="ctd-region-btn ${curShape !== 'circle' ? 'active' : ''}" data-av-shape="squircle">方圆</button><button type="button" class="ctd-region-btn ${curShape === 'circle' ? 'active' : ''}" data-av-shape="circle">圆形</button></div></div></div>
             <div class="ctd-slider-row"><div class="ctd-slider-head"><span class="ctd-row-title">头像大小</span><span class="ctd-row-value" id="ctdAvSizeVal">${avSize} px</span></div><input type="range" class="ctd-range" id="ctdAvSizeRange" min="32" max="56" step="2" value="${avSize}"></div>
             <div class="ctd-row" id="ctdAvFrameRow"><div class="ctd-row-left"><div class="ctd-row-title">头像框</div></div><div class="ctd-row-right"><span class="ctd-row-value">${s.uiHasAvatarFrame ? '已设置' : '未设置'}</span><span class="ctd-chevron">${SVG_CHEVRON}</span></div></div>
         ` : '';
