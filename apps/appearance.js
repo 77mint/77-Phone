@@ -170,6 +170,13 @@
         '<div class="icon-pack-preview-wrap">' +
           '<img class="icon-pack-preview-img" id="iconPackPreviewImg" alt="图标包">' +
         '</div>' +
+        '<div id="packMetaEditor" style="display:none;flex-direction:column;gap:8px;margin-bottom:10px;">' +
+          '<input type="text" id="inputPackAuthor" placeholder="作者署名（第 3 行 By 后面）" style="width:100%;box-sizing:border-box;border:none;border-radius:10px;padding:8px 10px;background:rgba(120,120,128,0.12);color:inherit;font-family:inherit;font-size:max(16px, var(--app-font-size, 15px));outline:none;">' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            '<input type="text" id="inputPackNote" placeholder="备注（第 4 行）" style="flex:1;min-width:0;box-sizing:border-box;border:none;border-radius:10px;padding:8px 10px;background:rgba(120,120,128,0.12);color:inherit;font-family:inherit;font-size:max(16px, var(--app-font-size, 15px));outline:none;">' +
+            '<div class="icon-pack-action primary" id="btnApplyPackMeta" style="flex:0 0 auto;padding:8px 14px;">更新</div>' +
+          '</div>' +
+        '</div>' +
         '<div class="icon-pack-sheet-btns">' +
           '<div class="icon-pack-action" id="btnCloseIconPack">关闭</div>' +
           '<div class="icon-pack-action" id="btnEditPackMeta">改信息</div>' +
@@ -652,6 +659,10 @@
   var iconSecTitle = document.getElementById('iconSecTitle');
   var iconPackModal = document.getElementById('iconPackModal');
   var iconPackPreviewImg = document.getElementById('iconPackPreviewImg');
+  var packMetaEditor = document.getElementById('packMetaEditor');
+  var inputPackAuthor = document.getElementById('inputPackAuthor');
+  var inputPackNote = document.getElementById('inputPackNote');
+  var btnApplyPackMeta = document.getElementById('btnApplyPackMeta');
   var btnCloseIconPack = document.getElementById('btnCloseIconPack');
   var btnEditPackMeta = document.getElementById('btnEditPackMeta');
   var btnSaveIconPack = document.getElementById('btnSaveIconPack');
@@ -660,7 +671,6 @@
 
   function getPackMeta() {
     return {
-      name: localStorage.getItem('phone_icon_pack_name') || 'ICON_PACK',
       author: localStorage.getItem('phone_icon_pack_author') || '77',
       note: localStorage.getItem('phone_icon_pack_note') || 'Keep Original Image'
     };
@@ -825,7 +835,7 @@
 
     var boxX = cardX + 64, boxY = cardY + 64, boxW = cardW - 128, boxH = 440;
     roundRectPath(ctx, boxX, boxY, boxW, boxH, 38);
-    ctx.fillStyle = '#fafafa';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#ebebef';
@@ -834,12 +844,11 @@
     drawP2Face(ctx, boxX + boxW / 2, boxY + boxH / 2);
 
     var fontStack = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif';
-    var titleText = (meta.name || 'ICON_PACK').replace(/\.png$/i, '') + '.PNG';
     ctx.fillStyle = '#111111';
     ctx.font = '700 46px ' + fontStack;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fitText(ctx, titleText, boxW), boxX, boxY + boxH + 104);
+    ctx.fillText('ᗜ - ᗜ.PNG', boxX, boxY + boxH + 104);
 
     var now = new Date();
     var dateStr = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
@@ -980,38 +989,45 @@
     });
   }
 
+  function closeExportModal() {
+    iconPackModal.classList.remove('open');
+    packMetaEditor.style.display = 'none';
+  }
+
   btnExportIconPack.addEventListener('click', function () {
+    packMetaEditor.style.display = 'none';
     renderExportModal();
   });
 
   btnEditPackMeta.addEventListener('click', function () {
-    var meta = getPackMeta();
-    var nextName = prompt('1/3 图标包名称（将显示为 xxx.PNG）', meta.name);
-    if (nextName === null) return;
-    var nextAuthor = prompt('2/3 作者署名（显示在第 3 行 By 后面）', meta.author);
-    if (nextAuthor === null) return;
-    var nextNote = prompt('3/3 备注（显示在第 4 行）', meta.note);
-    if (nextNote === null) return;
+    var show = packMetaEditor.style.display !== 'flex';
+    if (show) {
+      var meta = getPackMeta();
+      inputPackAuthor.value = meta.author;
+      inputPackNote.value = meta.note;
+      packMetaEditor.style.display = 'flex';
+    } else {
+      packMetaEditor.style.display = 'none';
+    }
+  });
 
-    localStorage.setItem('phone_icon_pack_name', nextName.trim() || 'ICON_PACK');
-    localStorage.setItem('phone_icon_pack_author', nextAuthor.trim() || '77');
-    localStorage.setItem('phone_icon_pack_note', nextNote.trim() || 'Keep Original Image');
+  btnApplyPackMeta.addEventListener('click', function () {
+    localStorage.setItem('phone_icon_pack_author', inputPackAuthor.value.trim() || '77');
+    localStorage.setItem('phone_icon_pack_note', inputPackNote.value.trim() || 'Keep Original Image');
+    packMetaEditor.style.display = 'none';
     renderExportModal();
   });
 
-  btnCloseIconPack.addEventListener('click', function () {
-    iconPackModal.classList.remove('open');
-  });
+  btnCloseIconPack.addEventListener('click', closeExportModal);
 
   iconPackModal.addEventListener('click', function (e) {
-    if (e.target === iconPackModal) iconPackModal.classList.remove('open');
+    if (e.target === iconPackModal) closeExportModal();
   });
 
   btnSaveIconPack.addEventListener('click', function () {
     if (!lastExportDataUrl) return;
-    var fileBase = getPackMeta().name.replace(/\.png$/i, '') || 'phone-icons';
     if (navigator.share && navigator.canShare && lastExportBlob) {
-      var shareFile = new File([lastExportBlob], fileBase + '.png', { type: 'image/png' });
+      var shareFile = new File([lastExportBlob], '77phone-icons.png', { type: 'image/png' });
       if (navigator.canShare({ files: [shareFile] })) {
         navigator.share({ files: [shareFile] }).catch(function () {});
         return;
@@ -1019,7 +1035,7 @@
     }
     var a = document.createElement('a');
     a.href = lastExportDataUrl;
-    a.download = fileBase + '.png';
+    a.download = '77phone-icons.png';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1086,7 +1102,7 @@
       name = name.trim() || ('图标包 ' + (packs.length + 1));
       btnSaveCurrentPack.textContent = '保存中...';
       var fullPng = '';
-      buildCurrentPackCanvas({ name: name }).then(function (canvas) {
+      buildCurrentPackCanvas().then(function (canvas) {
         fullPng = canvas.toDataURL('image/png');
         return makePackThumb(fullPng);
       }).then(function (thumb) {
