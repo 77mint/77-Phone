@@ -172,6 +172,7 @@
         '</div>' +
         '<div class="icon-pack-sheet-btns">' +
           '<div class="icon-pack-action" id="btnCloseIconPack">关闭</div>' +
+          '<div class="icon-pack-action" id="btnEditPackMeta">改信息</div>' +
           '<div class="icon-pack-action primary" id="btnSaveIconPack">保存 / 分享</div>' +
         '</div>' +
       '</div>' +
@@ -184,7 +185,6 @@
     '<input type="file" id="inputIconPack" accept="image/*" style="display:none;">' +
     '<input type="file" id="inputAddPackFile" accept="image/*" style="display:none;">';
 
-  // 统一按钮按压触感（iOS touchstart / touchend / touchcancel）
   var PRESS_SELECTOR = '.app-back, .mini-btn, .lg-switch, .lg-tab, .icon-pack-btn, .icon-upload-box, .icon-grid-box, .icon-pack-thumb, .icon-clear-btn, .icon-pack-action, .font-del, .font-add-btn';
   var pressedEl = null;
 
@@ -203,10 +203,10 @@
       pressedEl.classList.add('is-pressed');
     }
   }, { passive: true });
+  root.addEventListener('touchmove', clearPressed, { passive: true });
   root.addEventListener('touchend', clearPressed, { passive: true });
   root.addEventListener('touchcancel', clearPressed, { passive: true });
 
-  /* ===== 外观模式切换（跟随系统 / 浅色 / 深色） ===== */
   var selectThemeMode = document.getElementById('selectThemeMode');
   var themeModeSub = document.getElementById('themeModeSub');
 
@@ -260,7 +260,6 @@
     });
   });
 
-  /* ===== 开屏动画开关与预览 ===== */
   var switchSplash = document.getElementById('switchSplash');
   var splashStatusSub = document.getElementById('splashStatusSub');
   var btnPreviewSplash = document.getElementById('btnPreviewSplash');
@@ -302,7 +301,6 @@
     }
   });
 
-  /* ===== 锁屏开关与预览 ===== */
   var switchLock = document.getElementById('switchLock');
   var rowLockWall = document.getElementById('rowLockWall');
   var lockStatusSub = document.getElementById('lockStatusSub');
@@ -333,7 +331,6 @@
   var resetLockWall = document.getElementById('resetLockWall');
   var lockWallSub = document.getElementById('lockWallSub');
   var inputLockWall = document.getElementById('inputLockWall');
-
   var thumbHomeWall = document.getElementById('thumbHomeWall');
   var resetHomeWall = document.getElementById('resetHomeWall');
   var homeWallSub = document.getElementById('homeWallSub');
@@ -550,10 +547,13 @@
   inputHomeScreenIcon.addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
-    readImageAsDataUrl(file, function (url) {
-      PhoneDB.set('home_screen_icon', url);
-      if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(url);
-      syncHomeScreenIconUI(url);
+    var objUrl = URL.createObjectURL(file);
+    compressIconDataUrl(objUrl, 192).then(function (compressed) {
+      URL.revokeObjectURL(objUrl);
+      if (!compressed) return;
+      PhoneDB.set('home_screen_icon', compressed);
+      if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(compressed);
+      syncHomeScreenIconUI(compressed);
     });
     this.value = '';
   });
@@ -625,20 +625,23 @@
     var file = this.files && this.files[0];
     if (!file || !editingAppId) return;
     var targetId = editingAppId;
-    readImageAsDataUrl(file, function (url) {
-      PhoneDB.set('icon_' + targetId, url);
-      if (window.applyAppIcon) window.applyAppIcon(targetId, url);
+    var objUrl = URL.createObjectURL(file);
+    compressIconDataUrl(objUrl, 192).then(function (compressed) {
+      URL.revokeObjectURL(objUrl);
+      if (!compressed) return;
+      PhoneDB.set('icon_' + targetId, compressed);
+      if (window.applyAppIcon) window.applyAppIcon(targetId, compressed);
       var box = document.getElementById('gridIcon-' + targetId);
       var appObj = APPS_LIST.find(function (a) { return a.id === targetId; });
-      if (box) setGridBoxPreview(box, appObj, url);
+      if (box) setGridBoxPreview(box, appObj, compressed);
     });
     this.value = '';
   });
 
-  /* ===== 隐写纯淡灰 PNG 图标包导出 / 导入（兼容旧网格 PNG） ===== */
+  /* ===== 隐写极简卡片 PNG 图标包导出 / 导入 ===== */
   var STEGO_W = 1080;
   var STEGO_H = 1920;
-  var STEGO_MAGIC = [0x37, 0x37, 0x50, 0x4B]; // "77PK"
+  var STEGO_MAGIC = [0x37, 0x37, 0x50, 0x4B];
   var PACK_COLS = 4;
   var PACK_ROWS = 5;
   var IMPORT_CELL = 192;
@@ -647,13 +650,21 @@
   var btnImportIconPack = document.getElementById('btnImportIconPack');
   var inputIconPack = document.getElementById('inputIconPack');
   var iconSecTitle = document.getElementById('iconSecTitle');
-
   var iconPackModal = document.getElementById('iconPackModal');
   var iconPackPreviewImg = document.getElementById('iconPackPreviewImg');
   var btnCloseIconPack = document.getElementById('btnCloseIconPack');
+  var btnEditPackMeta = document.getElementById('btnEditPackMeta');
   var btnSaveIconPack = document.getElementById('btnSaveIconPack');
   var lastExportDataUrl = '';
   var lastExportBlob = null;
+
+  function getPackMeta() {
+    return {
+      name: localStorage.getItem('phone_icon_pack_name') || 'ICON_PACK',
+      author: localStorage.getItem('phone_icon_pack_author') || '77',
+      note: localStorage.getItem('phone_icon_pack_note') || 'Keep Original Image'
+    };
+  }
 
   function loadImage(src) {
     return new Promise(function (resolve, reject) {
@@ -681,9 +692,18 @@
       var webp = c.toDataURL('image/webp', 0.86);
       if (webp.indexOf('data:image/webp') === 0) return webp;
       return c.toDataURL('image/png');
-    }).catch(function () {
-      return '';
-    });
+    }).catch(function () { return ''; });
+  }
+
+  function makePackThumb(src) {
+    return loadImage(src).then(function (img) {
+      var c = document.createElement('canvas');
+      c.width = 180;
+      c.height = 320;
+      c.getContext('2d').drawImage(img, 0, 0, 180, 320);
+      var webp = c.toDataURL('image/webp', 0.8);
+      return webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/jpeg', 0.8);
+    }).catch(function () { return ''; });
   }
 
   function encodeStegoIntoImageData(imgData, payloadBytes) {
@@ -691,20 +711,12 @@
     var totalLen = payloadBytes.length;
     var header = [
       STEGO_MAGIC[0], STEGO_MAGIC[1], STEGO_MAGIC[2], STEGO_MAGIC[3],
-      (totalLen >>> 24) & 255,
-      (totalLen >>> 16) & 255,
-      (totalLen >>> 8) & 255,
-      totalLen & 255
+      (totalLen >>> 24) & 255, (totalLen >>> 16) & 255, (totalLen >>> 8) & 255, totalLen & 255
     ];
     var all = new Uint8Array(8 + totalLen);
     all.set(header, 0);
     all.set(payloadBytes, 8);
-
-    var maxBytes = Math.floor(((data.length / 4) * 3) / 4);
-    if (all.length > maxBytes) {
-      throw new Error('pack_too_large');
-    }
-
+    if (all.length > Math.floor(((data.length / 4) * 3) / 4)) throw new Error('pack_too_large');
     var chanIdx = 0;
     for (var i = 0; i < all.length; i++) {
       var b = all[i];
@@ -721,7 +733,6 @@
     var data = imgData.data;
     var maxBytes = Math.floor(((data.length / 4) * 3) / 4);
     if (maxBytes < 16) return null;
-
     var chanIdx = 0;
     function readByte() {
       var val = 0;
@@ -732,59 +743,154 @@
       }
       return val;
     }
-
     for (var m = 0; m < 4; m++) {
       if (readByte() !== STEGO_MAGIC[m]) return null;
     }
-
     var len = ((readByte() << 24) | (readByte() << 16) | (readByte() << 8) | readByte()) >>> 0;
     if (!len || len > maxBytes - 8) return null;
-
     var out = new Uint8Array(len);
-    for (var i = 0; i < len; i++) {
-      out[i] = readByte();
-    }
-    var jsonStr = new TextDecoder().decode(out);
-    return JSON.parse(jsonStr);
+    for (var i = 0; i < len; i++) out[i] = readByte();
+    return JSON.parse(new TextDecoder().decode(out));
   }
 
   function buildStegoPayloadBytes(iconSize) {
     return Promise.all(APPS_LIST.map(function (app) {
       return PhoneDB.get('icon_' + app.id).then(function (url) {
-        if (!url) return '';
-        return compressIconDataUrl(url, iconSize);
+        return url ? compressIconDataUrl(url, iconSize) : '';
       });
     })).then(function (compressed) {
       var iconsMap = {};
-      APPS_LIST.forEach(function (app, idx) {
-        iconsMap[app.id] = compressed[idx] || '';
-      });
-      var json = JSON.stringify({ v: 1, icons: iconsMap });
-      return new TextEncoder().encode(json);
+      APPS_LIST.forEach(function (app, idx) { iconsMap[app.id] = compressed[idx] || ''; });
+      return new TextEncoder().encode(JSON.stringify({ v: 1, icons: iconsMap }));
     });
   }
 
-  function buildCurrentPackCanvas() {
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function fitText(ctx, text, maxW) {
+    var s = String(text || '');
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(s + '...').width > maxW) s = s.slice(0, -1);
+    return s + '...';
+  }
+
+  function drawP2Face(ctx, cx, cy) {
+    ctx.fillStyle = '#0d0d0d';
+    [-124, 124].forEach(function (dx) {
+      var ex = cx + dx;
+      var topY = cy - 64;
+      var botY = cy + 36;
+      ctx.beginPath();
+      ctx.moveTo(ex - 45, topY);
+      ctx.lineTo(ex + 45, topY);
+      ctx.bezierCurveTo(ex + 50, topY + 62, ex + 30, botY, ex, botY);
+      ctx.bezierCurveTo(ex - 30, botY, ex - 50, topY + 62, ex - 45, topY);
+      ctx.closePath();
+      ctx.fill();
+    });
+    roundRectPath(ctx, cx - 39, cy + 58, 78, 13, 3);
+    ctx.fill();
+  }
+
+  function buildCurrentPackCanvas(opts) {
+    var meta = Object.assign(getPackMeta(), opts || {});
     var canvas = document.createElement('canvas');
     canvas.width = STEGO_W;
     canvas.height = STEGO_H;
     var ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#f2f2f7';
+    var bgGrad = ctx.createLinearGradient(0, 0, STEGO_W, STEGO_H);
+    bgGrad.addColorStop(0, '#f4f4f6');
+    bgGrad.addColorStop(1, '#eaeaef');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, STEGO_W, STEGO_H);
-    ctx.fillStyle = '#c7c7cc';
-    ctx.font = '500 34px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.textAlign = 'center';
+
+    var cardX = 96, cardY = 170, cardW = 888, cardH = 1580;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.06)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 16;
+    roundRectPath(ctx, cardX, cardY, cardW, cardH, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+
+    var boxX = cardX + 64, boxY = cardY + 64, boxW = cardW - 128, boxH = 440;
+    roundRectPath(ctx, boxX, boxY, boxW, boxH, 38);
+    ctx.fillStyle = '#fafafa';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ebebef';
+    ctx.stroke();
+
+    drawP2Face(ctx, boxX + boxW / 2, boxY + boxH / 2);
+
+    var fontStack = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif';
+    var titleText = (meta.name || 'ICON_PACK').replace(/\.png$/i, '') + '.PNG';
+    ctx.fillStyle = '#111111';
+    ctx.font = '700 46px ' + fontStack;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('图标包', STEGO_W / 2, STEGO_H / 2);
+    ctx.fillText(fitText(ctx, titleText, boxW), boxX, boxY + boxH + 104);
+
+    var now = new Date();
+    var dateStr = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
+    var rows = [
+      'Icon Pack',
+      dateStr,
+      'By ' + (meta.author || '77'),
+      meta.note || 'Keep Original Image',
+      'From 77 Phone'
+    ];
+
+    rows.forEach(function (txt, i) {
+      var ry = boxY + boxH + 206 + i * 106;
+      roundRectPath(ctx, boxX, ry - 24, 48, 48, 12);
+      ctx.fillStyle = '#111111';
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 25px ' + fontStack;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(i + 1), boxX + 24, ry + 1);
+
+      ctx.fillStyle = '#1c1c1e';
+      ctx.font = '400 34px ' + fontStack;
+      ctx.textAlign = 'left';
+      ctx.fillText(fitText(ctx, txt, boxW - 116), boxX + 76, ry + 1);
+
+      ctx.fillStyle = '#d1d1d6';
+      ctx.beginPath();
+      var tx = boxX + boxW - 10;
+      ctx.moveTo(tx - 15, ry - 9);
+      ctx.lineTo(tx, ry);
+      ctx.lineTo(tx - 15, ry + 9);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    var btnY = cardY + cardH - 64 - 116;
+    roundRectPath(ctx, boxX, btnY, boxW, 116, 58);
+    ctx.fillStyle = '#111111';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '600 35px ' + fontStack;
+    ctx.textAlign = 'center';
+    ctx.fillText('IMPORT', boxX + boxW / 2, btnY + 59);
 
     var maxBytes = Math.floor((STEGO_W * STEGO_H * 3) / 4) - 8;
     return buildStegoPayloadBytes(144).then(function (bytes) {
-      if (bytes.length <= maxBytes) return bytes;
-      return buildStegoPayloadBytes(112);
+      return bytes.length <= maxBytes ? bytes : buildStegoPayloadBytes(112);
     }).then(function (bytes) {
-      if (bytes.length <= maxBytes) return bytes;
-      return buildStegoPayloadBytes(88);
+      return bytes.length <= maxBytes ? bytes : buildStegoPayloadBytes(88);
     }).then(function (bytes) {
       var imgData = ctx.getImageData(0, 0, STEGO_W, STEGO_H);
       encodeStegoIntoImageData(imgData, bytes);
@@ -798,30 +904,18 @@
     var ih = img.naturalHeight || img.height;
     var ratio = iw / ih;
     if (Math.abs(ratio - (1080 / 2340)) < 0.03) {
-      return {
-        padX: iw * (80 / 1080), padY: ih * (590 / 2340),
-        gapX: iw * (40 / 1080), gapY: ih * (40 / 2340),
-        cellW: iw * (200 / 1080), cellH: ih * (200 / 2340)
-      };
+      return { padX: iw * (80 / 1080), padY: ih * (590 / 2340), gapX: iw * (40 / 1080), gapY: ih * (40 / 2340), cellW: iw * (200 / 1080), cellH: ih * (200 / 2340) };
     }
     if (Math.abs(ratio - (1004 / 1240)) < 0.008) {
-      return {
-        padX: iw * (48 / 1004), padY: ih * (48 / 1240),
-        gapX: iw * (36 / 1004), gapY: ih * (36 / 1240),
-        cellW: iw * (200 / 1004), cellH: ih * (200 / 1240)
-      };
+      return { padX: iw * (48 / 1004), padY: ih * (48 / 1240), gapX: iw * (36 / 1004), gapY: ih * (36 / 1240), cellW: iw * (200 / 1004), cellH: ih * (200 / 1240) };
     }
-    return {
-      padX: 0, padY: 0, gapX: 0, gapY: 0,
-      cellW: iw / PACK_COLS, cellH: ih / PACK_ROWS
-    };
+    return { padX: 0, padY: 0, gapX: 0, gapY: 0, cellW: iw / PACK_COLS, cellH: ih / PACK_ROWS };
   }
 
   function applyPackFromImageSrc(src) {
     return loadImage(src).then(function (img) {
       var iw = img.naturalWidth || img.width;
       var ih = img.naturalHeight || img.height;
-
       var fullCanvas = document.createElement('canvas');
       fullCanvas.width = iw;
       fullCanvas.height = ih;
@@ -829,14 +923,9 @@
       fullCtx.drawImage(img, 0, 0);
 
       var decoded = null;
-      try {
-        decoded = decodeStegoFromImageData(fullCtx.getImageData(0, 0, iw, ih));
-      } catch (e) {
-        decoded = null;
-      }
+      try { decoded = decodeStegoFromImageData(fullCtx.getImageData(0, 0, iw, ih)); } catch (e) {}
 
       var chain = Promise.resolve();
-
       if (decoded && decoded.icons) {
         APPS_LIST.forEach(function (app) {
           var iconUrl = decoded.icons[app.id] || '';
@@ -865,23 +954,18 @@
         tileCtx.clearRect(0, 0, IMPORT_CELL, IMPORT_CELL);
         tileCtx.drawImage(img, sx, sy, layout.cellW, layout.cellH, 0, 0, IMPORT_CELL, IMPORT_CELL);
         var tileUrl = tileCanvas.toDataURL('image/png');
-
         if (window.applyAppIcon) window.applyAppIcon(app.id, tileUrl);
         var box = document.getElementById('gridIcon-' + app.id);
         if (box) setGridBoxPreview(box, app, tileUrl);
-
-        chain = chain.then(function () {
-          return PhoneDB.set('icon_' + app.id, tileUrl);
-        });
+        chain = chain.then(function () { return PhoneDB.set('icon_' + app.id, tileUrl); });
       });
-
       return chain;
     });
   }
 
-  btnExportIconPack.addEventListener('click', function () {
+  function renderExportModal(opts) {
     btnExportIconPack.textContent = '生成中...';
-    buildCurrentPackCanvas().then(function (canvas) {
+    return buildCurrentPackCanvas(opts).then(function (canvas) {
       lastExportDataUrl = canvas.toDataURL('image/png');
       iconPackPreviewImg.src = lastExportDataUrl;
       iconPackModal.classList.add('open');
@@ -894,6 +978,25 @@
     }).catch(function () {
       btnExportIconPack.textContent = '导出 PNG';
     });
+  }
+
+  btnExportIconPack.addEventListener('click', function () {
+    renderExportModal();
+  });
+
+  btnEditPackMeta.addEventListener('click', function () {
+    var meta = getPackMeta();
+    var nextName = prompt('1/3 图标包名称（将显示为 xxx.PNG）', meta.name);
+    if (nextName === null) return;
+    var nextAuthor = prompt('2/3 作者署名（显示在第 3 行 By 后面）', meta.author);
+    if (nextAuthor === null) return;
+    var nextNote = prompt('3/3 备注（显示在第 4 行）', meta.note);
+    if (nextNote === null) return;
+
+    localStorage.setItem('phone_icon_pack_name', nextName.trim() || 'ICON_PACK');
+    localStorage.setItem('phone_icon_pack_author', nextAuthor.trim() || '77');
+    localStorage.setItem('phone_icon_pack_note', nextNote.trim() || 'Keep Original Image');
+    renderExportModal();
   });
 
   btnCloseIconPack.addEventListener('click', function () {
@@ -906,8 +1009,9 @@
 
   btnSaveIconPack.addEventListener('click', function () {
     if (!lastExportDataUrl) return;
+    var fileBase = getPackMeta().name.replace(/\.png$/i, '') || 'phone-icons';
     if (navigator.share && navigator.canShare && lastExportBlob) {
-      var shareFile = new File([lastExportBlob], 'phone-icons.png', { type: 'image/png' });
+      var shareFile = new File([lastExportBlob], fileBase + '.png', { type: 'image/png' });
       if (navigator.canShare({ files: [shareFile] })) {
         navigator.share({ files: [shareFile] }).catch(function () {});
         return;
@@ -915,7 +1019,7 @@
     }
     var a = document.createElement('a');
     a.href = lastExportDataUrl;
-    a.download = 'phone-icons.png';
+    a.download = fileBase + '.png';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -929,15 +1033,12 @@
     var file = this.files && this.files[0];
     if (!file) return;
     btnImportIconPack.textContent = '导入中...';
-
     var objUrl = URL.createObjectURL(file);
     applyPackFromImageSrc(objUrl).then(function () {
       URL.revokeObjectURL(objUrl);
       btnImportIconPack.textContent = '导入 PNG';
       iconSecTitle.textContent = '应用图标（已导入）';
-      setTimeout(function () {
-        iconSecTitle.textContent = '应用图标';
-      }, 2500);
+      setTimeout(function () { iconSecTitle.textContent = '应用图标'; }, 2500);
     }).catch(function () {
       URL.revokeObjectURL(objUrl);
       btnImportIconPack.textContent = '导入 PNG';
@@ -945,7 +1046,6 @@
     this.value = '';
   });
 
-  /* ===== 图标包存放区 & 一键清空 ===== */
   var iconPacksCard = document.getElementById('iconPacksCard');
   var iconPacksTitle = document.getElementById('iconPacksTitle');
   var btnSaveCurrentPack = document.getElementById('btnSaveCurrentPack');
@@ -965,18 +1065,17 @@
         iconPacksCard.innerHTML = '<div class="icon-packs-empty">还没有存图标包，点右上角「保存当前」或「+ 上传」就能存进这里。</div>';
         return;
       }
-      var html = '<div class="icon-packs-grid">';
-      packs.forEach(function (p) {
-        html +=
+      iconPacksCard.innerHTML = '<div class="icon-packs-grid">' + packs.map(function (p) {
+        var preview = p.thumb || p.png;
+        return (
           '<div class="icon-pack-card" data-pack-id="' + p.id + '">' +
-            '<div class="icon-pack-thumb" style="background-image:url(\'' + p.png + '\');">' +
+            '<div class="icon-pack-thumb" style="background-image:url(\'' + preview + '\');">' +
               '<span class="icon-pack-del" data-del-pack="' + p.id + '">×</span>' +
             '</div>' +
             '<div class="icon-pack-name">' + p.name + '</div>' +
-          '</div>';
-      });
-      html += '</div>';
-      iconPacksCard.innerHTML = html;
+          '</div>'
+        );
+      }).join('') + '</div>';
     });
   }
 
@@ -986,9 +1085,12 @@
       if (name === null) return;
       name = name.trim() || ('图标包 ' + (packs.length + 1));
       btnSaveCurrentPack.textContent = '保存中...';
-      buildCurrentPackCanvas().then(function (canvas) {
-        var png = canvas.toDataURL('image/png');
-        packs.unshift({ id: 'pack_' + Date.now(), name: name, png: png });
+      var fullPng = '';
+      buildCurrentPackCanvas({ name: name }).then(function (canvas) {
+        fullPng = canvas.toDataURL('image/png');
+        return makePackThumb(fullPng);
+      }).then(function (thumb) {
+        packs.unshift({ id: 'pack_' + Date.now(), name: name, png: fullPng, thumb: thumb });
         return PhoneDB.set('icon_packs_list', packs);
       }).then(function () {
         btnSaveCurrentPack.textContent = '保存当前';
@@ -1011,19 +1113,16 @@
       getSavedPacks().then(function (packs) {
         var defaultName = file.name.replace(/\.[^.]+$/, '') || ('图标包 ' + (packs.length + 1));
         var name = prompt('给这个图标包起个名字', defaultName);
-        if (name === null) {
-          btnAddPackFile.textContent = '+ 上传';
-          return;
-        }
+        if (name === null) { btnAddPackFile.textContent = '+ 上传'; return; }
         name = name.trim() || defaultName;
-        packs.unshift({ id: 'pack_' + Date.now(), name: name, png: url });
-        return PhoneDB.set('icon_packs_list', packs).then(function () {
+        return makePackThumb(url).then(function (thumb) {
+          packs.unshift({ id: 'pack_' + Date.now(), name: name, png: url, thumb: thumb });
+          return PhoneDB.set('icon_packs_list', packs);
+        }).then(function () {
           btnAddPackFile.textContent = '+ 上传';
           renderIconPacks();
         });
-      }).catch(function () {
-        btnAddPackFile.textContent = '+ 上传';
-      });
+      }).catch(function () { btnAddPackFile.textContent = '+ 上传'; });
     });
     this.value = '';
   });
@@ -1033,8 +1132,7 @@
     if (delId) {
       e.stopPropagation();
       getSavedPacks().then(function (packs) {
-        var next = packs.filter(function (p) { return p.id !== delId; });
-        return PhoneDB.set('icon_packs_list', next);
+        return PhoneDB.set('icon_packs_list', packs.filter(function (p) { return p.id !== delId; }));
       }).then(renderIconPacks);
       return;
     }
@@ -1047,9 +1145,7 @@
       iconPacksTitle.textContent = '图标包（应用中...）';
       return applyPackFromImageSrc(found.png).then(function () {
         iconPacksTitle.textContent = '图标包（已应用：' + found.name + '）';
-        setTimeout(function () {
-          iconPacksTitle.textContent = '图标包';
-        }, 2500);
+        setTimeout(function () { iconPacksTitle.textContent = '图标包'; }, 2500);
       });
     });
   });
@@ -1061,15 +1157,11 @@
       if (window.applyAppIcon) window.applyAppIcon(app.id, '');
       var box = document.getElementById('gridIcon-' + app.id);
       if (box) setGridBoxPreview(box, app, '');
-      chain = chain.then(function () {
-        return PhoneDB.del('icon_' + app.id);
-      });
+      chain = chain.then(function () { return PhoneDB.del('icon_' + app.id); });
     });
     chain.then(function () {
       iconSecTitle.textContent = '应用图标（已清空）';
-      setTimeout(function () {
-        iconSecTitle.textContent = '应用图标';
-      }, 2500);
+      setTimeout(function () { iconSecTitle.textContent = '应用图标'; }, 2500);
     });
   });
 })();
