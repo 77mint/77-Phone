@@ -59,6 +59,11 @@
   align-items: center;
   gap: 4px;
   cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.ar-add-btn.is-pressed {
+  transform: scale(0.93);
 }
 
 .ar-add-btn svg {
@@ -86,7 +91,6 @@
   display: block;
 }
 
-/* 横向分组 / Char 切换胶囊 */
 .ar-pills-row {
   display: flex;
   gap: 8px;
@@ -109,6 +113,11 @@
   white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  transition: transform 0.16s ease;
+}
+
+.ar-pill-btn.is-pressed {
+  transform: scale(0.94);
 }
 
 .ar-pill-btn.active {
@@ -116,7 +125,6 @@
   color: #ffffff;
 }
 
-/* 角色卡片列表 */
 .ar-list {
   display: flex;
   flex-direction: column;
@@ -135,7 +143,8 @@
   transition: transform 0.15s ease;
 }
 
-.ar-card:active {
+.ar-card:active,
+.ar-card.is-pressed {
   transform: scale(0.985);
 }
 
@@ -190,15 +199,6 @@
   font-weight: 600;
 }
 
-.ar-card-sub {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
-  margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .ar-chevron {
   width: 16px;
   height: 16px;
@@ -229,7 +229,6 @@
   color: #8e8e93;
 }
 
-/* 关系网页 */
 .ar-net-card {
   background: #ffffff;
   border-radius: 24px;
@@ -339,40 +338,6 @@
   text-overflow: ellipsis;
 }
 
-.ar-net-detail {
-  background: #ffffff;
-  border-radius: 22px;
-  padding: 16px 18px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-}
-
-.ar-net-detail-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.ar-net-detail-title {
-  font-size: var(--app-font-size, 15px);
-  font-weight: 700;
-  color: #111111;
-}
-
-.ar-net-detail-meta {
-  font-size: 12px;
-  color: #6e6e73;
-  margin-bottom: 6px;
-}
-
-.ar-net-detail-desc {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: #3a3a3c;
-  line-height: 1.55;
-  white-space: pre-wrap;
-}
-
-/* 主页底部双格液态玻璃胶囊：Char / 关系网 */
 #app-archive .ar-bottom-bar {
   position: absolute;
   left: 50%;
@@ -415,14 +380,17 @@
   color: #6e6e73;
   cursor: pointer;
   z-index: 2;
-  transition: color 0.2s ease;
+  transition: color 0.2s ease, transform 0.16s ease;
+}
+
+#app-archive .ar-tab.is-pressed {
+  transform: scale(0.94);
 }
 
 #app-archive .ar-tab.active {
   color: #111111;
 }
 
-/* 满屏新建/编辑页 */
 .ar-editor {
   position: absolute;
   inset: 0;
@@ -443,7 +411,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -454,11 +422,11 @@
   flex-shrink: 0;
 }
 
-/* 左上角平滑滑动三格切换：资料 / 面具 / 交际 */
+/* 左上角平滑滑动四格切换：资料 / 面具 / 交际 / 其他 */
 .ar-top-tabs {
   position: relative;
   display: inline-flex;
-  width: 192px;
+  width: 236px;
   height: 36px;
   background: rgba(0, 0, 0, 0.06);
   border-radius: 999px;
@@ -469,7 +437,7 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  width: calc(33.333% - 2px);
+  width: calc(25% - 1.5px);
   height: calc(100% - 6px);
   border-radius: 999px;
   background: #ffffff;
@@ -493,7 +461,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.ar-top-tab:active {
+.ar-top-tab:active,
+.ar-top-tab.is-pressed {
   transform: scale(0.93);
 }
 
@@ -512,6 +481,11 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.ar-icon-circle.is-pressed {
+  transform: scale(0.91);
 }
 
 .ar-icon-circle svg {
@@ -524,7 +498,7 @@
   stroke-linejoin: round;
 }
 
-/* 三页平滑滑动容器 */
+/* 四页平滑滑动容器 */
 .ar-editor-viewport {
   flex: 1;
   overflow: hidden;
@@ -533,13 +507,13 @@
 
 .ar-pages-track {
   display: flex;
-  width: 300%;
+  width: 400%;
   height: 100%;
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .ar-page {
-  width: 33.3333%;
+  width: 25%;
   height: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -617,7 +591,8 @@
 }
 
 .ar-input,
-.ar-textarea {
+.ar-textarea,
+.ar-select {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -625,7 +600,7 @@
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-size: max(16px, var(--app-font-size, 15px));
   color: #111111;
   resize: none;
 }
@@ -648,7 +623,6 @@
   flex-shrink: 0;
 }
 
-/* 分组选择胶囊 */
 .ar-group-chips {
   display: flex;
   flex-wrap: wrap;
@@ -694,7 +668,6 @@
   font-weight: 600;
 }
 
-/* 第三面：交际（NPC） */
 .ar-npc-add {
   width: 100%;
   height: 46px;
@@ -852,7 +825,6 @@
   display: flex;
 }
 
-/* 满屏底部操作栏 */
 .ar-editor-foot {
   padding: 12px 18px calc(env(safe-area-inset-bottom) + 16px);
   background: #f2f2f7;
@@ -873,6 +845,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.16s ease;
 }
 
 .ar-danger-btn {
@@ -887,9 +860,14 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.16s ease;
 }
 
-/* 导出格式居中白卡弹窗 */
+.ar-primary-btn.is-pressed,
+.ar-danger-btn.is-pressed {
+  transform: scale(0.96);
+}
+
 .ar-modal {
   position: absolute;
   inset: 0;
@@ -898,7 +876,7 @@
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
 }
 
 .ar-modal.open {
@@ -908,7 +886,7 @@
 .ar-dialog {
   position: relative;
   width: 100%;
-  max-width: 310px;
+  max-width: 330px;
   background: #ffffff;
   border-radius: 24px;
   padding: 20px 18px 18px;
@@ -958,10 +936,13 @@
   background: #f2f2f7;
   text-align: left;
   cursor: pointer;
+  transition: transform 0.16s ease;
 }
 
-.ar-export-opt:active {
+.ar-export-opt:active,
+.ar-export-opt.is-pressed {
   opacity: 0.8;
+  transform: scale(0.97);
 }
 
 .ar-export-name {
@@ -974,6 +955,33 @@
   font-size: 12px;
   color: #8e8e93;
   margin-top: 2px;
+}
+
+.ar-png-form {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.ar-png-form.open {
+  display: flex;
+}
+
+.ar-png-preview-box {
+  background: #f2f2f7;
+  border-radius: 16px;
+  padding: 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.ar-png-preview-img {
+  width: 100%;
+  max-height: 36vh;
+  object-fit: contain;
+  border-radius: 10px;
+  display: block;
 }
 
 .ar-toast {
