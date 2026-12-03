@@ -245,7 +245,6 @@
 
   var openCards = {};
   var configs = loadAllConfigs();
-  var rendered = false;
   var activeTab = 'config';
 
   function escapeHtml(str) {
@@ -533,30 +532,26 @@
     listEl.innerHTML = cards.join('');
   }
 
-  function ensureRendered() {
-    if (rendered) return;
-    rendered = true;
-    root.innerHTML =
-      '<div class="api-shell" id="apiShell">' +
-        '<div class="api-header">' +
-          '<div class="api-header-left">' +
-            '<div class="app-back" data-close-app><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
-            '<div class="api-header-title" id="apiHeaderTitle">API配置</div>' +
-          '</div>' +
-          '<div class="api-clear-top" id="apiClearLogsBtn">清空</div>' +
+  root.innerHTML =
+    '<div class="api-shell" id="apiShell">' +
+      '<div class="api-header">' +
+        '<div class="api-header-left">' +
+          '<div class="app-back" data-close-app><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
+          '<div class="api-header-title" id="apiHeaderTitle">API配置</div>' +
         '</div>' +
-        '<div class="api-body">' +
-          '<div class="api-panel active" id="apiPanelConfig"><div class="api-list" id="apiAccordionList"></div></div>' +
-          '<div class="api-panel" id="apiPanelLogs"><div class="api-logs-page" id="apiLogsPageList"></div></div>' +
-        '</div>' +
-        '<div class="lg-bottom-bar api-bottom-bar" id="apiBottomBar">' +
-          '<div class="api-tab-indicator"></div>' +
-          '<div class="api-tab active" data-api-tab="config">配置</div>' +
-          '<div class="api-tab" data-api-tab="logs">日志</div>' +
-        '</div>' +
-      '</div>';
-    renderConfigList();
-  }
+        '<div class="api-clear-top" id="apiClearLogsBtn">清空</div>' +
+      '</div>' +
+      '<div class="api-body">' +
+        '<div class="api-panel active" id="apiPanelConfig"><div class="api-list" id="apiAccordionList"></div></div>' +
+        '<div class="api-panel" id="apiPanelLogs"><div class="api-logs-page" id="apiLogsPageList"></div></div>' +
+      '</div>' +
+      '<div class="lg-bottom-bar api-bottom-bar" id="apiBottomBar">' +
+        '<div class="api-tab-indicator"></div>' +
+        '<div class="api-tab active" data-api-tab="config">配置</div>' +
+        '<div class="api-tab" data-api-tab="logs">日志</div>' +
+      '</div>' +
+    '</div>';
+  renderConfigList();
 
   function normalizeBaseUrl(raw, type) {
     var u = (raw || '').trim().replace(/\/+$/, '');
@@ -749,29 +744,12 @@
       });
   }
 
-  // 懒初始化：首次打开或属性变化时再建 DOM
-  if (root.classList.contains('active') || root.classList.contains('open')) {
-    ensureRendered();
-  } else if (typeof MutationObserver !== 'undefined') {
-    var initObs = new MutationObserver(function () {
-      if (root.classList.contains('active') || root.classList.contains('open') || getComputedStyle(root).display !== 'none') {
-        ensureRendered();
-        initObs.disconnect();
-      }
-    });
-    initObs.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
-  } else {
-    ensureRendered();
-  }
-
-  // 精准按压态（只作用于实际点击的小控件）
   var PRESS_SEL = '.api-card-head, .api-seg-btn, .api-btn-primary, .api-btn-secondary, .api-mini-action, .api-tab, .api-preset-use, .api-preset-del, .api-eye-btn, .api-clear-top, .app-back';
   var pressedEl = null;
   function clearPress() {
     if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; }
   }
   root.addEventListener('touchstart', function (e) {
-    ensureRendered();
     var t = e.target.closest(PRESS_SEL);
     if (!t) return;
     clearPress();
@@ -815,8 +793,6 @@
   });
 
   root.addEventListener('click', function (e) {
-    ensureRendered();
-
     var tab = e.target.closest('.api-tab');
     if (tab) {
       activeTab = tab.getAttribute('data-api-tab');
