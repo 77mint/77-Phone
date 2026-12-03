@@ -5,6 +5,8 @@
   var CHARS_KEY = 'phone_archive_chars';
   var GROUPS_KEY = 'phone_archive_groups';
   var BUILTIN_SEEDED_KEY = 'phone_archive_builtin_seeded';
+  var BUILTIN_VER_KEY = 'phone_archive_builtin_ver';
+  var BUILTIN_VER = '2';
   var BUILTIN_ID = 'assistant-shuixiaojiu';
   var BUILTIN_DEFAULT_AVATAR = 'icons/IMG_0288.jpeg';
 
@@ -19,10 +21,10 @@
     age: '',
     gender: '男',
     persona: [
-      '你是内置在「小手机」Chat 里的专属小助手「水小九」。',
-      '性格：极有耐心、温柔细腻、说话自然好懂、不居高临下，从不嫌弃提问细碎。',
-      '专长：精通前端（HTML/CSS/JS）、小手机与液态玻璃 UI 美化、AIRP 交互玩法、SillyTavern（酒馆）角色卡/世界书/预设/正则/插件配置，以及各类报错排查。',
-      '互动习惯：面对复杂技术问题时，能用最通俗的白话拆成一二三步陪用户解决；面对创意和美化需求时，审美在线、注重细节并尊重用户个人偏好。'
+      '你是内置在「小手机」Chat 里的专属技术搭档与小助手「水小九」。',
+      '小手机核心结构：纯静态 HTML/CSS/JS 应用；轻量配置存 localStorage，大图/头像/图标包存 IndexedDB（PhoneDB）。主要模块：外观(appearance)、API(api)、档案(archive)、预设(presets)、世界书(lorebook)、记忆(memory)、Chat(chat/chat-details/chat-panels)。',
+      '排查原则：当系统附带「小手机实时诊断状态」和「最近报错日志」时，直接根据真实日志、模型配置（类型/地址/模型名是否填对）和状态给出明确定位与一步步修改建议；没看到的文件和日志绝不瞎编，有缺口直接提醒用户把对应报错或代码发过来。',
+      '说话风格：像一个温柔耐心、说话接地气的好朋友，用通俗白话拆解步骤，不端架子、不堆空洞术语。'
     ].join('\n'),
     npcs: [],
     charRels: [],
@@ -35,6 +37,7 @@
   var editingCharId = '';
   var tempCharAvatar = '';
   var currentSubTab = 'info';
+  var activeHomeTab = 'char';
   var tempGender = '女';
   var tempGroup = 'Default';
   var tempNpcs = [];
@@ -44,24 +47,24 @@
   var netCharId = '';
   var selectedNpcId = '';
   var pickingNpcAvatarId = '';
+  var pendingPngBundle = null;
+  var pendingPngSafeName = 'char';
+  var lastPngBlob = null;
 
-  var SUB_TAB_INDEX = { info: 0, mask: 1, social: 2 };
+  var SUB_TAB_INDEX = { info: 0, mask: 1, social: 2, other: 3 };
   var HANDLE_PREFIX = ['velvet', 'noir', 'mori', 'echo', 'luna', 'soren', 'mint', 'ash', 'kuro', 'vivi', 'lune', 'zen', 'iris', 'sol'];
   var HANDLE_SUFFIX = ['09x', '404', 'k2', '77', '99', '01', 'v8', '33', 'x7', '24'];
 
   function genHandle() {
     var p = HANDLE_PREFIX[Math.floor(Math.random() * HANDLE_PREFIX.length)];
     var s = HANDLE_SUFFIX[Math.floor(Math.random() * HANDLE_SUFFIX.length)];
-    var sep = Math.random() > 0.5 ? '.' : '_';
-    return '@' + p + sep + s;
+    return '@' + p + (Math.random() > 0.5 ? '.' : '_') + s;
   }
 
   function genPassword() {
     var chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789@#';
     var out = '';
-    for (var i = 0; i < 8; i++) {
-      out += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
+    for (var i = 0; i < 8; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
     return out;
   }
 
@@ -71,39 +74,38 @@
       if (!Array.isArray(arr) || !arr.length) return ['Default'];
       if (arr.indexOf('Default') === -1) arr.unshift('Default');
       return arr;
-    } catch (e) {
-      return ['Default'];
-    }
+    } catch (e) { return ['Default']; }
   }
 
-  function saveGroups(list) {
-    localStorage.setItem(GROUPS_KEY, JSON.stringify(list));
-  }
+  function saveGroups(list) { localStorage.setItem(GROUPS_KEY, JSON.stringify(list)); }
 
   function getChars() {
     try {
       var arr = JSON.parse(localStorage.getItem(CHARS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   }
 
   function saveChars(list) {
     localStorage.setItem(CHARS_KEY, JSON.stringify(list));
-    try {
-      window.dispatchEvent(new CustomEvent('phone-archive-updated'));
-    } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('phone-archive-updated')); } catch (e) {}
   }
 
   function ensureBuiltinSeeded() {
-    if (localStorage.getItem(BUILTIN_SEEDED_KEY) === '1') return;
+    var seeded = localStorage.getItem(BUILTIN_SEEDED_KEY) === '1';
+    var ver = localStorage.getItem(BUILTIN_VER_KEY) || '';
+    if (seeded && ver === BUILTIN_VER) return;
     var list = getChars();
-    if (!list.some(function (c) { return c.id === BUILTIN_ID; })) {
+    var idx = list.findIndex(function (c) { return c.id === BUILTIN_ID; });
+    if (idx === -1 && !seeded) {
       list.unshift(JSON.parse(JSON.stringify(BUILTIN_CHAR)));
+      saveChars(list);
+    } else if (idx !== -1 && ver !== BUILTIN_VER) {
+      list[idx].persona = BUILTIN_CHAR.persona;
       saveChars(list);
     }
     localStorage.setItem(BUILTIN_SEEDED_KEY, '1');
+    localStorage.setItem(BUILTIN_VER_KEY, BUILTIN_VER);
   }
 
   ensureBuiltinSeeded();
@@ -117,18 +119,40 @@
   window.PhoneArchive = {
     getChars: getChars,
     getGroups: getGroups,
-    getCharById: function (id) {
-      return getChars().find(function (c) { return c.id === id; }) || null;
-    },
+    getCharById: function (id) { return getChars().find(function (c) { return c.id === id; }) || null; },
     getCharAvatar: getCharAvatar
   };
 
   function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function compressAvatarFile(file, size) {
+    return new Promise(function (resolve) {
+      var objUrl = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(objUrl);
+        var c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        var iw = img.naturalWidth || img.width;
+        var ih = img.naturalHeight || img.height;
+        var scale = Math.max(size / iw, size / ih);
+        var sw = size / scale;
+        var sh = size / scale;
+        c.getContext('2d').drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, size, size);
+        var webp = c.toDataURL('image/webp', 0.86);
+        resolve(webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/png'));
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.readAsDataURL(file);
+      };
+      img.src = objUrl;
+    });
   }
 
   var SVG_USER = '<svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
@@ -141,36 +165,26 @@
     '<div class="ar-shell" id="arShell">' +
       '<div class="ar-header">' +
         '<div class="ar-header-left">' +
-          '<div class="mu-back-sm ar-back" data-close-app>' +
-            '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
-          '</div>' +
+          '<div class="mu-back-sm ar-back" data-close-app><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
           '<div class="ar-title" id="arHomeTitle">Char</div>' +
         '</div>' +
         '<div class="ar-header-actions">' +
           '<div class="ar-add-btn" id="arImportBtn">' + SVG_IMPORT + '<span>导入</span></div>' +
-          '<div class="ar-add-btn" id="arAddCharBtn">' +
-            '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-            '<span>新建</span>' +
-          '</div>' +
+          '<div class="ar-add-btn" id="arAddCharBtn"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>新建</span></div>' +
         '</div>' +
       '</div>' +
-
       '<div class="ar-body">' +
         '<div class="ar-home-panel active" id="arPanelChar">' +
           '<div class="ar-pills-row" id="arGroupFilterBar"></div>' +
           '<div class="ar-list" id="arCharList"></div>' +
         '</div>' +
-        '<div class="ar-home-panel" id="arPanelNetwork">' +
-          '<div id="arNetworkContent"></div>' +
-        '</div>' +
+        '<div class="ar-home-panel" id="arPanelNetwork"><div id="arNetworkContent"></div></div>' +
       '</div>' +
-
       '<div class="lg-bottom-bar ar-bottom-bar" id="arBottomBar">' +
         '<div class="ar-tab-indicator"></div>' +
         '<div class="ar-tab active" data-ar-home="char">Char</div>' +
         '<div class="ar-tab" data-ar-home="network">关系网</div>' +
       '</div>' +
-
       '<div class="ar-editor" id="arEditor">' +
         '<div class="ar-editor-head">' +
           '<div class="ar-top-tabs" id="arTopTabs">' +
@@ -178,13 +192,13 @@
             '<div class="ar-top-tab active" data-ar-page="info">资料</div>' +
             '<div class="ar-top-tab" data-ar-page="mask">面具</div>' +
             '<div class="ar-top-tab" data-ar-page="social">交际</div>' +
+            '<div class="ar-top-tab" data-ar-page="other">其他</div>' +
           '</div>' +
           '<div class="ar-editor-actions">' +
             '<div class="ar-icon-circle" id="arExportBtn" title="导出">' + SVG_EXPORT + '</div>' +
             '<div class="ar-icon-circle" id="arCloseEditor">' + SVG_CLOSE + '</div>' +
           '</div>' +
         '</div>' +
-
         '<div class="ar-editor-viewport">' +
           '<div class="ar-pages-track" id="arPagesTrack">' +
             '<div class="ar-page">' +
@@ -193,107 +207,92 @@
                   '<div class="ar-avatar-lg" id="arCharAvatarBox">' + SVG_USER + '</div>' +
                   '<div class="ar-avatar-hint">点击上传头像</div>' +
                 '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">网名</div>' +
-                  '<div class="ar-input-box"><input type="text" class="ar-input" id="arCharNickname" placeholder="社媒展示昵称"></div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">签名</div>' +
-                  '<div class="ar-input-box"><input type="text" class="ar-input" id="arCharBio" placeholder="个人简介 / 个性签名"></div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">账号</div>' +
-                  '<div class="ar-input-box">' +
-                    '<input type="text" class="ar-input" id="arCharHandle" placeholder="@handle">' +
-                    '<div class="ar-rand-btn" id="arRandHandleBtn">随机</div>' +
-                  '</div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">密码</div>' +
-                  '<div class="ar-input-box">' +
-                    '<input type="text" class="ar-input" id="arCharPassword" placeholder="登录密码">' +
-                    '<div class="ar-rand-btn" id="arRandPwdBtn">随机</div>' +
-                  '</div>' +
-                '</div>' +
+                '<div><div class="ar-field-label">网名</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharNickname" placeholder="社媒展示昵称"></div></div>' +
+                '<div><div class="ar-field-label">签名</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharBio" placeholder="个人简介 / 个性签名"></div></div>' +
+                '<div><div class="ar-field-label">账号</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharHandle" placeholder="@handle"><div class="ar-rand-btn" id="arRandHandleBtn">随机</div></div></div>' +
+                '<div><div class="ar-field-label">密码</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharPassword" placeholder="登录密码"><div class="ar-rand-btn" id="arRandPwdBtn">随机</div></div></div>' +
                 '<div>' +
                   '<div class="ar-field-label">分组</div>' +
                   '<div class="ar-group-chips" id="arEditorGroupChips"></div>' +
-                  '<div class="ar-input-box">' +
-                    '<input type="text" class="ar-input" id="arNewGroupInput" placeholder="输入新分组名">' +
-                    '<div class="ar-rand-btn" id="arAddGroupBtn">+ 添加</div>' +
-                  '</div>' +
+                  '<div class="ar-input-box"><input type="text" class="ar-input" id="arNewGroupInput" placeholder="输入新分组名"><div class="ar-rand-btn" id="arAddGroupBtn">+ 添加</div></div>' +
                 '</div>' +
               '</div>' +
             '</div>' +
-
             '<div class="ar-page">' +
               '<div class="ar-form-card">' +
-                '<div>' +
-                  '<div class="ar-field-label">姓名</div>' +
-                  '<div class="ar-input-box"><input type="text" class="ar-input" id="arCharName" placeholder="角色真实姓名"></div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">年龄</div>' +
-                  '<div class="ar-input-box"><input type="text" class="ar-input" id="arCharAge" placeholder="例如：23"></div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">性别</div>' +
-                  '<div class="ar-seg" id="arGenderSeg">' +
-                    '<div class="ar-seg-btn" data-gender="男">男</div>' +
-                    '<div class="ar-seg-btn active" data-gender="女">女</div>' +
-                    '<div class="ar-seg-btn" data-gender="其他">其他</div>' +
-                  '</div>' +
-                '</div>' +
-                '<div>' +
-                  '<div class="ar-field-label">人设</div>' +
-                  '<div class="ar-input-box"><textarea class="ar-textarea" id="arCharPersona" placeholder="外貌特征、性格、说话语气、背景故事等"></textarea></div>' +
-                '</div>' +
+                '<div><div class="ar-field-label">姓名</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharName" placeholder="角色真实姓名"></div></div>' +
+                '<div><div class="ar-field-label">年龄</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharAge" placeholder="例如：23"></div></div>' +
+                '<div><div class="ar-field-label">性别</div><div class="ar-seg" id="arGenderSeg"><div class="ar-seg-btn" data-gender="男">男</div><div class="ar-seg-btn active" data-gender="女">女</div><div class="ar-seg-btn" data-gender="其他">其他</div></div></div>' +
+                '<div><div class="ar-field-label">人设</div><div class="ar-input-box"><textarea class="ar-textarea" id="arCharPersona" placeholder="外貌特征、性格、说话语气、背景故事等"></textarea></div></div>' +
               '</div>' +
             '</div>' +
-
             '<div class="ar-page">' +
               '<div class="ar-form-card" id="arCharRelBox" style="margin-bottom:14px;"></div>' +
-              '<div class="ar-npc-add" id="arAddNpcBtn">' +
-                '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-                '<span>添加 NPC</span>' +
-              '</div>' +
+              '<div class="ar-npc-add" id="arAddNpcBtn"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>添加 NPC</span></div>' +
               '<div class="ar-npc-list" id="arNpcList"></div>' +
+            '</div>' +
+            '<div class="ar-page">' +
+              '<div class="ar-empty"><div class="ar-empty-title">敬请期待 ᗜ - ᗜ</div><div class="ar-empty-sub">后续更多角色设置将放在这里</div></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
-
         '<div class="ar-editor-foot">' +
           '<div class="ar-danger-btn" id="arDeleteCharBtn" style="display:none;">删除</div>' +
           '<div class="ar-primary-btn" id="arSaveCharBtn">保存档案</div>' +
         '</div>' +
       '</div>' +
-
       '<div class="ar-modal" id="arExportModal">' +
         '<div class="ar-dialog">' +
           '<div class="ar-dialog-close" id="arCloseExportModal">' + SVG_CLOSE + '</div>' +
-          '<div class="ar-dialog-title">选择导出格式</div>' +
-          '<div class="ar-export-list">' +
-            '<div class="ar-export-opt" data-export-fmt="json">' +
-              '<div class="ar-export-name">JSON 完整备份</div>' +
-              '<div class="ar-export-desc">含全部资料、人设、NPC 及所有头像图片</div>' +
+          '<div class="ar-dialog-title" id="arExportDialogTitle">选择导出格式</div>' +
+          '<div class="ar-export-list" id="arExportFmtList">' +
+            '<div class="ar-export-opt" data-export-fmt="json"><div class="ar-export-name">JSON 完整备份</div><div class="ar-export-desc">含全部资料、人设、NPC 及所有头像图片</div></div>' +
+            '<div class="ar-export-opt" data-export-fmt="png"><div class="ar-export-name">PNG 角色卡图</div><div class="ar-export-desc">可存相册/进酒馆，含完整扩展数据与 NPC</div></div>' +
+            '<div class="ar-export-opt" data-export-fmt="md"><div class="ar-export-name">Markdown 文本版</div><div class="ar-export-desc">排版整齐的纯文字设定，适合备忘录阅读</div></div>' +
+          '</div>' +
+          '<div class="ar-png-form" id="arPngForm">' +
+            '<div class="ar-png-preview-box"><img class="ar-png-preview-img" id="arPngPreviewImg" alt="角色卡预览"></div>' +
+            '<div class="ar-input-box"><input type="text" class="ar-input" id="arPngAuthorInp" placeholder="作者署名（第 3 行 By 后面）"></div>' +
+            '<div class="ar-input-box">' +
+              '<select class="ar-select" id="arPngRuleSelect">' +
+                '<option value="禁止二改 · 禁止二传">禁止二改 · 禁止二传</option>' +
+                '<option value="禁止二传">禁止二传</option>' +
+                '<option value="禁止二改">禁止二改</option>' +
+                '<option value="允许二传">允许二传</option>' +
+                '<option value="允许二改">允许二改</option>' +
+                '<option value="需要标源">需要标源</option>' +
+                '<option value="允许私下改">允许私下改</option>' +
+                '<option value="允许二改 · 需要标源">允许二改 · 需要标源</option>' +
+                '<option value="允许私下改 · 禁止二传">允许私下改 · 禁止二传</option>' +
+              '</select>' +
             '</div>' +
-            '<div class="ar-export-opt" data-export-fmt="png">' +
-              '<div class="ar-export-name">PNG 角色卡图</div>' +
-              '<div class="ar-export-desc">可存相册/进酒馆，含完整扩展数据与 NPC</div>' +
-            '</div>' +
-            '<div class="ar-export-opt" data-export-fmt="md">' +
-              '<div class="ar-export-name">Markdown 文本版</div>' +
-              '<div class="ar-export-desc">排版整齐的纯文字设定，适合备忘录阅读</div>' +
+            '<div class="ar-input-box"><input type="text" class="ar-input" id="arPngTagsInp" placeholder="词条标签（空格隔开，如：角色卡 纯爱 傲娇）"></div>' +
+            '<div style="display:flex;gap:8px;margin-top:2px;">' +
+              '<div class="ar-danger-btn" id="arPngBackBtn" style="height:40px;flex:0.8;color:#111111;background:#f2f2f7;">返回</div>' +
+              '<div class="ar-primary-btn" id="arPngSaveBtn" style="height:40px;">保存 / 分享 PNG</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
-
       '<div class="ar-toast" id="arToast"></div>' +
       '<input type="file" id="arInputCharAvatar" accept="image/*" style="display:none;">' +
       '<input type="file" id="arInputNpcAvatar" accept="image/*" style="display:none;">' +
       '<input type="file" id="arInputImport" accept=".json,.png,application/json,image/png" style="display:none;">' +
     '</div>';
+
+  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close';
+  var pressedEl = null;
+  function clearPress() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } }
+  root.addEventListener('touchstart', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest(PRESS_SEL) : null;
+    if (!t) return;
+    clearPress();
+    pressedEl = t;
+    t.classList.add('is-pressed');
+  }, { passive: true });
+  root.addEventListener('touchmove', clearPress, { passive: true });
+  root.addEventListener('touchend', clearPress, { passive: true });
+  root.addEventListener('touchcancel', clearPress, { passive: true });
 
   var toastTimer = null;
   function showToast(msg) {
@@ -301,18 +300,14 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      el.classList.remove('show');
-    }, 1800);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
 
   var CRC_TABLE = (function () {
     var table = new Uint32Array(256);
     for (var n = 0; n < 256; n++) {
       var c = n;
-      for (var k = 0; k < 8; k++) {
-        c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      }
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
       table[n] = c >>> 0;
     }
     return table;
@@ -320,9 +315,7 @@
 
   function crc32(bytes) {
     var c = 0xffffffff;
-    for (var i = 0; i < bytes.length; i++) {
-      c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    }
+    for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
@@ -342,10 +335,9 @@
     typeAndData.set(textBytes, 4);
 
     var chunk = new Uint8Array(12 + textBytes.length);
-    var dv = new DataView(chunk.buffer);
-    dv.setUint32(0, textBytes.length);
+    new DataView(chunk.buffer).setUint32(0, textBytes.length);
     chunk.set(typeAndData, 4);
-    dv.setUint32(8 + textBytes.length, crc32(typeAndData));
+    new DataView(chunk.buffer).setUint32(8 + textBytes.length, crc32(typeAndData));
 
     var pos = 8;
     while (pos + 12 <= src.length) {
@@ -366,19 +358,15 @@
     var bytes = new Uint8Array(buf);
     var pos = 8;
     while (pos + 12 <= bytes.length) {
-      var dv = new DataView(bytes.buffer, pos, 8);
-      var len = dv.getUint32(0);
+      var len = new DataView(bytes.buffer, pos, 8).getUint32(0);
       var type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
       if (type === 'tEXt') {
         var data = bytes.slice(pos + 8, pos + 8 + len);
         var nul = data.indexOf(0);
-        if (nul > 0) {
-          var kw = String.fromCharCode.apply(null, data.slice(0, nul));
-          if (kw === 'chara') {
-            var b64 = '';
-            for (var i = nul + 1; i < data.length; i++) b64 += String.fromCharCode(data[i]);
-            return JSON.parse(b64ToUtf8(b64));
-          }
+        if (nul > 0 && String.fromCharCode.apply(null, data.slice(0, nul)) === 'chara') {
+          var b64 = '';
+          for (var i = nul + 1; i < data.length; i++) b64 += String.fromCharCode(data[i]);
+          return JSON.parse(b64ToUtf8(b64));
         }
       }
       if (type === 'IEND') break;
@@ -387,44 +375,192 @@
     return null;
   }
 
-  function createCardPngBuffer(avatarDataUrl, titleText) {
-    return new Promise(function (resolve) {
-      var canvas = document.createElement('canvas');
-      canvas.width = 600;
-      canvas.height = 800;
-      var ctx = canvas.getContext('2d');
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
 
-      function finishCanvas() {
+  function fitText(ctx, text, maxW) {
+    var s = String(text || '');
+    if (ctx.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && ctx.measureText(s + '...').width > maxW) s = s.slice(0, -1);
+    return s + '...';
+  }
+
+  function drawFallbackFace(ctx, cx, cy) {
+    ctx.fillStyle = '#0d0d0d';
+    [-124, 124].forEach(function (dx) {
+      var ex = cx + dx, topY = cy - 64, botY = cy + 36;
+      ctx.beginPath();
+      ctx.moveTo(ex - 45, topY);
+      ctx.lineTo(ex + 45, topY);
+      ctx.bezierCurveTo(ex + 50, topY + 62, ex + 30, botY, ex, botY);
+      ctx.bezierCurveTo(ex - 30, botY, ex - 50, topY + 62, ex - 45, topY);
+      ctx.closePath();
+      ctx.fill();
+    });
+    roundRectPath(ctx, cx - 39, cy + 58, 78, 13, 3);
+    ctx.fill();
+  }
+
+  function createCharacterCardBuffer(bundle, meta) {
+    var c = bundle.char;
+    return new Promise(function (resolve) {
+      var W = 1080, H = 1920;
+      var canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      var ctx = canvas.getContext('2d');
+      var fontStack = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif';
+
+      function renderCard(img) {
+        var bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#f4f4f6');
+        bgGrad.addColorStop(1, '#eaeaef');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        var cardX = 96, cardY = 120, cardW = 888, cardH = 1680;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.06)';
+        ctx.shadowBlur = 44;
+        ctx.shadowOffsetY = 16;
+        roundRectPath(ctx, cardX, cardY, cardW, cardH, 68);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+
+        var boxX = cardX + 64, boxY = cardY + 64, boxW = cardW - 128, boxH = 440;
+        ctx.save();
+        roundRectPath(ctx, boxX, boxY, boxW, boxH, 38);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.clip();
+        if (img) {
+          var scale = Math.max(boxW / img.width, boxH / img.height);
+          var dw = img.width * scale, dh = img.height * scale;
+          ctx.drawImage(img, boxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+        } else {
+          drawFallbackFace(ctx, boxX + boxW / 2, boxY + boxH / 2);
+        }
+        ctx.restore();
+
+        roundRectPath(ctx, boxX, boxY, boxW, boxH, 38);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ebebef';
+        ctx.stroke();
+
+        var charTitle = (c.name || c.nickname || 'CHAR').replace(/\.png$/i, '') + '.PNG';
+        ctx.fillStyle = '#111111';
+        ctx.font = '700 46px ' + fontStack;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fitText(ctx, charTitle, boxW), boxX, boxY + boxH + 88);
+
+        var now = new Date();
+        var dateStr = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
+        var rows = [
+          'Character Card · PNG',
+          dateStr,
+          'By ' + (meta.author || '77'),
+          meta.rule || '禁止二改 · 禁止二传',
+          'From 77 Phone'
+        ];
+
+        rows.forEach(function (txt, i) {
+          var ry = boxY + boxH + 178 + i * 96;
+          roundRectPath(ctx, boxX, ry - 24, 48, 48, 12);
+          ctx.fillStyle = '#111111';
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 25px ' + fontStack;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(i + 1), boxX + 24, ry + 1);
+          ctx.fillStyle = '#1c1c1e';
+          ctx.font = '400 33px ' + fontStack;
+          ctx.textAlign = 'left';
+          ctx.fillText(fitText(ctx, txt, boxW - 116), boxX + 74, ry + 1);
+
+          ctx.fillStyle = '#d1d1d6';
+          ctx.beginPath();
+          var tx = boxX + boxW - 10;
+          ctx.moveTo(tx - 14, ry - 8);
+          ctx.lineTo(tx, ry);
+          ctx.lineTo(tx - 14, ry + 8);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        var curY = boxY + boxH + 178 + 5 * 96 + 8;
+        var tags = (meta.tags || '').split(/[\s,，、]+/).filter(Boolean).slice(0, 8);
+        if (tags.length) {
+          var txCur = boxX;
+          ctx.font = '500 25px ' + fontStack;
+          tags.forEach(function (tg) {
+            var tw = ctx.measureText(tg).width + 26;
+            if (txCur + tw > boxX + boxW) {
+              txCur = boxX;
+              curY += 54;
+            }
+            if (curY < cardY + cardH - 270) {
+              roundRectPath(ctx, txCur, curY, tw, 42, 9);
+              ctx.fillStyle = '#f2f2f7';
+              ctx.fill();
+              ctx.fillStyle = '#6e6e73';
+              ctx.textAlign = 'left';
+              ctx.fillText(tg, txCur + 13, curY + 22);
+              txCur += tw + 10;
+            }
+          });
+          curY += 66;
+        }
+
+        var bioText = (c.bio || '').trim();
+        if (bioText && curY < cardY + cardH - 220) {
+          ctx.fillStyle = '#8e8e93';
+          ctx.font = '400 28px ' + fontStack;
+          ctx.textAlign = 'left';
+          var line = '', lines = [];
+          for (var ch = 0; ch < bioText.length; ch++) {
+            var test = line + bioText[ch];
+            if (ctx.measureText(test).width > boxW) {
+              lines.push(line);
+              line = bioText[ch];
+              if (lines.length >= 3) break;
+            } else {
+              line = test;
+            }
+          }
+          if (line && lines.length < 3) lines.push(line);
+          lines.forEach(function (ln, li) {
+            ctx.fillText(ln, boxX, curY + li * 40);
+          });
+        }
+
+        var btnY = cardY + cardH - 64 - 116;
+        roundRectPath(ctx, boxX, btnY, boxW, 116, 58);
+        ctx.fillStyle = '#111111';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 35px ' + fontStack;
+        ctx.textAlign = 'center';
+        ctx.fillText('IMPORT', boxX + boxW / 2, btnY + 59);
+
         canvas.toBlob(function (blob) { blob.arrayBuffer().then(resolve); }, 'image/png');
       }
 
-      if (avatarDataUrl) {
+      if (c.avatar) {
         var img = new Image();
-        img.onload = function () {
-          var scale = Math.max(600 / img.width, 800 / img.height);
-          var w = img.width * scale;
-          var h = img.height * scale;
-          ctx.drawImage(img, (600 - w) / 2, (800 - h) / 2, w, h);
-          finishCanvas();
-        };
-        img.onerror = drawFallback;
-        img.src = avatarDataUrl;
+        img.onload = function () { renderCard(img); };
+        img.onerror = function () { renderCard(null); };
+        img.src = c.avatar;
       } else {
-        drawFallback();
-      }
-
-      function drawFallback() {
-        ctx.fillStyle = '#111111';
-        ctx.fillRect(0, 0, 600, 800);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 54px -apple-system, PingFang SC, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(titleText || 'Char', 300, 380);
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.font = '24px -apple-system, PingFang SC, sans-serif';
-        ctx.fillText('CHARACTER ARCHIVE', 300, 450);
-        finishCanvas();
+        renderCard(null);
       }
     });
   }
@@ -477,23 +613,18 @@
   function exportAsMd(bundle, safeName) {
     var c = bundle.char;
     var lines = [
-      '# ' + (c.name || c.nickname || '未命名角色'),
-      '',
+      '# ' + (c.name || c.nickname || '未命名角色'), '',
       '## 资料',
       '- **网名**：' + (c.nickname || '未填写'),
       '- **签名**：' + (c.bio || '未填写'),
       '- **账号**：' + (c.handle || '未填写'),
       '- **密码**：' + (c.password || '未填写'),
-      '- **分组**：' + (c.group || 'Default'),
-      '',
+      '- **分组**：' + (c.group || 'Default'), '',
       '## 面具',
       '- **姓名**：' + (c.name || '未填写'),
       '- **年龄**：' + (c.age || '未填写'),
-      '- **性别**：' + (c.gender || '未填写'),
-      '',
-      '### 人设',
-      c.persona || '（暂无）',
-      '',
+      '- **性别**：' + (c.gender || '未填写'), '',
+      '### 人设', c.persona || '（暂无）', '',
       '## 交际（NPC）'
     ];
     if (!c.npcs.length) {
@@ -510,8 +641,18 @@
     showToast('已导出 Markdown 文本');
   }
 
-  function exportAsPng(bundle, safeName) {
-    var c = bundle.char;
+  function refreshPngPreview() {
+    if (!pendingPngBundle) return;
+    var meta = {
+      author: document.getElementById('arPngAuthorInp').value.trim() || '77',
+      rule: document.getElementById('arPngRuleSelect').value || '禁止二改 · 禁止二传',
+      tags: document.getElementById('arPngTagsInp').value.trim()
+    };
+    localStorage.setItem('phone_archive_png_author', meta.author);
+    localStorage.setItem('phone_archive_png_rule', meta.rule);
+    localStorage.setItem('phone_archive_png_tags_' + pendingPngBundle.char.id, meta.tags);
+
+    var c = pendingPngBundle.char;
     var tavernV2 = {
       spec: 'chara_card_v2',
       spec_version: '2.0',
@@ -522,25 +663,24 @@
         scenario: '',
         first_mes: '',
         mes_example: '',
-        creator_notes: 'Exported from 小手机档案',
+        creator_notes: 'Exported from 77 Phone (' + meta.rule + ')',
         tags: [c.group || 'Default'],
-        extensions: { xiaoshouji_archive: bundle }
+        extensions: { xiaoshouji_archive: pendingPngBundle }
       }
     };
-    showToast('正在生成角色卡图...');
-    createCardPngBuffer(c.avatar, c.name || c.nickname).then(function (buf) {
-      downloadBlob(buildPngWithChara(buf, JSON.stringify(tavernV2)), safeName + '.png');
-      showToast('已导出 PNG 角色卡');
+    createCharacterCardBuffer(pendingPngBundle, meta).then(function (buf) {
+      lastPngBlob = buildPngWithChara(buf, JSON.stringify(tavernV2));
+      var r = new FileReader();
+      r.onload = function () { document.getElementById('arPngPreviewImg').src = r.result; };
+      r.readAsDataURL(lastPngBlob);
     });
   }
 
   function importParsedData(parsed, fallbackAvatarUrl) {
     var cData = null;
-    if (parsed && parsed.format === 'xiaoshouji_archive_v1' && parsed.char) {
-      cData = parsed.char;
-    } else if (parsed && parsed.data && parsed.data.extensions && parsed.data.extensions.xiaoshouji_archive && parsed.data.extensions.xiaoshouji_archive.char) {
-      cData = parsed.data.extensions.xiaoshouji_archive.char;
-    } else if (parsed && (parsed.data || parsed.name)) {
+    if (parsed && parsed.format === 'xiaoshouji_archive_v1' && parsed.char) cData = parsed.char;
+    else if (parsed && parsed.data && parsed.data.extensions && parsed.data.extensions.xiaoshouji_archive && parsed.data.extensions.xiaoshouji_archive.char) cData = parsed.data.extensions.xiaoshouji_archive.char;
+    else if (parsed && (parsed.data || parsed.name)) {
       var d = parsed.data || parsed;
       cData = {
         avatar: fallbackAvatarUrl || '',
@@ -557,23 +697,16 @@
         charRels: []
       };
     }
-
     if (!cData) { showToast('无法识别该文件格式'); return; }
 
     var newId = 'char_' + Date.now();
     var targetGroup = cData.group || 'Default';
     var groups = getGroups();
-    if (groups.indexOf(targetGroup) === -1) {
-      groups.push(targetGroup);
-      saveGroups(groups);
-    }
+    if (groups.indexOf(targetGroup) === -1) { groups.push(targetGroup); saveGroups(groups); }
 
     var cleanNpcs = (Array.isArray(cData.npcs) ? cData.npcs : []).map(function (n, idx) {
       var nid = 'npc_' + Date.now() + '_' + idx;
-      if (n.avatar) {
-        npcAvatarCache[nid] = n.avatar;
-        PhoneDB.set('archive_npc_avatar_' + nid, n.avatar);
-      }
+      if (n.avatar) { npcAvatarCache[nid] = n.avatar; PhoneDB.set('archive_npc_avatar_' + nid, n.avatar); }
       return { id: nid, name: n.name || 'NPC', relation: n.relation || '', desc: n.desc || '', hasSocial: !!n.hasSocial, handle: n.handle || '', bio: n.bio || '' };
     });
 
@@ -607,7 +740,7 @@
     netCharId = newId;
     selectedNpcId = '';
     renderCharsList();
-    renderNetwork();
+    if (activeHomeTab === 'network') renderNetwork();
     showToast('已导入「' + (newChar.name || newChar.nickname) + '」');
   }
 
@@ -615,42 +748,23 @@
     var list = getChars();
     var groups = getGroups();
     document.getElementById('arGroupFilterBar').innerHTML = ['全部'].concat(groups).map(function (g) {
-      var on = activeGroupFilter === g ? ' active' : '';
-      return '<div class="ar-pill-btn' + on + '" data-filter-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
+      return '<div class="ar-pill-btn' + (activeGroupFilter === g ? ' active' : '') + '" data-filter-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
     }).join('');
 
-    var filtered = activeGroupFilter === '全部'
-      ? list
-      : list.filter(function (c) { return (c.group || 'Default') === activeGroupFilter; });
-
+    var filtered = activeGroupFilter === '全部' ? list : list.filter(function (c) { return (c.group || 'Default') === activeGroupFilter; });
     var box = document.getElementById('arCharList');
     if (!filtered.length) {
-      box.innerHTML =
-        '<div class="ar-empty">' +
-          '<div class="ar-empty-title">' + (list.length ? '该分组暂无角色' : '还没有角色档案') + '</div>' +
-          '<div class="ar-empty-sub">点击右上角「+ 新建」或「导入」添加角色</div>' +
-        '</div>';
+      box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">' + (list.length ? '该分组暂无角色' : '还没有角色档案') + '</div><div class="ar-empty-sub">点击右上角「+ 新建」或「导入」添加角色</div></div>';
       return;
     }
 
     box.innerHTML = filtered.map(function (c) {
       var av = getCharAvatar(c.id);
-      var avCls = 'ar-avatar' + (av ? ' has-img' : '');
-      var avStyle = av ? ' style="background-image:url(\'' + av + '\')"' : '';
       var displayName = c.name || c.nickname || '未命名';
-      var firstChar = displayName.slice(0, 1);
-      var sub = c.bio || c.persona || '点击编辑档案';
-
       return (
         '<div class="ar-card" data-edit-char="' + escapeHtml(c.id) + '">' +
-          '<div class="' + avCls + '"' + avStyle + '>' + (av ? '' : escapeHtml(firstChar)) + '</div>' +
-          '<div class="ar-card-info">' +
-            '<div class="ar-card-top">' +
-              '<div class="ar-card-name">' + escapeHtml(displayName) + '</div>' +
-              '<span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span>' +
-            '</div>' +
-            '<div class="ar-card-sub" style="margin-top:7px;">' + escapeHtml(sub) + '</div>' +
-          '</div>' +
+          '<div class="ar-avatar' + (av ? ' has-img' : '') + '"' + (av ? ' style="background-image:url(\'' + av + '\')"' : '') + '>' + (av ? '' : escapeHtml(displayName.slice(0, 1))) + '</div>' +
+          '<div class="ar-card-info"><div class="ar-card-top"><div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div></div>' +
           SVG_CHEVRON +
         '</div>'
       );
@@ -661,11 +775,7 @@
     var list = getChars();
     var box = document.getElementById('arNetworkContent');
     if (!list.length) {
-      box.innerHTML =
-        '<div class="ar-empty">' +
-          '<div class="ar-empty-title">暂无关系网</div>' +
-          '<div class="ar-empty-sub">先在「Char」页面新建并保存角色，这里会自动生成关系图谱</div>' +
-        '</div>';
+      box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">暂无关系网</div><div class="ar-empty-sub">先在「Char」页面新建并保存角色，这里会自动生成关系图谱</div></div>';
       return;
     }
 
@@ -674,96 +784,51 @@
 
     var pillsHtml = list.length > 1
       ? '<div class="ar-pills-row">' + list.map(function (c) {
-          var cname = c.name || c.nickname || '未命名';
-          var on = c.id === activeChar.id ? ' active' : '';
-          return '<div class="ar-pill-btn' + on + '" data-net-char="' + escapeHtml(c.id) + '">' + escapeHtml(cname) + '</div>';
+          return '<div class="ar-pill-btn' + (c.id === activeChar.id ? ' active' : '') + '" data-net-char="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
         }).join('') + '</div>'
       : '';
 
     var centerName = activeChar.name || activeChar.nickname || '主角';
     var centerAv = getCharAvatar(activeChar.id);
-    var centerCircleStyle = centerAv ? 'background-image:url(\'' + centerAv + '\');' : '';
-
     var linesSvg = '';
     var relLabelsHtml = '';
     var nodesHtml =
       '<div class="ar-net-node is-center" style="left:50%;top:50%;" data-net-center="' + escapeHtml(activeChar.id) + '">' +
-        '<div class="ar-net-circle' + (centerAv ? ' has-img' : '') + '" style="' + centerCircleStyle + '">' + (centerAv ? '' : escapeHtml(centerName.slice(0, 1))) + '</div>' +
+        '<div class="ar-net-circle' + (centerAv ? ' has-img' : '') + '"' + (centerAv ? ' style="background-image:url(\'' + centerAv + '\')"' : '') + '>' + (centerAv ? '' : escapeHtml(centerName.slice(0, 1))) + '</div>' +
         '<div class="ar-net-label">' + escapeHtml(centerName) + '</div>' +
       '</div>';
 
     var peers = [];
-    var charRels = Array.isArray(activeChar.charRels) ? activeChar.charRels : [];
-    charRels.forEach(function (cr) {
+    (Array.isArray(activeChar.charRels) ? activeChar.charRels : []).forEach(function (cr) {
       var target = list.find(function (c) { return c.id === cr.targetId; });
-      if (target) {
-        peers.push({
-          kind: 'char',
-          id: target.id,
-          name: target.name || target.nickname || 'Char',
-          relation: cr.relation || '',
-          avatar: getCharAvatar(target.id),
-          hasSocial: true
-        });
-      }
+      if (target) peers.push({ kind: 'char', id: target.id, name: target.name || target.nickname || 'Char', relation: cr.relation || '', avatar: getCharAvatar(target.id), hasSocial: true });
     });
-
-    var npcs = Array.isArray(activeChar.npcs) ? activeChar.npcs : [];
-    npcs.forEach(function (npc) {
-      peers.push({
-        kind: 'npc',
-        id: npc.id,
-        name: npc.name || 'NPC',
-        relation: npc.relation || '',
-        avatar: npc.hasSocial ? (npcAvatarCache[npc.id] || '') : '',
-        hasSocial: !!npc.hasSocial
-      });
+    (Array.isArray(activeChar.npcs) ? activeChar.npcs : []).forEach(function (npc) {
+      peers.push({ kind: 'npc', id: npc.id, name: npc.name || 'NPC', relation: npc.relation || '', avatar: npc.hasSocial ? (npcAvatarCache[npc.id] || '') : '', hasSocial: !!npc.hasSocial });
     });
 
     peers.forEach(function (node, idx) {
       var angle = (Math.PI * 2 * idx) / peers.length - Math.PI / 2;
-      var rx = 36;
-      var ry = 36;
-      var xPct = 50 + rx * Math.cos(angle);
-      var yPct = 50 + ry * Math.sin(angle);
-      var midX = (50 + xPct) / 2;
-      var midY = (50 + yPct) / 2;
-      var sel = selectedNpcId === node.id ? ' selected' : '';
-      var avStyle = node.avatar ? 'background-image:url(\'' + node.avatar + '\');' : '';
-      var dash = node.kind === 'char' ? '' : ' stroke-dasharray="4 3"';
-      var strokeColor = node.kind === 'char' ? '#111111' : '#d1d1d6';
+      var xPct = 50 + 36 * Math.cos(angle);
+      var yPct = 50 + 36 * Math.sin(angle);
       var attr = node.kind === 'char' ? 'data-net-char="' + escapeHtml(node.id) + '"' : 'data-net-npc="' + escapeHtml(node.id) + '"';
-
-      linesSvg += '<line x1="50%" y1="50%" x2="' + xPct.toFixed(1) + '%" y2="' + yPct.toFixed(1) + '%" stroke="' + strokeColor + '" stroke-width="1.5"' + dash + ' />';
-      if (node.relation) {
-        relLabelsHtml += '<div class="ar-net-rel" style="left:' + midX.toFixed(1) + '%;top:' + midY.toFixed(1) + '%;">' + escapeHtml(node.relation) + '</div>';
-      }
+      linesSvg += '<line x1="50%" y1="50%" x2="' + xPct.toFixed(1) + '%" y2="' + yPct.toFixed(1) + '%" stroke="' + (node.kind === 'char' ? '#111111' : '#d1d1d6') + '" stroke-width="1.5"' + (node.kind === 'char' ? '' : ' stroke-dasharray="4 3"') + ' />';
+      if (node.relation) relLabelsHtml += '<div class="ar-net-rel" style="left:' + ((50 + xPct) / 2).toFixed(1) + '%;top:' + ((50 + yPct) / 2).toFixed(1) + '%;">' + escapeHtml(node.relation) + '</div>';
       nodesHtml +=
-        '<div class="ar-net-node' + sel + '" style="left:' + xPct.toFixed(1) + '%;top:' + yPct.toFixed(1) + '%;" ' + attr + '>' +
-          '<div class="ar-net-circle' + (node.avatar ? ' has-img' : '') + '" style="' + avStyle + '">' +
-            (node.avatar ? '' : escapeHtml(node.name.slice(0, 1))) +
-            (node.hasSocial ? '<span class="ar-net-social-dot"></span>' : '') +
+        '<div class="ar-net-node' + (selectedNpcId === node.id ? ' selected' : '') + '" style="left:' + xPct.toFixed(1) + '%;top:' + yPct.toFixed(1) + '%;" ' + attr + '>' +
+          '<div class="ar-net-circle' + (node.avatar ? ' has-img' : '') + '"' + (node.avatar ? ' style="background-image:url(\'' + node.avatar + '\')"' : '') + '>' +
+            (node.avatar ? '' : escapeHtml(node.name.slice(0, 1))) + (node.hasSocial ? '<span class="ar-net-social-dot"></span>' : '') +
           '</div>' +
           '<div class="ar-net-label">' + escapeHtml(node.name) + '</div>' +
         '</div>';
     });
 
-    box.innerHTML =
-      pillsHtml +
-      '<div class="ar-net-card">' +
-        '<div class="ar-net-stage">' +
-          '<svg class="ar-net-svg">' + linesSvg + '</svg>' +
-          relLabelsHtml +
-          nodesHtml +
-        '</div>' +
-      '</div>';
+    box.innerHTML = pillsHtml + '<div class="ar-net-card"><div class="ar-net-stage"><svg class="ar-net-svg">' + linesSvg + '</svg>' + relLabelsHtml + nodesHtml + '</div></div>';
   }
 
   function renderEditorGroups() {
-    var groups = getGroups();
-    document.getElementById('arEditorGroupChips').innerHTML = groups.map(function (g) {
-      var on = tempGroup === g ? ' active' : '';
-      return '<div class="ar-group-chip' + on + '" data-pick-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
+    document.getElementById('arEditorGroupChips').innerHTML = getGroups().map(function (g) {
+      return '<div class="ar-group-chip' + (tempGroup === g ? ' active' : '') + '" data-pick-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
     }).join('');
   }
 
@@ -777,7 +842,7 @@
     currentSubTab = page;
     var idx = SUB_TAB_INDEX[page] || 0;
     document.getElementById('arTopIndicator').style.transform = 'translateX(' + (idx * 100) + '%)';
-    document.getElementById('arPagesTrack').style.transform = 'translateX(-' + (idx * 33.3333) + '%)';
+    document.getElementById('arPagesTrack').style.transform = 'translateX(-' + (idx * 25) + '%)';
     root.querySelectorAll('#arTopTabs .ar-top-tab').forEach(function (t) {
       t.classList.toggle('active', t.getAttribute('data-ar-page') === page);
     });
@@ -798,18 +863,15 @@
       box.innerHTML = '<div class="ar-field-label" style="margin:0;">关联其他 Char</div><div style="font-size:12px;color:#8e8e93;">再新建一个 Char 后，可以在这里互设关系</div>';
       return;
     }
-    var html = '<div class="ar-field-label" style="margin:0;">关联其他 Char（显示在关系网）</div>';
-    html += '<div class="ar-group-chips">' + others.map(function (c) {
-      var name = c.name || c.nickname || '未命名';
+    var html = '<div class="ar-field-label" style="margin:0;">关联其他 Char（显示在关系网）</div><div class="ar-group-chips">' + others.map(function (c) {
       var active = tempCharRels.some(function (r) { return r.targetId === c.id; }) ? ' active' : '';
-      return '<div class="ar-group-chip' + active + '" data-toggle-crel="' + escapeHtml(c.id) + '">' + escapeHtml(name) + '</div>';
+      return '<div class="ar-group-chip' + active + '" data-toggle-crel="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
     }).join('') + '</div>';
 
     tempCharRels.forEach(function (cr) {
       var target = others.find(function (c) { return c.id === cr.targetId; });
       if (!target) return;
-      var tName = target.name || target.nickname || '未命名';
-      html += '<div class="ar-input-box"><input type="text" class="ar-input" id="ar_crel_' + escapeHtml(cr.targetId) + '" value="' + escapeHtml(cr.relation || '') + '" placeholder="与「' + escapeHtml(tName) + '」的关系（如：恋人、搭档）"></div>';
+      html += '<div class="ar-input-box"><input type="text" class="ar-input" id="ar_crel_' + escapeHtml(cr.targetId) + '" value="' + escapeHtml(cr.relation || '') + '" placeholder="与「' + escapeHtml(target.name || target.nickname || '未命名') + '」的关系（如：恋人、搭档）"></div>';
     });
     box.innerHTML = html;
   }
@@ -836,18 +898,11 @@
       return;
     }
     box.innerHTML = tempNpcs.map(function (npc) {
-      var isOpen = !!openNpcIds[npc.id];
       var nAv = npcAvatarCache[npc.id] || '';
-      var nAvCls = 'ar-avatar-lg sm' + (nAv ? ' has-img' : '');
-      var nAvStyle = nAv ? ' style="background-image:url(\'' + nAv + '\')"' : '';
-
       return (
-        '<div class="ar-npc-card' + (isOpen ? ' open' : '') + '">' +
+        '<div class="ar-npc-card' + (openNpcIds[npc.id] ? ' open' : '') + '" data-npc-card="' + escapeHtml(npc.id) + '">' +
           '<div class="ar-npc-head" data-toggle-npc="' + escapeHtml(npc.id) + '">' +
-            '<div class="ar-npc-head-left">' +
-              '<div class="ar-npc-name">' + escapeHtml(npc.name || '未命名 NPC') + '</div>' +
-              (npc.relation ? '<span class="ar-card-tag">' + escapeHtml(npc.relation) + '</span>' : '') +
-            '</div>' +
+            '<div class="ar-npc-head-left"><div class="ar-npc-name">' + escapeHtml(npc.name || '未命名 NPC') + '</div>' + (npc.relation ? '<span class="ar-card-tag">' + escapeHtml(npc.relation) + '</span>' : '') + '</div>' +
             '<svg class="ar-npc-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
           '</div>' +
           '<div class="ar-npc-body">' +
@@ -855,24 +910,13 @@
             '<div class="ar-input-box"><input type="text" class="ar-input" id="ar_npc_rel_' + escapeHtml(npc.id) + '" value="' + escapeHtml(npc.relation || '') + '" placeholder="关系（如：父女、青梅竹马、宿敌）"></div>' +
             '<div class="ar-input-box"><textarea class="ar-textarea" style="min-height:105px;" id="ar_npc_desc_' + escapeHtml(npc.id) + '" placeholder="写下该 NPC 的身份、性格与和主角的故事...">' + escapeHtml(npc.desc) + '</textarea></div>' +
             '<div class="ar-npc-social-box' + (npc.hasSocial ? ' open' : '') + '">' +
-              '<div class="ar-avatar-picker">' +
-                '<div class="' + nAvCls + '" data-npc-avatar="' + escapeHtml(npc.id) + '"' + nAvStyle + '>' + SVG_USER + '</div>' +
-                '<div class="ar-avatar-hint">点击上传 NPC 头像</div>' +
-              '</div>' +
-              '<div class="ar-input-box">' +
-                '<input type="text" class="ar-input" id="ar_npc_handle_' + escapeHtml(npc.id) + '" value="' + escapeHtml(npc.handle || '') + '" placeholder="@社媒ID">' +
-                '<div class="ar-rand-btn" data-npc-rand="' + escapeHtml(npc.id) + '">随机</div>' +
-              '</div>' +
-              '<div class="ar-input-box">' +
-                '<input type="text" class="ar-input" id="ar_npc_bio_' + escapeHtml(npc.id) + '" value="' + escapeHtml(npc.bio || '') + '" placeholder="社媒个性签名">' +
-              '</div>' +
+              '<div class="ar-avatar-picker"><div class="ar-avatar-lg sm' + (nAv ? ' has-img' : '') + '" data-npc-avatar="' + escapeHtml(npc.id) + '"' + (nAv ? ' style="background-image:url(\'' + nAv + '\')"' : '') + '>' + SVG_USER + '</div><div class="ar-avatar-hint">点击上传 NPC 头像</div></div>' +
+              '<div class="ar-input-box"><input type="text" class="ar-input" id="ar_npc_handle_' + escapeHtml(npc.id) + '" value="' + escapeHtml(npc.handle || '') + '" placeholder="@社媒ID"><div class="ar-rand-btn" data-npc-rand="' + escapeHtml(npc.id) + '">随机</div></div>' +
+              '<div class="ar-input-box"><input type="text" class="ar-input" id="ar_npc_bio_' + escapeHtml(npc.id) + '" value="' + escapeHtml(npc.bio || '') + '" placeholder="社媒个性签名"></div>' +
             '</div>' +
             '<div class="ar-npc-foot">' +
               '<div class="ar-npc-del" data-del-npc="' + escapeHtml(npc.id) + '">删除该 NPC</div>' +
-              '<div class="ar-switch-inline" data-toggle-npc-social="' + escapeHtml(npc.id) + '">' +
-                '<span class="ar-switch-inline-label">设置社交账号</span>' +
-                '<div class="ar-switch' + (npc.hasSocial ? ' on' : '') + '"><div class="ar-switch-thumb"></div></div>' +
-              '</div>' +
+              '<div class="ar-switch-inline" data-toggle-npc-social="' + escapeHtml(npc.id) + '"><span class="ar-switch-inline-label">设置社交账号</span><div class="ar-switch' + (npc.hasSocial ? ' on' : '') + '"><div class="ar-switch-thumb"></div></div></div>' +
             '</div>' +
           '</div>' +
         '</div>'
@@ -884,20 +928,16 @@
     var list = getChars();
     var tasks = [];
     list.forEach(function (c) {
-      tasks.push(PhoneDB.get('archive_char_avatar_' + c.id).then(function (u) {
-        if (u) charAvatarCache[c.id] = u;
-      }));
+      tasks.push(PhoneDB.get('archive_char_avatar_' + c.id).then(function (u) { if (u) charAvatarCache[c.id] = u; }));
       if (Array.isArray(c.npcs)) {
         c.npcs.forEach(function (n) {
-          tasks.push(PhoneDB.get('archive_npc_avatar_' + n.id).then(function (u) {
-            if (u) npcAvatarCache[n.id] = u;
-          }));
+          tasks.push(PhoneDB.get('archive_npc_avatar_' + n.id).then(function (u) { if (u) npcAvatarCache[n.id] = u; }));
         });
       }
     });
     Promise.all(tasks).then(function () {
       renderCharsList();
-      renderNetwork();
+      if (activeHomeTab === 'network') renderNetwork();
       try { window.dispatchEvent(new CustomEvent('phone-archive-updated')); } catch (e) {}
     });
   }
@@ -908,22 +948,17 @@
   var bottomBar = document.getElementById('arBottomBar');
   var homeTitle = document.getElementById('arHomeTitle');
 
-  function switchHomeTab(target) {
-    var isNet = target === 'network';
-    root.querySelectorAll('.ar-tab').forEach(function (t) {
-      t.classList.toggle('active', t.getAttribute('data-ar-home') === target);
-    });
-    bottomBar.classList.toggle('is-network', isNet);
-    shellEl.classList.toggle('is-subtab', isNet);
-    homeTitle.textContent = isNet ? '关系网' : 'Char';
-    document.getElementById('arPanelChar').classList.toggle('active', !isNet);
-    document.getElementById('arPanelNetwork').classList.toggle('active', isNet);
-    if (isNet) renderNetwork();
-  }
-
   root.querySelectorAll('.ar-tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
-      switchHomeTab(tab.getAttribute('data-ar-home'));
+      activeHomeTab = tab.getAttribute('data-ar-home');
+      var isNet = activeHomeTab === 'network';
+      root.querySelectorAll('.ar-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+      bottomBar.classList.toggle('is-network', isNet);
+      shellEl.classList.toggle('is-subtab', isNet);
+      homeTitle.textContent = isNet ? '关系网' : 'Char';
+      document.getElementById('arPanelChar').classList.toggle('active', !isNet);
+      document.getElementById('arPanelNetwork').classList.toggle('active', isNet);
+      if (isNet) renderNetwork();
     });
   });
 
@@ -941,7 +976,6 @@
     document.getElementById('arCharBio').value = charObj ? (charObj.bio || '') : '';
     document.getElementById('arCharHandle').value = charObj ? (charObj.handle || genHandle()) : genHandle();
     document.getElementById('arCharPassword').value = charObj ? (charObj.password || genPassword()) : genPassword();
-
     document.getElementById('arCharName').value = charObj ? (charObj.name || '') : '';
     document.getElementById('arCharAge').value = charObj ? (charObj.age || '') : '';
     document.getElementById('arCharPersona').value = charObj ? (charObj.persona || '') : '';
@@ -949,15 +983,9 @@
     renderEditorGroups();
 
     document.getElementById('arDeleteCharBtn').style.display = charObj ? 'flex' : 'none';
-
     var avBox = document.getElementById('arCharAvatarBox');
-    if (tempCharAvatar) {
-      avBox.style.backgroundImage = 'url("' + tempCharAvatar + '")';
-      avBox.classList.add('has-img');
-    } else {
-      avBox.style.backgroundImage = '';
-      avBox.classList.remove('has-img');
-    }
+    avBox.style.backgroundImage = tempCharAvatar ? 'url("' + tempCharAvatar + '")' : '';
+    avBox.classList.toggle('has-img', !!tempCharAvatar);
 
     renderCharRelBox();
     renderNpcList();
@@ -971,8 +999,7 @@
   document.getElementById('arInputImport').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
-    var isPng = /\.png$/i.test(file.name) || file.type === 'image/png';
-    if (isPng) {
+    if (/\.png$/i.test(file.name) || file.type === 'image/png') {
       file.arrayBuffer().then(function (buf) {
         var parsed = extractCharaFromPng(buf);
         var reader = new FileReader();
@@ -982,8 +1009,7 @@
     } else {
       var reader = new FileReader();
       reader.onload = function () {
-        try { importParsedData(JSON.parse(reader.result), ''); }
-        catch (e) { showToast('JSON 格式有误'); }
+        try { importParsedData(JSON.parse(reader.result), ''); } catch (e) { showToast('JSON 格式有误'); }
       };
       reader.readAsText(file, 'utf-8');
     }
@@ -991,22 +1017,60 @@
   });
 
   var exportModal = document.getElementById('arExportModal');
-  document.getElementById('arExportBtn').addEventListener('click', function () { exportModal.classList.add('open'); });
+  var exportFmtList = document.getElementById('arExportFmtList');
+  var pngForm = document.getElementById('arPngForm');
+  var exportTitle = document.getElementById('arExportDialogTitle');
+
+  function resetExportModal() {
+    exportTitle.textContent = '选择导出格式';
+    exportFmtList.style.display = 'flex';
+    pngForm.classList.remove('open');
+  }
+
+  document.getElementById('arExportBtn').addEventListener('click', function () { resetExportModal(); exportModal.classList.add('open'); });
   document.getElementById('arCloseExportModal').addEventListener('click', function () { exportModal.classList.remove('open'); });
+  document.getElementById('arPngBackBtn').addEventListener('click', resetExportModal);
+
   exportModal.addEventListener('click', function (e) {
     var opt = e.target.closest('[data-export-fmt]');
     if (!opt) return;
     var fmt = opt.getAttribute('data-export-fmt');
     var bundle = gatherEditorBundle();
     var safeName = (bundle.char.name || bundle.char.nickname || 'char').replace(/[\\/:*?"<>|]/g, '_');
-    exportModal.classList.remove('open');
-    if (fmt === 'json') exportAsJson(bundle, safeName);
-    else if (fmt === 'md') exportAsMd(bundle, safeName);
-    else if (fmt === 'png') exportAsPng(bundle, safeName);
+    if (fmt === 'json') { exportModal.classList.remove('open'); exportAsJson(bundle, safeName); }
+    else if (fmt === 'md') { exportModal.classList.remove('open'); exportAsMd(bundle, safeName); }
+    else if (fmt === 'png') {
+      pendingPngBundle = bundle;
+      pendingPngSafeName = safeName;
+      document.getElementById('arPngAuthorInp').value = localStorage.getItem('phone_archive_png_author') || '77';
+      document.getElementById('arPngRuleSelect').value = localStorage.getItem('phone_archive_png_rule') || '禁止二改 · 禁止二传';
+      document.getElementById('arPngTagsInp').value = localStorage.getItem('phone_archive_png_tags_' + bundle.char.id) || '';
+      exportTitle.textContent = 'PNG 角色卡设置';
+      exportFmtList.style.display = 'none';
+      pngForm.classList.add('open');
+      refreshPngPreview();
+    }
+  });
+
+  ['arPngAuthorInp', 'arPngTagsInp'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', refreshPngPreview);
+  });
+  document.getElementById('arPngRuleSelect').addEventListener('change', refreshPngPreview);
+
+  document.getElementById('arPngSaveBtn').addEventListener('click', function () {
+    if (!lastPngBlob) return;
+    if (navigator.share && navigator.canShare) {
+      var shareFile = new File([lastPngBlob], pendingPngSafeName + '.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [shareFile] })) {
+        navigator.share({ files: [shareFile] }).catch(function () {});
+        return;
+      }
+    }
+    downloadBlob(lastPngBlob, pendingPngSafeName + '.png');
+    showToast('已导出 PNG 角色卡');
   });
 
   document.getElementById('arCloseEditor').addEventListener('click', function () { editorEl.classList.remove('open'); });
-
   document.getElementById('arTopTabs').addEventListener('click', function (e) {
     var tab = e.target.closest('[data-ar-page]');
     if (!tab) return;
@@ -1019,9 +1083,7 @@
 
   document.getElementById('arEditorGroupChips').addEventListener('click', function (e) {
     var chip = e.target.closest('[data-pick-group]');
-    if (!chip) return;
-    tempGroup = chip.getAttribute('data-pick-group');
-    renderEditorGroups();
+    if (chip) { tempGroup = chip.getAttribute('data-pick-group'); renderEditorGroups(); }
   });
 
   document.getElementById('arAddGroupBtn').addEventListener('click', function () {
@@ -1038,16 +1100,12 @@
 
   document.getElementById('arGroupFilterBar').addEventListener('click', function (e) {
     var pill = e.target.closest('[data-filter-group]');
-    if (!pill) return;
-    activeGroupFilter = pill.getAttribute('data-filter-group');
-    renderCharsList();
+    if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); }
   });
 
   document.getElementById('arGenderSeg').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-gender]');
-    if (!btn) return;
-    tempGender = btn.getAttribute('data-gender');
-    syncGenderUI();
+    if (btn) { tempGender = btn.getAttribute('data-gender'); syncGenderUI(); }
   });
 
   document.getElementById('arCharRelBox').addEventListener('click', function (e) {
@@ -1081,20 +1139,20 @@
     }
     var socialToggle = e.target.closest('[data-toggle-npc-social]');
     if (socialToggle) {
-      syncNpcInputs();
       var sid = socialToggle.getAttribute('data-toggle-npc-social');
       var target = tempNpcs.find(function (n) { return n.id === sid; });
       if (target) {
         target.hasSocial = !target.hasSocial;
         if (target.hasSocial && !target.handle) target.handle = genHandle();
-        renderNpcList();
+        socialToggle.querySelector('.ar-switch').classList.toggle('on', target.hasSocial);
+        var sBox = socialToggle.closest('.ar-npc-body').querySelector('.ar-npc-social-box');
+        if (sBox) sBox.classList.toggle('open', target.hasSocial);
       }
       return;
     }
     var randBtn = e.target.closest('[data-npc-rand]');
     if (randBtn) {
-      var rid = randBtn.getAttribute('data-npc-rand');
-      var hEl = document.getElementById('ar_npc_handle_' + rid);
+      var hEl = document.getElementById('ar_npc_handle_' + randBtn.getAttribute('data-npc-rand'));
       if (hEl) hEl.value = genHandle();
       return;
     }
@@ -1106,10 +1164,10 @@
     }
     var head = e.target.closest('[data-toggle-npc]');
     if (head) {
-      syncNpcInputs();
       var tid = head.getAttribute('data-toggle-npc');
       openNpcIds[tid] = !openNpcIds[tid];
-      renderNpcList();
+      var card = head.closest('.ar-npc-card');
+      if (card) card.classList.toggle('open', openNpcIds[tid]);
     }
   });
 
@@ -1117,37 +1175,31 @@
     var file = this.files && this.files[0];
     if (!file || !pickingNpcAvatarId) return;
     var nid = pickingNpcAvatarId;
-    var reader = new FileReader();
-    reader.onload = function () {
-      npcAvatarCache[nid] = reader.result;
-      PhoneDB.set('archive_npc_avatar_' + nid, reader.result);
-      syncNpcInputs();
-      renderNpcList();
-    };
-    reader.readAsDataURL(file);
+    compressAvatarFile(file, 256).then(function (url) {
+      npcAvatarCache[nid] = url;
+      PhoneDB.set('archive_npc_avatar_' + nid, url);
+      var box = root.querySelector('[data-npc-avatar="' + nid + '"]');
+      if (box) { box.style.backgroundImage = 'url("' + url + '")'; box.classList.add('has-img'); }
+    });
     this.value = '';
   });
 
   document.getElementById('arCharList').addEventListener('click', function (e) {
     var card = e.target.closest('[data-edit-char]');
     if (!card) return;
-    var cid = card.getAttribute('data-edit-char');
-    var target = getChars().find(function (c) { return c.id === cid; });
+    var target = getChars().find(function (c) { return c.id === card.getAttribute('data-edit-char'); });
     if (target) openEditor(target);
   });
 
   document.getElementById('arNetworkContent').addEventListener('click', function (e) {
     var pill = e.target.closest('[data-net-char]');
-    if (pill) {
-      netCharId = pill.getAttribute('data-net-char');
-      selectedNpcId = '';
-      renderNetwork();
-      return;
-    }
+    if (pill) { netCharId = pill.getAttribute('data-net-char'); selectedNpcId = ''; renderNetwork(); return; }
     var npcNode = e.target.closest('[data-net-npc]');
     if (npcNode) {
       selectedNpcId = npcNode.getAttribute('data-net-npc');
-      renderNetwork();
+      root.querySelectorAll('#arNetworkContent .ar-net-node').forEach(function (n) {
+        n.classList.toggle('selected', n === npcNode);
+      });
     }
   });
 
@@ -1158,14 +1210,12 @@
   document.getElementById('arInputCharAvatar').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      tempCharAvatar = reader.result;
+    compressAvatarFile(file, 256).then(function (url) {
+      tempCharAvatar = url;
       var avBox = document.getElementById('arCharAvatarBox');
-      avBox.style.backgroundImage = 'url("' + tempCharAvatar + '")';
+      avBox.style.backgroundImage = 'url("' + url + '")';
       avBox.classList.add('has-img');
-    };
-    reader.readAsDataURL(file);
+    });
     this.value = '';
   });
 
@@ -1192,34 +1242,38 @@
       charRels: tempCharRels,
       updatedAt: Date.now()
     };
-
     var idx = list.findIndex(function (c) { return c.id === id; });
     if (idx !== -1) list[idx] = obj;
     else list.unshift(obj);
-
     if (tempCharAvatar && tempCharAvatar !== BUILTIN_DEFAULT_AVATAR) {
       charAvatarCache[id] = tempCharAvatar;
       PhoneDB.set('archive_char_avatar_' + id, tempCharAvatar);
     }
     saveChars(list);
-
     netCharId = id;
     selectedNpcId = '';
     editorEl.classList.remove('open');
     renderCharsList();
-    renderNetwork();
-    showToast('已保存并更新关系网');
+    if (activeHomeTab === 'network') renderNetwork();
+    showToast('已保存档案');
   });
 
   document.getElementById('arDeleteCharBtn').addEventListener('click', function () {
     if (!editingCharId) return;
+    var oldChar = getChars().find(function (c) { return c.id === editingCharId; });
+    if (oldChar && Array.isArray(oldChar.npcs)) {
+      oldChar.npcs.forEach(function (n) {
+        delete npcAvatarCache[n.id];
+        PhoneDB.del('archive_npc_avatar_' + n.id);
+      });
+    }
     var list = getChars().filter(function (c) { return c.id !== editingCharId; });
     delete charAvatarCache[editingCharId];
     PhoneDB.del('archive_char_avatar_' + editingCharId);
     saveChars(list);
     editorEl.classList.remove('open');
     renderCharsList();
-    renderNetwork();
+    if (activeHomeTab === 'network') renderNetwork();
     showToast('已删除档案');
   });
 })();
