@@ -1,6 +1,7 @@
 /* =========================================================
    Chat 我的页（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片）
    - 保留完整二级子页与主/小号/Char 带锁账号逻辑
+   - 附带 iOS Safari 底栏按钮捕获级命中兜底，防止边缘吞点击
    ========================================================= */
 (function () {
   var rendering = false, pageStack = [], overlayEl = null, modalBackdropEl = null, toastEl = null, toastTimer = null;
@@ -967,6 +968,43 @@
     rendering = false;
   }
 
+  /* ---------------- 底栏捕获级点击兜底（防 iOS Safari 边缘吞点击） ---------------- */
+  function bindBottomBarTouchGuard() {
+    if (window._ctmeTabGuardBound) return;
+    window._ctmeTabGuardBound = true;
+    var hitBtn = null, sx = 0, sy = 0, moved = false;
+    function hitTab(x, y) {
+      var app = document.getElementById('app-chat');
+      if (!app || app.offsetWidth === 0 || app.offsetHeight === 0) return null;
+      if (document.querySelector('#app-chat .ct-room.open, #app-chat .ctme-overlay.is-open, #app-chat .ct-modal-mask.open, .ctme-modal-backdrop.is-open')) return null;
+      var btns = document.querySelectorAll('#app-chat .ct-bottom-bar .ct-tab-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var r = btns[i].getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return btns[i];
+      }
+      return null;
+    }
+    window.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      if (!t) return;
+      sx = t.clientX; sy = t.clientY; moved = false;
+      hitBtn = hitTab(sx, sy);
+    }, { capture: true, passive: true });
+    window.addEventListener('touchmove', function (e) {
+      if (!hitBtn || !e.touches || !e.touches[0]) return;
+      if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) { moved = true; hitBtn = null; }
+    }, { capture: true, passive: true });
+    window.addEventListener('touchend', function (e) {
+      var btn = hitBtn; hitBtn = null;
+      if (!btn || moved) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t || hitTab(t.clientX, t.clientY) !== btn) return;
+      setTimeout(function () {
+        if (!btn.classList.contains('active')) btn.click();
+      }, 80);
+    }, { capture: true, passive: true });
+  }
+
   window.PhoneChatMe = {
     getActiveAccount: getActiveAccount,
     getActiveAvatarDataUrl: function () { return resolveAccountAvatar(getActiveAccount()); },
@@ -996,6 +1034,7 @@
   function init() {
     var scroll = document.getElementById('ctMainScroll');
     if (!scroll) return;
+    bindBottomBarTouchGuard();
     new MutationObserver(function () {
       if (rendering) return;
       if (isMeTabActive()) { if (!scroll.querySelector('.ctme-wrap')) renderMePage(); }
