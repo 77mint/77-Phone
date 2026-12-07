@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.css)
    - 饱满液态玻璃底栏（上图标 + 下文字，适配日夜三态）
-   - 「我的」页面 P2 顶部个人区 + P3 圆角分组卡片风
+   - 「我的」页面浅灰底 #efefef + P2 顶部个人区 + P3 白底圆角分组卡片
    - 全文字跟随「外观」--app-font-size 全局缩放
    ========================================================= */
 
@@ -127,7 +127,7 @@
 }
 
 .ct-scroll.is-gray {
-    background: #f2f2f7;
+    background: #efefef;
     padding: 8px 16px 120px;
 }
 
@@ -330,11 +330,11 @@
     padding: 5px;
     border-radius: 999px;
     border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 248, 250, 0.78) 50%, rgba(255, 255, 255, 0.86) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 250, 252, 0.86) 50%, rgba(255, 255, 255, 0.92) 100%);
     box-shadow:
         0 10px 26px rgba(0, 0, 0, 0.10),
         0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.72),
+        inset 0 1px 1px rgba(255, 255, 255, 0.8),
         inset 0 -1px 2px rgba(0, 0, 0, 0.04);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -436,16 +436,18 @@
 }
 
 /* =========================================================
-   「我的」新界面（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片）
+   「我的」新界面（浅灰底 #efefef + P2 顶部 + P3 白色圆角分组卡片）
    ========================================================= */
 #app-chat .ct-app.is-me-tab,
-#app-chat .ct-app.is-me-tab .ct-scroll {
-    background: #f2f2f7;
+#app-chat .ct-app.is-me-tab .ct-scroll,
+#app-chat .ct-app.is-me-tab .ctme-wrap {
+    background: #efefef !important;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-wrap {
-    padding: calc(env(safe-area-inset-top) + 18px) 16px 124px;
-    background: transparent;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px 124px !important;
+    min-height: 100%;
+    box-sizing: border-box;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-profile {
@@ -456,9 +458,9 @@
     gap: 16px;
     padding: 14px 8px 22px;
     margin: 0;
-    background: transparent;
+    background: transparent !important;
     border-radius: 20px;
-    box-shadow: none;
+    box-shadow: none !important;
     cursor: pointer;
     transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -514,16 +516,16 @@
 }
 
 #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder {
-    color: #a1a1a6;
+    color: #8e8e93;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-avatar {
     width: 64px;
     height: 64px;
-    border-radius: 50%;
+    border-radius: 50% !important;
     overflow: hidden;
     flex-shrink: 0;
-    background: #e5e5ea;
+    background: #e2e2e7;
     color: #8e8e93;
     display: flex;
     align-items: center;
@@ -540,14 +542,14 @@
 
 #app-chat .ct-app.is-me-tab .ctme-gap {
     height: 12px;
-    background: transparent;
+    background: transparent !important;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-list {
-    background: #ffffff;
-    border-radius: 20px;
+    background: #ffffff !important;
+    border-radius: 20px !important;
     overflow: hidden;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.035);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-row {
@@ -556,7 +558,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 15px 16px;
-    background: #ffffff;
+    background: #ffffff !important;
     color: #111111;
     font-size: var(--app-font-size, 15px);
     font-weight: 500;
@@ -571,16 +573,14 @@
     right: 16px;
     bottom: 0;
     height: 0.5px;
-    background: rgba(0, 0, 0, 0.07);
+    background: rgba(0, 0, 0, 0.06);
 }
 
-#app-chat .ct-app.is-me-tab .ctme-row:last-child::after {
-    display: none;
-}
+#app-chat .ct-app.is-me-tab .ctme-row:last-child::after { display: none; }
 
 #app-chat .ct-app.is-me-tab .ctme-row:active,
 #app-chat .ct-app.is-me-tab .ctme-row.is-pressed {
-    background: #f2f2f7;
+    background: #f5f5f7 !important;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-row-left {
@@ -1564,7 +1564,8 @@ html[data-theme="dark"] .ct-row { background: #111111; color: #f2f2f7; }
 
 html[data-theme="dark"] .ct-scroll.is-gray,
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ct-scroll { background: #0b0b0c; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ct-scroll,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-wrap { background: #0b0b0c !important; }
 
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-name,
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row,
@@ -1574,10 +1575,10 @@ html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-list,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e; box-shadow: none; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e !important; box-shadow: none !important; }
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row:active,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e !important; }
 
 html[data-theme="dark"] .ct-bottom-bar {
     background: linear-gradient(135deg, rgba(44, 44, 48, 0.78) 0%, rgba(28, 28, 32, 0.66) 50%, rgba(40, 40, 46, 0.74) 100%);
@@ -1619,8 +1620,9 @@ html[data-theme="dark"] .ct-tab-btn.active {
 
     html:not([data-theme="light"]) .ct-scroll.is-gray,
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ct-scroll {
-        background: #0b0b0c;
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ct-scroll,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-wrap {
+        background: #0b0b0c !important;
     }
 
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-name,
@@ -1633,10 +1635,10 @@ html[data-theme="dark"] .ct-tab-btn.active {
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-list,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e; box-shadow: none; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e !important; box-shadow: none !important; }
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row:active,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e !important; }
 
     html:not([data-theme="light"]) .ct-topbar { background: rgba(17, 17, 17, 0.92); }
 
