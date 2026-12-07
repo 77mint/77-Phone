@@ -611,8 +611,8 @@
           function getPT(p) { var t = [], ts = p.getElementsByTagNameNS('*', 't'); for (var i = 0; i < ts.length; i++) t.push(ts[i].textContent || ''); return t.join('').trim(); }
           function getPR(p) {
             var r = [], bs = p.getElementsByTagNameNS('*', 'blip'), is = p.getElementsByTagNameNS('*', 'imagedata');
-            for (var i = 0; i < bs.length; i++) { var e = bs[i].getAttribute('r:embed') || bs[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed'); if (e) r.push(e); }
-            for (var j = 0; j < is.length; j++) { var d = is[j].getAttribute('r:id') || is[j].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); if (d) r.push(d); }
+            for (var i = 0; i < bs.length; i++) { var e = bs[i].getAttribute('r:embed') || bs[i].getAttributeNS('[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)', 'embed'); if (e) r.push(e); }
+            for (var j = 0; j < is.length; j++) { var d = is[j].getAttribute('r:id') || is[j].getAttributeNS('[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)', 'id'); if (d) r.push(d); }
             return r;
           }
           for (var pi = 0; pi < paras.length; pi++) {
@@ -793,1775 +793,297 @@
     openSheet('登录「' + (ch.name || 'Char') + '」的账号',
       '<div class="ctme-hint-box">登录 TA 的账号需要输入专属密码，密码只有 TA 自己知道——去聊天里问问 TA 吧。</div>' +
       '<div class="ctme-field"><label class="ctme-field-label">登录方式</label><select class="ctme-select" id="ctmeCharLoginMode"><option value="stealth" ' + (lastMode === 'stealth' ? 'selected' : '') + '>悄悄偷看（隐身登录，不留通知痕迹）</option><option value="normal" ' + (lastMode === 'normal' ? 'selected' : '') + '>正常登录（会给 TA 发登录提醒，可能会顶号）</option></select></div>' +
-      '<div class="ctme-field"><label class="ctme-field-label">账号密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeCharPwdInput" placeholder="输入从 TA 
-
-全改好了！这一轮依然只动 **`apps/chat.css`** 和 **`apps/chat-me.js`** 这 2 份文件（不用碰 `apps/chat.js`）：
-
-1. **换上你发来的 5 个 Tabler 极简图标**：底栏第 1 个换成了 `message-circle`，`收藏` / `表情包` / `朋友圈` / `设置` 也全部替换成你挑好的图标（修掉了之前「设置」那颗像小蜘蛛的旧齿轮）；
-2. **修掉「设置」底下多余灰影**：把 `.ctme-list` 的厚阴影和多余边距清干净了，现在白色圆角卡片边缘利落；
-3. **底栏瘦身 + 真正通透的液态玻璃**：高度压薄收紧不再鼓囊囊，底色调透并开了单条允许的 `backdrop-filter: blur(18px) saturate(180%)`，滑过列表时能透出底下的内容；
-4. **底栏改英文 + 仿图 2 红色未读角标**：自动同步成 **`Chats` / `Contacts` / `Discover` / `Me`**，有未读消息时会在 `Chats` 图标右上角亮起红色小药丸角标（超过 99 显示 `99+`）。
-
----
-
-### 1. `apps/chat.css`（完整覆盖）
-
-```css
-/* =========================================================
-   Chat 主页 & 聊天窗口 (apps/chat.css)
-   - 纤薄通透液态玻璃底栏（上图标下英文 + 红色未读角标，适配日夜三态）
-   - 「我的」页面浅灰底 #efefef + P2 顶部个人区 + P3 白底圆角分组卡片
-   - 全文字跟随「外观」--app-font-size 全局缩放
-   ========================================================= */
-
-#app-chat {
-    background: #ffffff;
-    color: #111111;
-    font-family: var(--app-font, -apple-system, system-ui, BlinkMacSystemFont, "PingFang SC", sans-serif);
-    font-size: var(--app-font-size, 15px);
-    font-weight: normal;
-    -webkit-font-smoothing: auto;
-}
-
-.ct-app {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: #ffffff;
-}
-
-.ct-topbar {
-    position: relative;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: calc(env(safe-area-inset-top) + 4px) 14px 8px;
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    z-index: 15;
-}
-
-.ct-topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-}
-
-.ct-glass-circle {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: none;
-    background: transparent;
-    color: #111111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    font-family: inherit;
-    -webkit-tap-highlight-color: transparent;
-    transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.ct-glass-circle:active,
-.ct-glass-circle.is-pressed {
-    opacity: 0.55;
-    transform: scale(0.88);
-}
-
-.ct-glass-circle.is-hidden { display: none; }
-
-.ct-title {
-    font-size: calc(var(--app-font-size, 15px) + 4px);
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    color: #111111;
-}
-
-.ct-plus-menu {
-    position: absolute;
-    top: calc(env(safe-area-inset-top) + 42px);
-    right: 14px;
-    width: 156px;
-    background: #ffffff;
-    border-radius: 18px;
-    padding: 6px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
-    z-index: 40;
-    display: none;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.ct-plus-menu.open { display: flex; }
-
-.ct-plus-item {
-    border: none;
-    background: transparent;
-    border-radius: 12px;
-    padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: 600;
-    color: #111111;
-    cursor: pointer;
-    text-align: left;
-    font-family: inherit;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.15s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.ct-plus-item:active,
-.ct-plus-item.is-pressed {
-    background: #f2f2f7;
-    transform: scale(0.96);
-}
-
-.ct-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 2px 0 110px;
-    background: #ffffff;
-}
-
-.ct-scroll.is-gray {
-    background: #efefef;
-    padding: 8px 16px 110px;
-}
-
-.ct-scroll::-webkit-scrollbar { display: none; }
-
-.ct-search-bar {
-    padding: 2px 16px 10px;
-    background: #ffffff;
-}
-
-.ct-search-wrap {
-    background: #f2f2f7;
-    border-radius: 12px;
-    padding: 8px 12px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: #8e8e93;
-}
-
-.ct-search-input {
-    flex: 1;
-    border: none;
-    outline: none;
-    background: transparent;
-    font-size: max(16px, var(--app-font-size, 15px));
-    color: #111111;
-    font-family: inherit;
-}
-
-.ct-search-input::placeholder {
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    color: #8e8e93;
-}
-
-.ct-flat-list { background: #ffffff; }
-
-.ct-row {
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 16px;
-    cursor: pointer;
-    background: #ffffff;
-    -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.14s ease;
-}
-
-.ct-row::after {
-    content: "";
-    position: absolute;
-    left: 76px;
-    right: 0;
-    bottom: 0;
-    height: 0.5px;
-    background: rgba(0, 0, 0, 0.08);
-}
-
-.ct-row:last-child::after { display: none; }
-.ct-row:active,
-.ct-row.is-pressed { background: #f5f5f7; }
-
-.ct-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 6px;
-    background: #f2f2f7;
-    color: #111111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    overflow: hidden;
-    font-weight: 700;
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-}
-
-.ct-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.ct-row-main {
-    flex: 1;
-    min-width: 0;
-    padding-top: 1px;
-}
-
-.ct-thread-row .ct-row-main {
-    height: 48px;
-    padding: 1px 0 2px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.ct-row-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.ct-row-name {
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    font-weight: 600;
-    line-height: 1.2;
-    color: #111111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ct-row-time {
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    line-height: 1.3;
-    color: #8e8e93;
-    flex-shrink: 0;
-}
-
-.ct-row-sub {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    line-height: 1.25;
-    color: #8e8e93;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ct-card {
-    background: #ffffff;
-    border-radius: 22px;
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-    margin-bottom: 14px;
-}
-
-.ct-card .ct-row { align-items: center; }
-.ct-card .ct-row::after { left: 16px; }
-
-.ct-me-card {
-    background: #ffffff;
-    border-radius: 24px;
-    padding: 18px;
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    margin-bottom: 14px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
-}
-
-.ct-me-avatar {
-    width: 60px;
-    height: 60px;
-    border-radius: 8px;
-    background: #f2f2f7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #111111;
-    flex-shrink: 0;
-}
-
-.ct-me-name {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 700;
-    line-height: 1.25;
-    color: #111111;
-}
-
-.ct-me-bio {
-    margin-top: 6px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
-}
-
-.ct-empty {
-    text-align: center;
-    padding: 58px 24px;
-    color: #8e8e93;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    line-height: 1.6;
-}
-
-/* =========================================================
-   底部 4 格液态玻璃胶囊（纤薄高度 + 真实毛玻璃 + 红色未读角标）
-   ========================================================= */
-.ct-bottom-bar {
-    position: absolute;
-    left: 50%;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    width: min(334px, calc(100% - 28px));
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px;
-    border-radius: 999px;
-    border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 246, 249, 0.56) 50%, rgba(255, 255, 255, 0.68) 100%);
-    box-shadow:
-        0 6px 18px rgba(0, 0, 0, 0.08),
-        0 1px 4px rgba(0, 0, 0, 0.04),
-        inset 0 1px 1px rgba(255, 255, 255, 0.9),
-        inset 0 -1px 2px rgba(0, 0, 0, 0.04);
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
-    z-index: 35;
-}
-
-.ct-bottom-bar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1.2px;
-    border-radius: inherit;
-    background: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.98) 0%,
-        rgba(255, 255, 255, 0.42) 24%,
-        rgba(0, 0, 0, 0.04) 50%,
-        rgba(255, 255, 255, 0.36) 78%,
-        rgba(255, 255, 255, 0.94) 100%
-    );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-}
-
-.ct-tab-btn {
-    position: relative;
-    z-index: 1;
-    flex: 1;
-    min-height: 44px;
-    border: none;
-    background: transparent;
-    padding: 5px 4px;
-    border-radius: 999px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 5px);
-    line-height: 1.1;
-    font-weight: 500;
-    color: #555555;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.18s ease, color 0.18s ease;
-    white-space: nowrap;
-}
-
-.ct-tab-btn::before {
-    content: "";
-    display: block;
-    width: 19px;
-    height: 19px;
-    background-color: currentColor;
-    -webkit-mask-position: center;
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size: contain;
-    mask-position: center;
-    mask-repeat: no-repeat;
-    mask-size: contain;
-    flex-shrink: 0;
-    pointer-events: none;
-}
-
-.ct-tab-btn:nth-child(1)::before {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1'/%3E%3C/svg%3E");
-}
-
-.ct-tab-btn:nth-child(2)::before {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
-}
-
-.ct-tab-btn:nth-child(3)::before {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76'/%3E%3C/svg%3E");
-}
-
-.ct-tab-btn:nth-child(4)::before {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
-}
-
-.ct-tab-btn:active,
-.ct-tab-btn.is-pressed { transform: scale(0.92); }
-
-.ct-tab-btn.active {
-    background: rgba(0, 0, 0, 0.065);
-    box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.75),
-        0 1px 2px rgba(0, 0, 0, 0.04);
-    color: #111111;
-    font-weight: 600;
-}
-
-.ct-tab-badge {
-    position: absolute;
-    top: 2px;
-    left: 50%;
-    transform: translateX(4px);
-    min-width: 16px;
-    height: 15px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #ff3b30;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 15px;
-    text-align: center;
-    box-sizing: border-box;
-    pointer-events: none;
-    box-shadow: 0 1px 3px rgba(255, 59, 48, 0.35);
-}
-
-/* =========================================================
-   「我的」新界面（浅灰底 #efefef + P2 顶部 + P3 白色圆角分组卡片）
-   ========================================================= */
-#app-chat .ct-app.is-me-tab,
-#app-chat .ct-app.is-me-tab .ct-scroll,
-#app-chat .ct-app.is-me-tab .ctme-wrap {
-    background: #efefef !important;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-wrap {
-    padding: calc(env(safe-area-inset-top) + 18px) 16px 116px !important;
-    min-height: 100%;
-    box-sizing: border-box;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-profile {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 14px 8px 22px;
-    margin: 0;
-    background: transparent !important;
-    border-radius: 20px;
-    box-shadow: none !important;
-    cursor: pointer;
-    transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-#app-chat .ct-app.is-me-tab .ctme-profile:active,
-#app-chat .ct-app.is-me-tab .ctme-profile.is-pressed {
-    opacity: 0.72;
-    transform: scale(0.985);
-}
-
-#app-chat .ct-app.is-me-tab .ctme-profile-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-name-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-name {
-    font-size: calc(var(--app-font-size, 15px) + 7px);
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    line-height: 1.2;
-    color: #111111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-sub-id {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    color: #8e8e93;
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-sub-sig {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    color: #636366;
-    line-height: 1.35;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #8e8e93; }
-
-#app-chat .ct-app.is-me-tab .ctme-avatar {
-    width: 64px;
-    height: 64px;
-    border-radius: 50% !important;
-    overflow: hidden;
-    flex-shrink: 0;
-    background: #e2e2e7;
-    color: #8e8e93;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-}
-
-#app-chat .ct-app.is-me-tab .ctme-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-gap {
-    height: 12px;
-    background: transparent !important;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-list {
-    padding: 0 !important;
-    margin: 0 !important;
-    background: #ffffff !important;
-    border-radius: 20px !important;
-    overflow: hidden;
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.03) !important;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 15px 16px;
-    margin: 0 !important;
-    background: #ffffff !important;
-    color: #111111;
-    font-size: var(--app-font-size, 15px);
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.14s ease;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row::after {
-    content: "";
-    position: absolute;
-    left: 50px;
-    right: 16px;
-    bottom: 0;
-    height: 0.5px;
-    background: rgba(0, 0, 0, 0.06);
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row:last-child::after { display: none; }
-
-#app-chat .ct-app.is-me-tab .ctme-row:active,
-#app-chat .ct-app.is-me-tab .ctme-row.is-pressed {
-    background: #f5f5f7 !important;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row-left {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row-icon {
-    width: 22px;
-    height: 22px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: #111111;
-    flex-shrink: 0;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: #aeaeb2;
-}
-
-#app-chat .ct-app.is-me-tab .ctme-row-meta {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    color: #8e8e93;
-}
-
-/* =========================================================
-   全屏聊天窗口
-   ========================================================= */
-.ct-room {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #ededed;
-    z-index: 45;
-    display: none;
-    flex-direction: column;
-}
-
-.ct-room.open { display: flex; }
-
-.ct-room-head {
-    flex-shrink: 0;
-    display: grid;
-    grid-template-columns: 32px 1fr 32px;
-    align-items: center;
-    padding: calc(env(safe-area-inset-top) + 4px) 12px 8px;
-    background: #ededed;
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
-}
-
-.ct-room.is-kb-open .ct-room-head { padding-top: 6px; }
-
-.ct-room-title {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 600;
-    color: #111111;
-    text-align: center;
-    padding: 0 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ct-room-title.is-typing {
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    font-weight: 600;
-    color: #111111;
-    animation: none;
-}
-
-.ct-room-messages {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
-    padding: 14px 12px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    background: #ededed;
-}
-
-.ct-room-messages > * { flex-shrink: 0; }
-.ct-room-messages::-webkit-scrollbar { display: none; }
-
-.ct-msg-time {
-    text-align: center;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #9e9e9e;
-    margin: 2px 0;
-    line-height: 1.2;
-}
-
-.ct-msg-group {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    will-change: transform;
-}
-
-.ct-cot-wrap {
-    align-self: flex-start;
-    margin-left: 50px;
-    margin-bottom: 1px;
-    max-width: 72%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-}
-
-.ct-cot-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    border: 0.5px solid rgba(0, 0, 0, 0.08);
-    background: rgba(255, 255, 255, 0.86);
-    color: #555555;
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    font-weight: 500;
-    line-height: 1.3;
-    font-family: inherit;
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease, opacity 0.16s ease;
-}
-
-.ct-cot-pill:active,
-.ct-cot-pill.is-pressed {
-    transform: scale(0.94);
-    opacity: 0.75;
-}
-
-.ct-cot-chevron {
-    flex-shrink: 0;
-    transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.ct-cot-wrap.open .ct-cot-chevron { transform: rotate(90deg); }
-
-.ct-cot-body {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    margin-top: 0;
-    width: 100%;
-    transition: grid-template-rows 0.26s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, margin-top 0.22s ease;
-}
-
-.ct-cot-wrap.open .ct-cot-body {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    margin-top: 5px;
-}
-
-.ct-cot-inner {
-    overflow: hidden;
-    min-height: 0;
-}
-
-.ct-cot-card {
-    background: rgba(255, 255, 255, 0.9);
-    border-left: 2px solid #c7c7cc;
-    border-radius: 3px 7px 7px 3px;
-    padding: 7px 10px;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    line-height: 1.5;
-    color: #555555;
-    word-break: break-word;
-    white-space: pre-wrap;
-    user-select: text;
-    -webkit-user-select: text;
-}
-
-.ct-msg-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-
-.ct-msg-row.me { flex-direction: row-reverse; }
-
-.ct-msg-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 5px;
-    background: #ffffff;
-    color: #111111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: 700;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-
-.ct-msg-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.ct-msg-bubble {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    max-width: 70%;
-    min-height: 40px;
-    min-width: 40px;
-    padding: 9px 12px;
-    box-sizing: border-box;
-    border-radius: 5px;
-    font-family: var(--app-font, -apple-system, system-ui, BlinkMacSystemFont, "PingFang SC", sans-serif) !important;
-    font-size: var(--app-font-size, 15px);
-    font-weight: normal !important;
-    line-height: 1.45;
-    background: #ffffff;
-    color: #111111;
-    word-break: break-word;
-    white-space: pre-wrap;
-    text-align: left;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.ct-msg-bubble::before {
-    content: "";
-    position: absolute;
-    top: 15px;
-    left: -5px;
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-width: 5px 6px 5px 0;
-    border-color: transparent #ffffff transparent transparent;
-}
-
-.ct-msg-row.me .ct-msg-bubble {
-    background: #95ec69;
-    color: #111111;
-    font-family: var(--app-font, -apple-system, system-ui, BlinkMacSystemFont, "PingFang SC", sans-serif) !important;
-    font-weight: normal !important;
-}
-
-.ct-msg-row.me .ct-msg-bubble::before {
-    left: auto;
-    right: -5px;
-    border-width: 5px 0 5px 6px;
-    border-color: transparent transparent transparent #95ec69;
-}
-
-.ct-msg-bubble.ct-gift-bubble,
-.ct-msg-bubble.ctp-gift-bubble {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    width: 236px;
-    max-width: 74%;
-    min-height: 92px;
-    padding: 0 !important;
-    border-radius: 7px !important;
-    background-color: #16468a !important;
-    background-image:
-        radial-gradient(1.3px 1.3px at 14% 22%, rgba(255, 255, 255, 0.85) 0, transparent 100%),
-        radial-gradient(1px 1px at 26% 74%, rgba(255, 255, 255, 0.55) 0, transparent 100%),
-        radial-gradient(1.5px 1.5px at 44% 18%, rgba(255, 255, 255, 0.78) 0, transparent 100%),
-        radial-gradient(1px 1px at 56% 52%, rgba(255, 255, 255, 0.5) 0, transparent 100%),
-        radial-gradient(1.4px 1.4px at 69% 28%, rgba(255, 255, 255, 0.82) 0, transparent 100%),
-        radial-gradient(1px 1px at 78% 72%, rgba(255, 255, 255, 0.6) 0, transparent 100%),
-        radial-gradient(1.2px 1.2px at 88% 36%, rgba(255, 255, 255, 0.75) 0, transparent 100%),
-        radial-gradient(1px 1px at 36% 86%, rgba(255, 255, 255, 0.45) 0, transparent 100%),
-        linear-gradient(160deg, #1b4f99 0%, #144080 58%, #10366e 100%) !important;
-    color: #f3dfb7 !important;
-    overflow: visible;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(16, 54, 110, 0.18);
-    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
-}
-
-.ct-msg-bubble.ct-gift-bubble:active,
-.ct-msg-bubble.ct-gift-bubble.is-pressed,
-.ct-msg-bubble.ctp-gift-bubble:active,
-.ct-msg-bubble.ctp-gift-bubble.is-pressed { transform: scale(0.97); }
-
-.ct-msg-bubble.ct-gift-bubble::before,
-.ct-msg-bubble.ctp-gift-bubble::before {
-    top: 15px !important;
-    left: -5px !important;
-    right: auto !important;
-    border-width: 5px 6px 5px 0 !important;
-    border-color: transparent #184a90 transparent transparent !important;
-}
-
-.ct-msg-row.me .ct-msg-bubble.ct-gift-bubble::before,
-.ct-msg-row.me .ct-msg-bubble.ctp-gift-bubble::before {
-    left: auto !important;
-    right: -5px !important;
-    border-width: 5px 0 5px 6px !important;
-    border-color: transparent transparent transparent #144080 !important;
-}
-
-.ct-gift-main {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 15px 14px 12px 18px;
-    min-height: 66px;
-    box-sizing: border-box;
-}
-
-.ct-gift-ribbon {
-    position: relative;
-    width: 36px;
-    height: 46px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #ebd3a3;
-}
-
-.ct-gift-ribbon::before {
-    content: "";
-    position: absolute;
-    top: -15px;
-    bottom: -10px;
-    left: 50%;
-    width: 4px;
-    transform: translateX(-50%);
-    background: linear-gradient(180deg, rgba(235, 211, 163, 0) 0%, rgba(235, 211, 163, 0.92) 34%, rgba(235, 211, 163, 0.92) 66%, rgba(235, 211, 163, 0) 100%);
-    pointer-events: none;
-}
-
-.ct-gift-text-wrap {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.ct-gift-title {
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    font-weight: 600;
-    color: #f4dfb4;
-    line-height: 1.3;
-    letter-spacing: 0.3px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ct-gift-sub {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: rgba(244, 223, 180, 0.78);
-    line-height: 1.3;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.ct-gift-foot {
-    padding: 5px 14px 7px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: rgba(255, 255, 255, 0.78);
-    line-height: 1.25;
-}
-
-.ct-msg-bubble.ct-gift-bubble.is-claimed,
-.ct-msg-bubble.ctp-gift-bubble.is-claimed { opacity: 0.62; }
-
-.ct-msg-bubble.is-voice-msg {
-    display: flex;
-    align-items: center;
-    padding: 0 11px;
-    cursor: pointer;
-}
-
-.ct-voice-bubble {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 5px;
-}
-
-.ct-msg-row.me .ct-voice-bubble { justify-content: flex-end; }
-
-.ct-voice-sec {
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: normal;
-    color: #111111;
-}
-
-.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc1 { animation: ctVoiceBlink 0.9s steps(1, end) infinite; }
-.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc2 { animation: ctVoiceBlink 0.9s steps(1, end) infinite 0.3s; }
-
-@keyframes ctVoiceBlink {
-    0%, 40% { opacity: 0.15; }
-    41%, 100% { opacity: 1; }
-}
-
-.ct-msg-quote {
-    align-self: flex-start;
-    margin-left: 50px;
-    max-width: 68%;
-    background: #e1e1e1;
-    color: #666666;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    line-height: 1.35;
-    padding: 5px 9px;
-    border-radius: 5px;
-    word-break: break-word;
-}
-
-.ct-msg-group.me .ct-msg-quote {
-    align-self: flex-end;
-    margin-left: 0;
-    margin-right: 50px;
-}
-
-.ct-msg-subcard {
-    align-self: flex-start;
-    margin-left: 50px;
-    max-width: 72%;
-    background: #ffffff;
-    color: #111111;
-    border-radius: 5px;
-    padding: 9px 12px;
-    box-sizing: border-box;
-    font-size: var(--app-font-size, 15px);
-    line-height: 1.48;
-    word-break: break-word;
-}
-
-.ct-msg-group.me .ct-msg-subcard {
-    align-self: flex-end;
-    margin-left: 0;
-    margin-right: 50px;
-}
-
-.ct-msg-subdivider {
-    height: 0.5px;
-    background: rgba(0, 0, 0, 0.08);
-    margin: 8px 0;
-}
-
-.ct-msg-trans-foot {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 7px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #9e9e9e;
-    line-height: 1.2;
-}
-
-.ct-msg-trans-check {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: #c7c7cc;
-    color: #ffffff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.ct-room-footer {
-    flex-shrink: 0;
-    background: #f7f7f7;
-    border-top: 0.5px solid rgba(0, 0, 0, 0.08);
-    padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 18px));
-}
-
-.ct-room.is-kb-open .ct-room-footer { padding-bottom: 6px; }
-
-.ct-room-input-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px 4px;
-}
-
-.ct-room-icon-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: none;
-    background: transparent;
-    color: #181818;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    padding: 0;
-    font-family: inherit;
-    -webkit-tap-highlight-color: transparent;
-    transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.ct-room-icon-btn:active,
-.ct-room-icon-btn.is-pressed {
-    opacity: 0.5;
-    transform: scale(0.88);
-}
-
-.ct-room-input {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    box-sizing: border-box;
-    border: none;
-    background: #ffffff;
-    border-radius: 6px;
-    padding: 7px 11px;
-    font-size: max(16px, var(--app-font-size, 15px));
-    color: #111111;
-    outline: none;
-    font-family: inherit;
-    text-align: left;
-}
-
-.ct-room-input::placeholder {
-    color: #b2b2b2;
-    text-align: center;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-}
-
-.ct-hold-talk-btn {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    border: none;
-    background: #ffffff;
-    border-radius: 999px;
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    color: #111111;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-    font-family: inherit;
-    transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.14s ease;
-}
-
-.ct-hold-talk-btn:active,
-.ct-hold-talk-btn.pressing {
-    background: #e5e5ea;
-    transform: scale(0.98);
-}
-
-.ct-room-footer.is-voice-mode .ct-room-input { display: none; }
-.ct-room-footer.is-voice-mode .ct-hold-talk-btn { display: flex; }
-
-.ct-quote-bar {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 4px 46px 4px 46px;
-    padding: 6px 10px;
-    background: #e6e6e6;
-    border-radius: 6px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #555555;
-}
-
-.ct-quote-bar.show { display: flex; }
-
-.ct-quote-bar-text {
-    flex: 1;
-    min-width: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    line-height: 1.35;
-}
-
-.ct-quote-bar-close {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: none;
-    background: #b5b5b5;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    cursor: pointer;
-    padding: 0;
-}
-
-.ct-voice-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.56);
-    z-index: 70;
-    display: none;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: center;
-    overflow: hidden;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.ct-voice-overlay.open { display: flex; }
-
-.ct-vo-center {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    width: 100%;
-    padding: 40px 28px 0;
-    box-sizing: border-box;
-}
-
-.ct-vo-bubble {
-    position: relative;
-    min-width: 148px;
-    max-width: 82%;
-    min-height: 68px;
-    padding: 16px 24px;
-    border-radius: 14px;
-    background: #95ec69;
-    color: #111111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 500;
-    text-align: center;
-    word-break: break-word;
-    box-sizing: border-box;
-}
-
-.ct-vo-bubble.is-voice::after {
-    content: "";
-    position: absolute;
-    bottom: -7px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-width: 8px 8px 0 8px;
-    border-color: #95ec69 transparent transparent transparent;
-}
-
-.ct-vo-bubble.is-cancel {
-    background: #ff4d4f;
-    color: #ffffff;
-}
-
-.ct-vo-bubble.is-voice.is-cancel::after { border-color: #ff4d4f transparent transparent transparent; }
-
-.ct-vo-waves {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    height: 28px;
-}
-
-.ct-vo-waves span {
-    width: 2.5px;
-    border-radius: 2px;
-    background: rgba(17, 17, 17, 0.52);
-    animation: ctWaveAnim 0.8s ease-in-out infinite;
-}
-
-.ct-vo-waves span:nth-child(odd) { height: 10px; animation-delay: 0.1s; }
-.ct-vo-waves span:nth-child(2n) { height: 22px; animation-delay: 0.25s; }
-.ct-vo-waves span:nth-child(3n) { height: 14px; animation-delay: 0.4s; }
-.ct-vo-waves span:nth-child(5n) { height: 28px; animation-delay: 0.15s; }
-
-@keyframes ctWaveAnim {
-    0%, 100% { transform: scaleY(0.55); }
-    50% { transform: scaleY(1.1); }
-}
-
-.ct-vo-hint {
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    color: rgba(255, 255, 255, 0.72);
-    font-weight: 500;
-}
-
-.ct-vo-bottom {
-    position: relative;
-    width: 100%;
-    height: 176px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    align-items: center;
-}
-
-.ct-vo-actions {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    padding: 0 6px;
-    box-sizing: border-box;
-    margin-bottom: 18px;
-    z-index: 2;
-}
-
-.ct-vo-pill {
-    width: 44%;
-    height: 58px;
-    border-radius: 999px;
-    background: rgba(90, 90, 90, 0.72);
-    color: #ffffff;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: 500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-}
-
-.ct-vo-pill.left { transform: rotate(-10deg) translateX(-10px); }
-.ct-vo-pill.right { transform: rotate(10deg) translateX(10px); }
-
-.ct-vo-pill.active {
-    background: rgba(255, 255, 255, 0.92);
-    color: #111111;
-    font-weight: 600;
-}
-
-.ct-vo-dome {
-    width: 130%;
-    height: 96px;
-    background: #d2d2d2;
-    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.18);
-}
-
-.ct-modal-mask {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    z-index: 60;
-    display: none;
-    align-items: flex-end;
-    justify-content: center;
-}
-
-.ct-modal-mask.open { display: flex; }
-
-.ct-modal {
-    width: 100%;
-    background: #ffffff;
-    border-radius: 26px 26px 0 0;
-    padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px);
-    max-height: 78%;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.14);
-}
-
-.ct-modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-    flex-shrink: 0;
-}
-
-.ct-modal-title {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 700;
-    color: #111111;
-}
-
-.ct-modal-close {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: none;
-    background: #f2f2f7;
-    color: #111111;
-    font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.ct-modal-close:active,
-.ct-modal-close.is-pressed { transform: scale(0.88); }
-
-.ct-modal-input {
-    width: 100%;
-    box-sizing: border-box;
-    border: none;
-    background: #f2f2f7;
-    border-radius: 14px;
-    padding: 10px 12px;
-    font-size: max(16px, var(--app-font-size, 15px));
-    color: #111111;
-    outline: none;
-    font-family: inherit;
-    margin-bottom: 10px;
-    flex-shrink: 0;
-}
-
-.ct-modal-input::placeholder { font-size: calc(var(--app-font-size, 15px) - 1px); }
-
-.ct-modal-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.ct-modal-list::-webkit-scrollbar { display: none; }
-
-.ct-pick-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 4px;
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
-}
-
-.ct-pick-row:last-child { border-bottom: none; }
-
-.ct-pick-left {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    min-width: 0;
-    flex: 1;
-}
-
-.ct-pill-btn {
-    border: none;
-    background: #111111;
-    color: #ffffff;
-    border-radius: 999px;
-    padding: 6px 14px;
-    font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.15s ease;
-}
-
-.ct-pill-btn:active,
-.ct-pill-btn.is-pressed {
-    transform: scale(0.92);
-    opacity: 0.85;
-}
-
-.ct-pill-btn.done {
-    background: #f2f2f7;
-    color: #8e8e93;
-}
-
-.ct-check-circle {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 1.5px solid #c7c7cc;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    color: #ffffff;
-    transition: transform 0.24s cubic-bezier(0.34, 1.5, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease;
-}
-
-.ct-check-circle.checked {
-    background: #111111;
-    border-color: #111111;
-    transform: scale(1.04);
-}
-
-.ct-primary-btn {
-    width: 100%;
-    margin-top: 12px;
-    border: none;
-    background: #111111;
-    color: #ffffff;
-    border-radius: 16px;
-    padding: 13px;
-    font-family: inherit;
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
-}
-
-.ct-primary-btn:active,
-.ct-primary-btn.is-pressed {
-    transform: scale(0.96);
-    opacity: 0.88;
-}
-
-.ct-profile-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding-bottom: 14px;
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
-    margin-bottom: 12px;
-}
-
-.ct-profile-body {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    line-height: 1.65;
-    color: #3a3a3c;
-    white-space: pre-wrap;
-    overflow-y: auto;
-    max-height: 220px;
-}
-
-.ct-toast {
-    position: absolute;
-    left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 84px);
-    transform: translateX(-50%);
-    background: rgba(17, 17, 17, 0.86);
-    color: #ffffff;
-    padding: 8px 16px;
-    border-radius: 999px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 500;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-    z-index: 80;
-    white-space: nowrap;
-}
-
-.ct-toast.show { opacity: 1; }
-
-/* =========================================================
-   深色模式：手动深色 + 跟随系统深色（日夜三态）
-   ========================================================= */
-html[data-theme="dark"] #app-chat,
-html[data-theme="dark"] .ct-app,
-html[data-theme="dark"] .ct-scroll,
-html[data-theme="dark"] .ct-search-bar,
-html[data-theme="dark"] .ct-flat-list,
-html[data-theme="dark"] .ct-row { background: #111111; color: #f2f2f7; }
-
-html[data-theme="dark"] .ct-scroll.is-gray,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ct-scroll,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-wrap { background: #0b0b0c !important; }
-
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-name,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row-icon { color: #f2f2f7; }
-
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-list,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e !important; box-shadow: none !important; }
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row:active,
-html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e !important; }
-
-html[data-theme="dark"] .ct-bottom-bar {
-    background: linear-gradient(135deg, rgba(44, 44, 48, 0.68) 0%, rgba(28, 28, 32, 0.56) 50%, rgba(40, 40, 46, 0.64) 100%);
-    box-shadow:
-        0 8px 22px rgba(0, 0, 0, 0.42),
-        inset 0 1px 1px rgba(255, 255, 255, 0.24),
-        inset 0 -1px 2px rgba(0, 0, 0, 0.35);
-}
-
-html[data-theme="dark"] .ct-bottom-bar::before {
-    background: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.42) 0%,
-        rgba(255, 255, 255, 0.14) 24%,
-        rgba(255, 255, 255, 0) 46%,
-        rgba(255, 255, 255, 0) 56%,
-        rgba(255, 255, 255, 0.14) 78%,
-        rgba(255, 255, 255, 0.36) 100%
-    );
-}
-
-html[data-theme="dark"] .ct-tab-btn { color: #a1a1a6; }
-html[data-theme="dark"] .ct-tab-btn.active {
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
-    color: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-    html:not([data-theme="light"]) #app-chat,
-    html:not([data-theme="light"]) .ct-app,
-    html:not([data-theme="light"]) .ct-scroll,
-    html:not([data-theme="light"]) .ct-search-bar,
-    html:not([data-theme="light"]) .ct-flat-list,
-    html:not([data-theme="light"]) .ct-row {
-        background: #111111;
-        color: #f2f2f7;
+      '<div class="ctme-field"><label class="ctme-field-label">账号密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeCharPwdInput" placeholder="输入从 TA 那里问到的密码" autocomplete="off"><button type="button" class="ctme-pwd-eye" id="ctmeCharPwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeCharPwdErr"></div></div>' +
+      '<button type="button" class="ctme-action-btn is-primary" id="ctmeCharPwdSubmit">验证并登录</button>',
+      function (body) {
+        var inp = body.querySelector('#ctmeCharPwdInput'), ms = body.querySelector('#ctmeCharLoginMode'), errEl = body.querySelector('#ctmeCharPwdErr');
+        body.querySelector('#ctmeCharPwdEye').addEventListener('click', function () { inp.type = inp.type === 'password' ? 'text' : 'password'; });
+        function go() {
+          var v = (inp.value || '').trim(); if (!v) { errEl.textContent = '请先输入密码'; return; }
+          var mode = ms ? ms.value : 'stealth';
+          if (verifyCharPasscode(ch.id, ch.name, v, mode)) {
+            setActiveAccount(getOrCreateCharAccount(ch).id); closeSheet();
+            showToast(mode === 'normal' ? '已登录「' + (ch.name || 'Char') + '」账号（已留痕）' : '已悄悄切入「' + (ch.name || 'Char') + '」视角'); renderTopPage();
+          } else { errEl.textContent = '密码不对，再去聊天里套套话吧'; inp.select(); }
+        }
+        body.querySelector('#ctmeCharPwdSubmit').addEventListener('click', go);
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+        setTimeout(function () { inp.focus(); }, 180);
+      });
+  }
+
+  function openCharForceResetSheet(ch) {
+    if (!isCharResetAllowed(ch.id)) {
+      return openSheet('强制改密码', '<div class="ctme-hint-box">「' + esc(ch.name || '对方') + '」还没有允许你修改 TA 的账号密码。<br>去聊天里和 TA 商量，让 TA 在对话中给你授权后才能强制改密。</div><button type="button" class="ctme-action-btn is-primary" id="ctmeForceDeniedOk">知道了</button>', function (b) { b.querySelector('#ctmeForceDeniedOk').addEventListener('click', closeSheet); });
     }
+    openSheet('强制修改「' + (ch.name || 'Char') + '」密码',
+      '<div class="ctme-hint-box">已获得「' + esc(ch.name || 'TA') + '」的改密授权，你可以为 TA 设置一个新密码并直接解锁。</div><div class="ctme-field"><label class="ctme-field-label">新密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeForceNewPwd" placeholder="输入新的账号密码" autocomplete="off"><button type="button" class="ctme-pwd-eye" id="ctmeForcePwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeForcePwdErr"></div></div><button type="button" class="ctme-action-btn is-primary" id="ctmeForceSave">确认修改密码</button>',
+      function (body) {
+        var inp = body.querySelector('#ctmeForceNewPwd'), errEl = body.querySelector('#ctmeForcePwdErr');
+        body.querySelector('#ctmeForcePwdEye').addEventListener('click', function () { inp.type = inp.type === 'password' ? 'text' : 'password'; });
+        body.querySelector('#ctmeForceSave').addEventListener('click', function () {
+          var v = (inp.value || '').trim(); if (!v) { errEl.textContent = '请输入新密码'; return; }
+          if (forceResetCharPasscode(ch.id, v)) { closeSheet(); showToast('已为「' + (ch.name || 'TA') + '」重设密码'); renderTopPage(); }
+        });
+        setTimeout(function () { inp.focus(); }, 180);
+      });
+  }
 
-    html:not([data-theme="light"]) .ct-scroll.is-gray,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ct-scroll,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-wrap {
-        background: #0b0b0c !important;
+  function renderAccountsPage() {
+    var list = getAccounts(), activeId = getActiveAccount().id, masks = getMasksSafe(), chars = getCharsSafe();
+    var mainAccs = list.filter(function (a) { return a.type !== 'char' && a.type !== 'alt'; }), altAccs = list.filter(function (a) { return a.type === 'alt'; });
+    function buildSelfCard(a) {
+      var isCur = a.id === activeId, lm = a.maskId ? masks.find(function (m) { return m.id === a.maskId; }) : null, canDel = list.length > 1 && a.id !== 'acc_default';
+      var tb = a.type === 'alt' ? '<span class="ctme-acc-badge is-alt">小号</span>' : '<span class="ctme-acc-badge is-main">主号</span>';
+      var mb = lm ? '<span class="ctme-acc-badge is-mask">面具 · ' + esc(lm.name || '已绑定') + '</span>' : '';
+      var meta = a.chatId ? ('ID: ' + a.chatId) : (a.signature || (lm ? '面具「' + (lm.name || '') + '」的社媒账号' : '点击切换为此账号'));
+      var acts = (!isCur || canDel) ? '<div class="ctme-acc-actions">' + (!isCur ? '<button type="button" class="ctme-mini-pill" style="background:#111;color:#fff;" data-acc-switch="' + esc(a.id) + '">切换使用</button>' : '') + (canDel ? '<button type="button" class="ctme-mini-pill is-danger" data-acc-del="' + esc(a.id) + '">删除</button>' : '') + '</div>' : '';
+      return '<div class="ctme-acc-card ' + (isCur ? 'is-current' : '') + '" data-acc-id="' + esc(a.id) + '"><div class="ctme-acc-top" data-acc-switch="' + esc(a.id) + '"><div class="ctme-acc-ava" data-acc-ava-id="' + esc(a.id) + '">' + esc((a.name || '我').slice(0, 1)) + '</div><div class="ctme-acc-info"><div class="ctme-acc-name-line"><span class="ctme-acc-name">' + esc(a.name) + '</span>' + tb + mb + (isCur ? '<span class="ctme-acc-badge">当前使用</span>' : '') + '</div><div class="ctme-acc-meta">' + esc(meta) + '</div></div></div>' + acts + '</div>';
     }
+    var charHtml = chars.length ? chars.map(function (ch) {
+      getCharPasscode(ch.id, ch.name);
+      var ul = isCharUnlocked(ch.id), lm = getCharLoginMode(ch.id), ca = list.find(function (a) { return a.type === 'char' && a.charId === ch.id; }), isCur = !!(ca && ca.id === activeId);
+      var actRow = '<div class="ctme-acc-actions">' + (!ul ? '<button type="button" class="ctme-mini-pill" style="background:#111;color:#fff;" data-char-login="' + esc(ch.id) + '">输入密码登录</button>' : (!isCur ? '<button type="button" class="ctme-mini-pill" style="background:#111;color:#fff;" data-char-login="' + esc(ch.id) + '">切换为 TA</button>' : '')) + '<button type="button" class="ctme-mini-pill" data-char-force-reset="' + esc(ch.id) + '">强制改密码</button></div>';
+      return '<div class="ctme-acc-card ' + (isCur ? 'is-current' : '') + '" data-char-card="' + esc(ch.id) + '"><div class="ctme-acc-top" data-char-login="' + esc(ch.id) + '"><div class="ctme-acc-ava" data-char-ava-id="' + esc(ch.id) + '">' + esc((ch.name || 'C').slice(0, 1)) + '</div><div class="ctme-acc-info"><div class="ctme-acc-name-line"><span class="ctme-acc-name">' + esc(ch.name || '未命名角色') + '</span><span class="ctme-acc-badge is-char">Char 视角</span>' + (!ul ? '<span class="ctme-acc-badge is-locked">需要密码</span>' : (lm === 'stealth' ? '<span class="ctme-acc-badge is-stealth">悄悄偷看</span>' : '')) + (isCur ? '<span class="ctme-acc-badge">当前登录</span>' : '') + '</div><div class="ctme-acc-meta">' + (ul ? (isCur ? '正以 TA 的视角查看微信与聊天' : '已验证密码，点击直接切换') : '不能直接登录 · 密码只能去聊天里问 TA') + '</div></div>' + (!ul ? '<span class="ctme-lock-icon">' + SVG_LOCK + '</span>' : '') + '</div>' + actRow + '</div>';
+    }).join('') : '<div class="ctme-card"><div class="ctme-empty" style="padding:20px;">还没有角色卡，去「档案」添加 Char 后就能在这里登录 TA 的账号</div></div>';
 
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-name,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row-icon {
-        color: #f2f2f7;
+    var ov = renderSubShell('切换账号', '<button type="button" class="ctme-pill-btn is-primary" id="ctmeAccCreate">新建</button>',
+      '<div class="ctme-section-label">主账号</div>' + mainAccs.map(buildSelfCard).join('') +
+      '<div class="ctme-section-label">小号（支持不同面具）</div>' + (altAccs.length ? altAccs.map(buildSelfCard).join('') : '<div class="ctme-card"><div class="ctme-empty" style="padding:20px;">暂无小号，点右上角「新建」可为不同面具开小号</div></div>') +
+      '<div class="ctme-section-label">登录 Char 的账号</div>' + charHtml);
+    if (!ov) return;
+    ov.querySelectorAll('.ctme-acc-ava[data-acc-ava-id]').forEach(function (el) { var a = list.find(function (x) { return x.id === el.getAttribute('data-acc-ava-id'); }); if (a) loadAccountAvatarInto(a, el); });
+    ov.querySelectorAll('.ctme-acc-ava[data-char-ava-id]').forEach(function (el) { getCharAvatarSafe(el.getAttribute('data-char-ava-id')).then(function (u) { if (u) el.innerHTML = '<img src="' + u + '" alt="">'; }); });
+    ov.querySelectorAll('[data-acc-switch]').forEach(function (el) { el.addEventListener('click', function () { var id = el.getAttribute('data-acc-switch'); if (id === activeId) return; setActiveAccount(id); showToast('已切换账号'); renderTopPage(); }); });
+    ov.querySelectorAll('[data-char-login]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.stopPropagation(); var cid = el.getAttribute('data-char-login'), ch = chars.find(function (x) { return x.id === cid; }); if (!ch) return;
+        if (!isCharUnlocked(cid)) return openCharPasswordSheet(ch);
+        var ca = getOrCreateCharAccount(ch); if (ca.id === activeId) return;
+        setActiveAccount(ca.id); showToast('已切换到「' + (ch.name || 'Char') + '」视角'); renderTopPage();
+      });
+    });
+    ov.querySelectorAll('[data-char-force-reset]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) { e.stopPropagation(); var ch = chars.find(function (x) { return x.id === btn.getAttribute('data-char-force-reset'); }); if (ch) openCharForceResetSheet(ch); });
+    });
+    ov.querySelectorAll('[data-acc-del]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation(); var id = btn.getAttribute('data-acc-del'), t = getAccounts().find(function (x) { return x.id === id; }); if (!t) return;
+        openConfirm('删除账号', '确认删除账号「' + t.name + '」吗？', '确认删除', function () {
+          if (t.avatarDbKey) { delete avatarCache[t.avatarDbKey]; dbRemove(t.avatarDbKey); }
+          var next = getAccounts().filter(function (x) { return x.id !== id; }); saveAccounts(next);
+          if (id === activeId && next[0]) setActiveAccount(next[0].id);
+          showToast('已删除账号'); renderTopPage();
+        });
+      });
+    });
+    ov.querySelector('#ctmeAccCreate').addEventListener('click', function () {
+      var cm = getMasksSafe(), mOpts = cm.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name || '未命名面具') + '</option>'; }).join('');
+      openSheet('新建社媒账号',
+        '<div class="ctme-field"><label class="ctme-field-label">账号类型</label><select class="ctme-select" id="ctmeNewAccType"><option value="alt">小号（马甲账号）</option><option value="main">主号</option></select></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">所属「面具」角色卡（可选）</label><select class="ctme-select" id="ctmeNewAccMaskId"><option value="">不绑定面具</option>' + mOpts + '</select></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">网名</label><input type="text" class="ctme-input" id="ctmeNewAccName" placeholder="输入账号网名"></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">Chat ID（可选）</label><input type="text" class="ctme-input" id="ctmeNewAccId" placeholder="例如：alt_account"></div><button type="button" class="ctme-action-btn is-primary" id="ctmeNewAccSave">创建并切换</button>',
+        function (body) {
+          var ts = body.querySelector('#ctmeNewAccType'), ms = body.querySelector('#ctmeNewAccMaskId'), ni = body.querySelector('#ctmeNewAccName');
+          if (ms) ms.addEventListener('change', function () { var m = cm.find(function (x) { return x.id === ms.value; }); if (m && !ni.value.trim()) ni.value = m.name || ''; });
+          body.querySelector('#ctmeNewAccSave').addEventListener('click', function () {
+            var name = (ni.value || '').trim(); if (!name) return showToast('请输入账号网名');
+            var acc = { id: genId('acc'), type: ts.value === 'main' ? 'main' : 'alt', maskId: ms ? ms.value : '', charId: '', name: name, chatId: (body.querySelector('#ctmeNewAccId').value || '').trim(), signature: '', avatarDbKey: '' };
+            var all = getAccounts(); all.push(acc); saveAccounts(all); setActiveAccount(acc.id); closeSheet(); showToast('已创建并切换到「' + name + '」'); renderTopPage();
+          });
+        });
+    });
+  }
+
+  function renderBlocklistPage() {
+    var settings = readJSON('chat_thread_settings_v1', {}), contacts = readJSON('chat_contacts_v1', []);
+    if (!Array.isArray(contacts)) contacts = [];
+    var blockedIds = Object.keys(settings || {}).filter(function (tid) { return settings[tid] && settings[tid].blocked; });
+    var rowsHtml = blockedIds.length ? '<div class="ctme-card">' + blockedIds.map(function (tid) {
+      var c = contacts.find(function (x) { return x && (x.id === tid || x.threadId === tid); });
+      var label = (settings[tid] && settings[tid].remark) || (c && (c.remark || c.name)) || tid;
+      return '<div class="ctme-item"><div class="ctme-item-label">' + esc(label) + '</div><button type="button" class="ctme-mini-pill" data-unblock-tid="' + esc(tid) + '">移出黑名单</button></div>';
+    }).join('') + '</div>' : '<div class="ctme-card"><div class="ctme-empty">黑名单为空</div></div>';
+    var ov = renderSubShell('黑名单管理', '', rowsHtml); if (!ov) return;
+    ov.querySelectorAll('[data-unblock-tid]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tid = btn.getAttribute('data-unblock-tid'), cur = readJSON('chat_thread_settings_v1', {});
+        if (cur[tid]) { cur[tid].blocked = false; writeJSON('chat_thread_settings_v1', cur); }
+        showToast('已移出黑名单'); renderTopPage();
+      });
+    });
+  }
+
+  /* ---------------- 底栏英文与未读红点角标 ---------------- */
+  function syncBottomBarTabsAndBadge() {
+    var labels = { messages: 'Chats', contacts: 'Contacts', moments: 'Discover', me: 'Me' };
+    var btns = document.querySelectorAll('#app-chat .ct-bottom-bar .ct-tab-btn');
+    btns.forEach(function (btn) {
+      var key = btn.getAttribute('data-tab');
+      if (!labels[key]) return;
+      var txtNode = null;
+      for (var i = 0; i < btn.childNodes.length; i++) {
+        if (btn.childNodes[i].nodeType === 3) { txtNode = btn.childNodes[i]; break; }
+      }
+      if (txtNode) {
+        if (txtNode.nodeValue !== labels[key]) txtNode.nodeValue = labels[key];
+      } else {
+        btn.appendChild(document.createTextNode(labels[key]));
+      }
+      if (key === 'messages') {
+        var threads = readJSON('chat_threads_v1', []);
+        var unread = Array.isArray(threads) ? threads.reduce(function (sum, t) {
+          return sum + (t && Number(t.unread) > 0 ? Number(t.unread) : 0);
+        }, 0) : 0;
+        var badge = btn.querySelector('.ct-tab-badge');
+        if (unread > 0) {
+          if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'ct-tab-badge';
+            btn.appendChild(badge);
+          }
+          badge.textContent = unread > 99 ? '99+' : String(unread);
+        } else if (badge) {
+          badge.remove();
+        }
+      }
+    });
+  }
+
+  /* ---------------- 主页面渲染（「我的」Tab） ---------------- */
+  function isMeTabActive() {
+    var tab = document.querySelector('#app-chat .ct-tab-btn[data-tab="me"]');
+    return !!(tab && tab.classList.contains('active'));
+  }
+
+  function renderRow(item, metaText) {
+    return '<div class="ctme-row" data-me-item="' + item.id + '">' +
+      '<div class="ctme-row-left"><span class="ctme-row-icon">' + item.icon + '</span><span>' + item.label + '</span></div>' +
+      '<div class="ctme-row-right">' + (metaText ? '<span class="ctme-row-meta">' + esc(metaText) + '</span>' : '') + '<span class="ctme-row-arrow">' + SVG_ARROW + '</span></div></div>';
+  }
+
+  function renderMePage() {
+    syncBottomBarTabsAndBadge();
+    var appEl = document.querySelector('#app-chat .ct-app'), scroll = document.getElementById('ctMainScroll');
+    if (!appEl || !scroll) return;
+    if (!isMeTabActive()) { appEl.classList.remove('is-me-tab'); closeAllPages(); return; }
+    appEl.classList.add('is-me-tab');
+    rendering = true;
+
+    var acc = getActiveAccount(), prefs = getPrefs();
+    var balText = prefs.showWalletBalance ? ('¥' + getWalletBalance().toFixed(2)) : '';
+    var roleTagHtml = acc.type === 'char' ? '<span class="ctme-role-tag is-char">Char 视角</span>' : (acc.type === 'alt' ? '<span class="ctme-role-tag">小号</span>' : '');
+    var idHtml = acc.chatId ? '<div class="ctme-sub-id">ID: ' + esc(acc.chatId) + '</div>' : '';
+    var sigHtml = acc.signature
+      ? '<div class="ctme-sub-sig">' + esc(acc.signature) + '</div>'
+      : '<div class="ctme-sub-sig is-placeholder">点击添加个性签名...</div>';
+
+    scroll.innerHTML =
+      '<div class="ctme-wrap">' +
+        '<div class="ctme-profile" id="ctmeProfileEntry">' +
+          '<div class="ctme-profile-info">' +
+            '<div class="ctme-name-row"><div class="ctme-name">' + esc(acc.name || '我') + '</div>' + roleTagHtml + '</div>' +
+            idHtml + sigHtml +
+          '</div>' +
+          '<div class="ctme-avatar" id="ctmeMainAvatar">' + SVG_USER + '</div>' +
+        '</div>' +
+        '<div class="ctme-list">' + renderRow(WALLET_ITEM, balText) + '</div>' +
+        '<div class="ctme-gap"></div>' +
+        '<div class="ctme-list">' + GROUP_ITEMS.map(function (it) { return renderRow(it, ''); }).join('') + '</div>' +
+        '<div class="ctme-gap"></div>' +
+        '<div class="ctme-list">' + renderRow(SETTINGS_ITEM, '') + '</div>' +
+      '</div>';
+
+    loadAccountAvatarInto(acc, scroll.querySelector('#ctmeMainAvatar'));
+    var pe = scroll.querySelector('#ctmeProfileEntry');
+    if (pe) pe.addEventListener('click', function () { pushPage({ id: 'profile', accountId: acc.id }); });
+    scroll.querySelectorAll('.ctme-row[data-me-item]').forEach(function (row) {
+      row.addEventListener('click', function () { pushPage({ id: row.getAttribute('data-me-item') }); });
+    });
+    bindPressFeedback(scroll);
+    rendering = false;
+  }
+
+  /* ---------------- 底栏捕获级点击兜底 ---------------- */
+  function bindBottomBarTouchGuard() {
+    if (window._ctmeTabGuardBound) return;
+    window._ctmeTabGuardBound = true;
+    var hitBtn = null, sx = 0, sy = 0, moved = false;
+    function hitTab(x, y) {
+      var app = document.getElementById('app-chat');
+      if (!app || app.offsetWidth === 0 || app.offsetHeight === 0) return null;
+      if (document.querySelector('#app-chat .ct-room.open, #app-chat .ctme-overlay.is-open, #app-chat .ct-modal-mask.open, .ctme-modal-backdrop.is-open')) return null;
+      var btns = document.querySelectorAll('#app-chat .ct-bottom-bar .ct-tab-btn');
+      for (var i = 0; i < btns.length; i++) {
+        var r = btns[i].getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return btns[i];
+      }
+      return null;
     }
+    window.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      if (!t) return;
+      sx = t.clientX; sy = t.clientY; moved = false;
+      hitBtn = hitTab(sx, sy);
+    }, { capture: true, passive: true });
+    window.addEventListener('touchmove', function (e) {
+      if (!hitBtn || !e.touches || !e.touches[0]) return;
+      if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 12) { moved = true; hitBtn = null; }
+    }, { capture: true, passive: true });
+    window.addEventListener('touchend', function (e) {
+      var btn = hitBtn; hitBtn = null;
+      if (!btn || moved) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t || hitTab(t.clientX, t.clientY) !== btn) return;
+      setTimeout(function () {
+        if (!btn.classList.contains('active')) btn.click();
+      }, 80);
+    }, { capture: true, passive: true });
+  }
 
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-list,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e !important; box-shadow: none !important; }
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row:active,
-    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e !important; }
+  window.PhoneChatMe = {
+    getActiveAccount: getActiveAccount,
+    getActiveAvatarDataUrl: function () { return resolveAccountAvatar(getActiveAccount()); },
+    getAccounts: getAccounts,
+    setActiveAccount: setActiveAccount,
+    isCharAccount: function () { var a = getActiveAccount(); return !!(a && a.type === 'char' && a.charId); },
+    getCharPasscode: getCharPasscode, setCharPasscode: setCharPasscode,
+    isCharUnlocked: isCharUnlocked, isCharResetAllowed: isCharResetAllowed,
+    setCharResetAllowed: setCharResetAllowed, getCharLoginMode: getCharLoginMode,
+    getWalletBalance: getWalletBalance, setWalletBalance: setWalletBalance, addWalletLog: addWalletLog,
+    getFavorites: getFavorites,
+    addFavorite: function (item) {
+      var k = scopedKey(KEY_FAVORITES), l = readJSON(k, []); if (!Array.isArray(l)) l = [];
+      l.unshift(Object.assign({ id: genId('fav'), title: '', content: '', tag: '聊天记录', source: '', createdAt: Date.now() }, item || {}));
+      writeJSON(k, l);
+    },
+    getStickerPacks: getStickerPacks,
+    getStickerImage: function (k) {
+      if (!k) return Promise.resolve('');
+      if (stickerImgCache[k]) return Promise.resolve(stickerImgCache[k]);
+      return dbGet(k).then(function (u) { if (u) stickerImgCache[k] = u; return u || ''; });
+    },
+    getPrefs: getPrefs,
+    openSubpage: function (id) { if (id) pushPage({ id: id }); },
+    syncBadge: syncBottomBarTabsAndBadge
+  };
 
-    html:not([data-theme="light"]) .ct-topbar { background: rgba(17, 17, 17, 0.92); }
+  function init() {
+    var scroll = document.getElementById('ctMainScroll');
+    if (!scroll) return;
+    bindBottomBarTouchGuard();
+    syncBottomBarTabsAndBadge();
+    window.addEventListener('storage', syncBottomBarTabsAndBadge);
+    new MutationObserver(function () {
+      if (rendering) return;
+      syncBottomBarTabsAndBadge();
+      if (isMeTabActive()) { if (!scroll.querySelector('.ctme-wrap')) renderMePage(); }
+      else { var appEl = document.querySelector('#app-chat .ct-app'); if (appEl) appEl.classList.remove('is-me-tab'); closeAllPages(); }
+    }).observe(scroll, { childList: true });
+    renderMePage();
+  }
 
-    html:not([data-theme="light"]) .ct-glass-circle,
-    html:not([data-theme="light"]) .ct-title,
-    html:not([data-theme="light"]) .ct-row-name,
-    html:not([data-theme="light"]) .ct-me-name,
-    html:not([data-theme="light"]) .ct-room-title,
-    html:not([data-theme="light"]) .ct-room-title.is-typing,
-    html:not([data-theme="light"]) .ct-modal-title,
-    html:not([data-theme="light"]) .ct-plus-item { color: #f2f2f7; }
-
-    html:not([data-theme="light"]) .ct-row::after { background: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-row:active,
-    html:not([data-theme="light"]) .ct-row.is-pressed { background: #1d1d1f; }
-
-    html:not([data-theme="light"]) .ct-search-wrap,
-    html:not([data-theme="light"]) .ct-avatar,
-    html:not([data-theme="light"]) .ct-me-avatar,
-    html:not([data-theme="light"]) .ct-modal-input,
-    html:not([data-theme="light"]) .ct-modal-close,
-    html:not([data-theme="light"]) .ct-pill-btn.done { background: #242426; color: #e5e5ea; }
-
-    html:not([data-theme="light"]) .ct-search-input,
-    html:not([data-theme="light"]) .ct-modal-input { color: #f2f2f7; }
-
-    html:not([data-theme="light"]) .ct-card,
-    html:not([data-theme="light"]) .ct-me-card,
-    html:not([data-theme="light"]) .ct-plus-menu,
-    html:not([data-theme="light"]) .ct-modal {
-        background: #1c1c1e;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.36);
-    }
-
-    html:not([data-theme="light"]) .ct-plus-item:active,
-    html:not([data-theme="light"]) .ct-plus-item.is-pressed { background: #2c2c2e; }
-
-    html:not([data-theme="light"]) .ct-bottom-bar {
-        background: linear-gradient(135deg, rgba(44, 44, 48, 0.68) 0%, rgba(28, 28, 32, 0.56) 50%, rgba(40, 40, 46, 0.64) 100%);
-        box-shadow:
-            0 8px 22px rgba(0, 0, 0, 0.42),
-            inset 0 1px 1px rgba(255, 255, 255, 0.24),
-            inset 0 -1px 2px rgba(0, 0, 0, 0.35);
-    }
-
-    html:not([data-theme="light"]) .ct-bottom-bar::before {
-        background: linear-gradient(
-            135deg,
-            rgba(255, 255, 255, 0.42) 0%,
-            rgba(255, 255, 255, 0.14) 24%,
-            rgba(255, 255, 255, 0) 46%,
-            rgba(255, 255, 255, 0) 56%,
-            rgba(255, 255, 255, 0.14) 78%,
-            rgba(255, 255, 255, 0.36) 100%
-        );
-    }
-
-    html:not([data-theme="light"]) .ct-tab-btn { color: #a1a1a6; }
-    html:not([data-theme="light"]) .ct-tab-btn.active {
-        background: rgba(255, 255, 255, 0.14);
-        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
-        color: #ffffff;
-    }
-
-    html:not([data-theme="light"]) .ct-room,
-    html:not([data-theme="light"]) .ct-room-messages { background: #111111; }
-    html:not([data-theme="light"]) .ct-room-head { background: #111111; border-bottom-color: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-msg-time { color: #6e6e73; }
-    html:not([data-theme="light"]) .ct-cot-pill { background: #242426; border-color: rgba(255, 255, 255, 0.08); color: #a1a1a6; }
-    html:not([data-theme="light"]) .ct-cot-card { background: #1c1c1e; border-left-color: #545458; color: #aeaeb2; }
-    html:not([data-theme="light"]) .ct-msg-avatar { background: #2c2c2e; color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-msg-bubble { background: #2c2c2e; color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-msg-bubble::before { border-color: transparent #2c2c2e transparent transparent; }
-    html:not([data-theme="light"]) .ct-msg-row.me .ct-msg-bubble { background: #3eb575; color: #111111; }
-    html:not([data-theme="light"]) .ct-msg-row.me .ct-msg-bubble::before { border-color: transparent transparent transparent #3eb575; }
-    html:not([data-theme="light"]) .ct-msg-row:not(.me) .ct-voice-sec { color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-msg-quote { background: #242426; color: #a1a1a6; }
-    html:not([data-theme="light"]) .ct-msg-subcard { background: #242426; color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-msg-subdivider { background: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-room-footer { background: #1c1c1e; border-top-color: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-room-icon-btn { color: #e5e5ea; }
-    html:not([data-theme="light"]) .ct-room-input,
-    html:not([data-theme="light"]) .ct-hold-talk-btn { background: #2c2c2e; color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-room-input::placeholder { color: #7c7c82; }
-    html:not([data-theme="light"]) .ct-hold-talk-btn:active,
-    html:not([data-theme="light"]) .ct-hold-talk-btn.pressing { background: #3a3a3c; }
-    html:not([data-theme="light"]) .ct-quote-bar { background: #2c2c2e; color: #aeaeb2; }
-    html:not([data-theme="light"]) .ct-quote-bar-close { background: #545458; }
-    html:not([data-theme="light"]) .ct-pick-row { border-bottom-color: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-pill-btn,
-    html:not([data-theme="light"]) .ct-primary-btn,
-    html:not([data-theme="light"]) .ct-check-circle.checked { background: #f2f2f7; color: #111111; border-color: #f2f2f7; }
-    html:not([data-theme="light"]) .ct-profile-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
-    html:not([data-theme="light"]) .ct-profile-body { color: #d1d1d6; }
-    html:not([data-theme="light"]) .ct-toast { background: rgba(44, 44, 46, 0.94); color: #ffffff; }
-}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
