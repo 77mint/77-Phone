@@ -2,8 +2,8 @@
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
    - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
-   - 长按聊天行或顶部置顶头像可置顶/取消置顶
-   - 适配 iOS visualViewport、P1 长按转文字、P2 独占真录音、CoT 思维链、Char 视角
+   - 右上角 + 覆盖原生 <select>（iOS 26 原生液态玻璃菜单）
+   - 长对话仅渲染最新 50 条钉在底部，上滑自动分批补加载防卡顿
    ========================================================= */
 
 (function () {
@@ -29,6 +29,7 @@
     let groupSelectedIds = [];
     let currentThreadId = null;
     let currentRoomBaseTitle = '';
+    let visibleMsgLimit = 50;
     let isVoiceMode = false;
     let pendingQuote = null;
     let currentPlayingAudio = null;
@@ -276,7 +277,7 @@
     function scrollRoomToBottom(withImageDelay) {
         const box = document.getElementById('ctRoomMessages');
         if (!box) return;
-        const snap = () => { box.scrollTop = box.scrollHeight; };
+        const snap = () => { if (box.scrollHeight > 0) box.scrollTop = box.scrollHeight; };
         snap(); requestAnimationFrame(snap);
         if (withImageDelay) { setTimeout(snap, 60); setTimeout(snap, 220); }
     }
@@ -309,7 +310,7 @@
     function bindTactilePress(root) {
         if (!root || root.dataset.tactileBound === '1') return;
         root.dataset.tactileBound = '1';
-        const sel = '.ct-glass-circle, .ct-plus-item, .ct-row, .ct-pin-hero, .ct-pin-item, .ct-tab-btn, .ct-room-icon-btn, .ct-pill-btn, .ct-primary-btn, .ct-modal-close, .ct-cot-pill, .ct-msg-bubble.ct-gift-bubble';
+        const sel = '.ct-glass-circle, .ct-row, .ct-pin-hero, .ct-pin-item, .ct-tab-btn, .ct-room-icon-btn, .ct-pill-btn, .ct-primary-btn, .ct-modal-close, .ct-cot-pill, .ct-msg-bubble.ct-gift-bubble';
         let pressedEl = null, sx = 0, sy = 0;
         root.addEventListener('touchstart', (e) => {
             const target = e.target.closest(sel);
@@ -340,13 +341,14 @@
                         </button>
                         <div class="ct-title" id="ctTitle">讯息</div>
                     </div>
-                    <button class="ct-glass-circle" id="ctPlusBtn" aria-label="更多操作">
+                    <div class="ct-glass-circle" id="ctPlusBtn" aria-label="更多操作">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    </button>
-                </div>
-                <div class="ct-plus-menu" id="ctPlusMenu">
-                    <button class="ct-plus-item" id="ctMenuAddContact"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>添加联系人</span></button>
-                    <button class="ct-plus-item" id="ctMenuNewGroup"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>发起群聊</span></button>
+                        <select class="ct-native-select-cover" id="ctPlusNativeSelect" aria-label="更多操作">
+                            <option value="" selected disabled>选择操作</option>
+                            <option value="add">添加联系人</option>
+                            <option value="group">发起群聊</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="ct-scroll" id="ctMainScroll"></div>
                 <div class="ct-bottom-bar">
@@ -547,10 +549,9 @@
     }
 
     function bindEvents() {
-        const root = document.getElementById('app-chat'), plusBtn = document.getElementById('ctPlusBtn'), plusMenu = document.getElementById('ctPlusMenu');
+        const root = document.getElementById('app-chat');
         root.querySelectorAll('.ct-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                plusMenu.classList.remove('open');
                 activeTab = btn.dataset.tab;
                 root.querySelectorAll('.ct-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
                 const titles = { messages: '讯息', contacts: '联系人', moments: '朋友圈', me: '我的' };
@@ -558,17 +559,23 @@
                 syncTopButtonsVisibility(); renderActiveTab();
             });
         });
-        plusBtn.addEventListener('click', (e) => { e.stopPropagation(); plusMenu.classList.toggle('open'); });
-        root.addEventListener('click', (e) => { if (!e.target.closest('#ctPlusMenu') && !e.target.closest('#ctPlusBtn')) plusMenu.classList.remove('open'); });
-        document.getElementById('ctMenuAddContact').addEventListener('click', () => {
-            plusMenu.classList.remove('open'); modalSearchKeyword = ''; document.getElementById('ctAddSearchInput').value = '';
-            renderAddContactModal(); document.getElementById('ctAddContactModal').classList.add('open');
-        });
-        document.getElementById('ctMenuNewGroup').addEventListener('click', () => {
-            plusMenu.classList.remove('open'); modalSearchKeyword = ''; groupSelectedIds = [];
-            document.getElementById('ctGroupNameInput').value = ''; document.getElementById('ctGroupSearchInput').value = '';
-            renderGroupPickModal(); document.getElementById('ctGroupModal').classList.add('open');
-        });
+
+        const plusSel = document.getElementById('ctPlusNativeSelect');
+        if (plusSel) {
+            plusSel.addEventListener('change', () => {
+                const v = plusSel.value;
+                plusSel.value = '';
+                if (v === 'add') {
+                    modalSearchKeyword = ''; document.getElementById('ctAddSearchInput').value = '';
+                    renderAddContactModal(); document.getElementById('ctAddContactModal').classList.add('open');
+                } else if (v === 'group') {
+                    modalSearchKeyword = ''; groupSelectedIds = [];
+                    document.getElementById('ctGroupNameInput').value = ''; document.getElementById('ctGroupSearchInput').value = '';
+                    renderGroupPickModal(); document.getElementById('ctGroupModal').classList.add('open');
+                }
+            });
+        }
+
         root.querySelectorAll('[data-close-modal]').forEach(btn => {
             btn.addEventListener('click', () => { document.getElementById(btn.dataset.closeModal).classList.remove('open'); });
         });
@@ -581,6 +588,17 @@
             document.getElementById('ctRoomView').classList.remove('open');
             currentThreadId = null; currentRoomBaseTitle = ''; renderMessagesTab();
         });
+
+        const roomMsgs = document.getElementById('ctRoomMessages');
+        roomMsgs.addEventListener('scroll', () => {
+            if (!currentThreadId || roomMsgs.scrollTop > 24) return;
+            const total = getThreadMessages(currentThreadId).length;
+            if (visibleMsgLimit >= total) return;
+            const prevH = roomMsgs.scrollHeight;
+            visibleMsgLimit += 30;
+            renderRoomMessages(true);
+            roomMsgs.scrollTop = Math.max(0, roomMsgs.scrollHeight - prevH);
+        }, { passive: true });
 
         const roomInput = document.getElementById('ctRoomInput');
         document.getElementById('ctRoomMoreBtn').addEventListener('click', () => showToast('聊天详情待接入'));
@@ -636,24 +654,13 @@
     }
 
     function openThreadActionModal(threadId, displayName) {
-        const modal = document.getElementById('ctThreadActionModal');
-        const title = document.getElementById('ctThreadActionTitle');
-        const body = document.getElementById('ctThreadActionBody');
+        const modal = document.getElementById('ctThreadActionModal'), title = document.getElementById('ctThreadActionTitle'), body = document.getElementById('ctThreadActionBody');
         if (!modal || !title || !body) return;
         const pinned = isThreadPinned(threadId);
         title.textContent = displayName || '聊天操作';
-        body.innerHTML = `
-            <button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button>
-            <button type="button" class="ct-primary-btn" id="ctActOpenBtn" style="background:#f2f2f7;color:#111111;">进入聊天</button>
-        `;
-        body.querySelector('#ctActPinBtn').addEventListener('click', () => {
-            modal.classList.remove('open');
-            toggleThreadPin(threadId);
-        });
-        body.querySelector('#ctActOpenBtn').addEventListener('click', () => {
-            modal.classList.remove('open');
-            openChatRoom(threadId);
-        });
+        body.innerHTML = `<button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button><button type="button" class="ct-primary-btn" id="ctActOpenBtn" style="background:#f2f2f7;color:#111111;">进入聊天</button>`;
+        body.querySelector('#ctActPinBtn').addEventListener('click', () => { modal.classList.remove('open'); toggleThreadPin(threadId); });
+        body.querySelector('#ctActOpenBtn').addEventListener('click', () => { modal.classList.remove('open'); openChatRoom(threadId); });
         modal.classList.add('open');
     }
 
@@ -666,10 +673,7 @@
             clearTimeout(timer);
             timer = setTimeout(() => { longFired = true; openThreadActionModal(tid, name); }, 460);
         }, { passive: true });
-        el.addEventListener('touchmove', (e) => {
-            if (!e.touches || !e.touches[0]) return;
-            if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) clearTimeout(timer);
-        }, { passive: true });
+        el.addEventListener('touchmove', (e) => { if (e.touches && e.touches[0] && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) clearTimeout(timer); }, { passive: true });
         el.addEventListener('touchend', () => clearTimeout(timer), { passive: true });
         el.addEventListener('touchcancel', () => clearTimeout(timer), { passive: true });
         el.addEventListener('contextmenu', (e) => { e.preventDefault(); openThreadActionModal(tid, name); });
@@ -697,7 +701,6 @@
         };
 
         threads = threads.filter(t => !searchKeyword || getMeta(t).displayName.toLowerCase().includes(searchKeyword));
-
         const pinnedList = [], normalList = [];
         threads.forEach(t => { if (isThreadPinned(t.id)) pinnedList.push(t); else normalList.push(t); });
         pinnedList.sort((a, b) => getThreadPinnedAt(a.id) - getThreadPinnedAt(b.id));
@@ -706,22 +709,12 @@
         if (pinnedList.length === 1) {
             const t = pinnedList[0], m = getMeta(t);
             const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-hero-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-hero-ava');
-            pinnedHtml = `
-                <div class="ct-pin-hero" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}">
-                    <div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>
-                    ${av}
-                    <div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div>
-                </div>`;
+            pinnedHtml = `<div class="ct-pin-hero" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${av}<div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div></div>`;
         } else if (pinnedList.length >= 2) {
             pinnedHtml = '<div class="ct-pin-strip">' + pinnedList.map(t => {
                 const m = getMeta(t);
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-item-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-item-ava');
-                return `
-                    <div class="ct-pin-item" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}">
-                        <div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>
-                        ${av}
-                        <div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div>
-                    </div>`;
+                return `<div class="ct-pin-item" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>${av}<div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div></div>`;
             }).join('') + '</div>';
         }
 
@@ -732,29 +725,11 @@
             listHtml = '<div class="ct-flat-list">' + normalList.map(t => {
                 const m = getMeta(t);
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName) : renderAvatarHtml(m.charObj, m.isGroup);
-                return `
-                    <div class="ct-row ct-thread-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}">
-                        ${av}
-                        <div class="ct-row-main">
-                            <div class="ct-row-top">
-                                <div class="ct-row-name">${escapeHtml(m.displayName)}</div>
-                                <div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div>
-                            </div>
-                            <div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>
-                        </div>
-                    </div>`;
+                return `<div class="ct-row ct-thread-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div></div></div>`;
             }).join('') + '</div>';
         }
 
-        scroll.innerHTML = `
-            <div class="ct-search-bar">
-                <div class="ct-search-wrap">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input class="ct-search-input" id="ctThreadSearch" placeholder="搜索" value="${escapeHtml(searchKeyword)}" />
-                </div>
-            </div>
-            ${pinnedHtml}${listHtml}`;
-
+        scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctThreadSearch" placeholder="搜索" value="${escapeHtml(searchKeyword)}" /></div></div>${pinnedHtml}${listHtml}`;
         hydrateUserAvatars(scroll);
         const input = document.getElementById('ctThreadSearch');
         input.addEventListener('input', (e) => {
@@ -763,16 +738,14 @@
             const again = document.getElementById('ctThreadSearch');
             if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
         });
-        scroll.querySelectorAll('[data-thread-id]').forEach(el => {
-            bindThreadCardInteractions(el, el.dataset.threadId, el.dataset.threadName);
-        });
+        scroll.querySelectorAll('[data-thread-id]').forEach(el => bindThreadCardInteractions(el, el.dataset.threadId, el.dataset.threadName));
     }
 
     function openChatRoom(threadId) {
         const pov = getActivePov(), threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads();
         const t = threads.find(item => item.id === threadId);
         if (!t) return;
-        currentThreadId = threadId; pendingQuote = null; expandedCotIds.clear(); userAvatarCache = {}; renderQuoteBar();
+        currentThreadId = threadId; visibleMsgLimit = 50; pendingQuote = null; expandedCotIds.clear(); userAvatarCache = {}; renderQuoteBar();
         const charObj = t.type === 'dm' ? getArchiveChars().find(c => c.id === t.charId) : null;
         currentRoomBaseTitle = t.type === 'dm-user' ? (t.name || '我') : (charObj ? getCharDisplayName(charObj) : (t.name || '聊天'));
         syncRoomTitle();
@@ -788,17 +761,21 @@
         document.querySelectorAll('.ct-msg-bubble.is-playing').forEach(el => el.classList.remove('is-playing'));
     }
 
-    function renderRoomMessages() {
+    function renderRoomMessages(keepScroll) {
         if (!currentThreadId) return;
         const box = document.getElementById('ctRoomMessages'), pov = getActivePov(), showCot = !pov.isChar && isCotEnabled();
         const threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads(), t = threads.find(item => item.id === currentThreadId);
         const chars = getArchiveChars(), defaultChar = pov.isChar ? pov.charObj : ((t && t.type === 'dm') ? chars.find(c => c.id === t.charId) : null);
-        const msgs = getThreadMessages(currentThreadId);
-        if (msgs.length === 0) { box.innerHTML = '<div class="ct-empty">发一句话开始聊天吧</div>'; return; }
+        const allMsgs = getThreadMessages(currentThreadId);
+        if (allMsgs.length === 0) { box.innerHTML = '<div class="ct-empty">发一句话开始聊天吧</div>'; return; }
 
+        const startIdx = Math.max(0, allMsgs.length - visibleMsgLimit);
+        const msgs = allMsgs.slice(startIdx);
+        const moreBtnHtml = startIdx > 0 ? `<button type="button" class="ct-load-more" id="ctLoadMoreBtn">查看更早消息（还有 ${startIdx} 条）</button>` : '';
         const selfAcc = getUserSelfAccount(), selfName = (selfAcc && selfAcc.name) || '我', userRemark = pov.isChar ? getCharRemarkForUser(pov.charId) : selfName;
         let lastShownTime = '';
-        box.innerHTML = msgs.map((m) => {
+
+        box.innerHTML = moreBtnHtml + msgs.map((m) => {
             const isCharSender = m.sender === 'char' || (m.sender !== 'me' && !!m.charId);
             const isMe = pov.isChar ? (isCharSender && (!m.charId || m.charId === pov.charId)) : (m.sender === 'me');
             let senderName = '', avHtml = '';
@@ -836,6 +813,15 @@
         }).join('');
 
         hydrateUserAvatars(box);
+        const loadMoreBtn = box.querySelector('#ctLoadMoreBtn');
+        if (loadMoreBtn) {
+            loadMoreBtn.addEventListener('click', () => {
+                const prevH = box.scrollHeight;
+                visibleMsgLimit += 30;
+                renderRoomMessages(true);
+                box.scrollTop = Math.max(0, box.scrollHeight - prevH);
+            });
+        }
         box.querySelectorAll('.ct-cot-pill').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -861,7 +847,7 @@
             const endSwipe = () => {
                 group.style.transition = 'transform 0.18s ease'; group.style.transform = 'translateX(0)';
                 if (triggered) {
-                    const target = msgs.find(item => item.id === group.dataset.msgId);
+                    const target = allMsgs.find(item => item.id === group.dataset.msgId);
                     if (target) { pendingQuote = { senderName: group.dataset.senderName || '我', text: target.type === 'voice' ? `[语音 ${target.duration || 1}"]` : (target.text || '') }; renderQuoteBar(); }
                 }
                 swiping = false; triggered = false;
@@ -871,7 +857,7 @@
 
         box.querySelectorAll('[data-play-msg]').forEach(el => {
             el.addEventListener('click', () => {
-                const target = msgs.find(item => item.id === el.dataset.playMsg), bubbleEl = el.closest('.ct-msg-bubble');
+                const target = allMsgs.find(item => item.id === el.dataset.playMsg), bubbleEl = el.closest('.ct-msg-bubble');
                 if (!target || !bubbleEl) return;
                 const wasPlaying = bubbleEl.classList.contains('is-playing');
                 stopPlayingVoiceUI(); if (wasPlaying) return;
@@ -884,7 +870,7 @@
                 } else playAnimTimer = setTimeout(stopPlayingVoiceUI, durMs);
             });
         });
-        scrollRoomToBottom(true);
+        if (!keepScroll) scrollRoomToBottom(true);
     }
 
     function sendTextMessage(text) {
