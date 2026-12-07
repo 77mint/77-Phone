@@ -1,11 +1,7 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.css)
-   - 紧凑顶部栏 + 顶部纯图标（无液态玻璃圆底）
-   - 微信小圆角头像（6px）+ 名字对齐上缘/预览对齐下缘
-   - 修复气泡居中与尖角对齐 + 1:1 微信蓝底星点礼物卡
-   - 气泡头顶 CoT 思维链胶囊 + 顺滑展开卡片
-   - 顶部备注位「对方正在输入中…」（纯黑不闪烁，停字恢复备注）
-   - 跟随真实手机系统深浅色与系统字体粗细自动适配
+   - 饱满液态玻璃底栏（上图标 + 下文字，适配日夜三态）
+   - 「我的」页面 P2 顶部个人区 + P3 圆角分组卡片风
    - 全文字跟随「外观」--app-font-size 全局缩放
    ========================================================= */
 
@@ -28,7 +24,6 @@
     background: #ffffff;
 }
 
-/* 顶部栏：紧凑贴近状态栏，无多余留白 */
 .ct-topbar {
     position: relative;
     flex-shrink: 0;
@@ -72,9 +67,7 @@
     transform: scale(0.88);
 }
 
-.ct-glass-circle.is-hidden {
-    display: none;
-}
+.ct-glass-circle.is-hidden { display: none; }
 
 .ct-title {
     font-size: calc(var(--app-font-size, 15px) + 4px);
@@ -129,13 +122,13 @@
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 2px 0 110px;
+    padding: 2px 0 120px;
     background: #ffffff;
 }
 
 .ct-scroll.is-gray {
     background: #f2f2f7;
-    padding: 8px 16px 110px;
+    padding: 8px 16px 120px;
 }
 
 .ct-scroll::-webkit-scrollbar { display: none; }
@@ -226,7 +219,6 @@
     padding-top: 1px;
 }
 
-/* 讯息行：名字对齐头像上缘，预览文字对齐头像下缘 */
 .ct-thread-row .ct-row-main {
     height: 48px;
     padding: 1px 0 2px;
@@ -323,24 +315,27 @@
     line-height: 1.6;
 }
 
-/* 底部 4 格对角高光零模糊液态玻璃底栏 */
+/* =========================================================
+   底部 4 格液态玻璃胶囊（饱满高度 + 上图标下文字）
+   ========================================================= */
 .ct-bottom-bar {
     position: absolute;
     left: 50%;
     bottom: max(18px, env(safe-area-inset-bottom));
     transform: translateX(-50%);
-    width: min(328px, calc(100% - 32px));
+    width: min(344px, calc(100% - 28px));
     display: flex;
     align-items: center;
-    padding: 4px;
+    gap: 2px;
+    padding: 5px;
     border-radius: 999px;
     border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.18) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 248, 250, 0.78) 50%, rgba(255, 255, 255, 0.86) 100%);
     box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.12),
+        0 10px 26px rgba(0, 0, 0, 0.10),
         0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.5),
-        inset 0 -1px 2px rgba(0, 0, 0, 0.05);
+        inset 0 1px 1px rgba(255, 255, 255, 0.72),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.04);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     z-index: 25;
@@ -355,9 +350,8 @@
     background: linear-gradient(
         135deg,
         rgba(255, 255, 255, 0.98) 0%,
-        rgba(255, 255, 255, 0.35) 22%,
-        rgba(255, 255, 255, 0) 44%,
-        rgba(255, 255, 255, 0) 56%,
+        rgba(255, 255, 255, 0.4) 22%,
+        rgba(0, 0, 0, 0.04) 48%,
         rgba(255, 255, 255, 0.35) 78%,
         rgba(255, 255, 255, 0.92) 100%
     );
@@ -371,12 +365,19 @@
     position: relative;
     z-index: 1;
     flex: 1;
+    min-height: 50px;
     border: none;
     background: transparent;
-    padding: 9px 0;
+    padding: 6px 4px;
     border-radius: 999px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
     font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
+    font-size: calc(var(--app-font-size, 15px) - 4px);
+    line-height: 1.15;
     font-weight: 500;
     color: #666666;
     cursor: pointer;
@@ -385,20 +386,231 @@
     white-space: nowrap;
 }
 
+.ct-tab-btn::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 20px;
+    background-color: currentColor;
+    -webkit-mask-position: center;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-size: contain;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-size: contain;
+    flex-shrink: 0;
+}
+
+.ct-tab-btn:nth-child(1)::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/%3E%3C/svg%3E");
+}
+
+.ct-tab-btn:nth-child(2)::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+}
+
+.ct-tab-btn:nth-child(3)::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76'/%3E%3C/svg%3E");
+}
+
+.ct-tab-btn:nth-child(4)::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+}
+
 .ct-tab-btn:active,
 .ct-tab-btn.is-pressed { transform: scale(0.92); }
 
 .ct-tab-btn.active {
-    background: rgba(0, 0, 0, 0.055);
+    background: rgba(0, 0, 0, 0.065);
     box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.75),
+        inset 0 1px 1px rgba(255, 255, 255, 0.78),
         0 1px 3px rgba(0, 0, 0, 0.04);
     color: #111111;
     font-weight: 600;
 }
 
 /* =========================================================
-   全屏聊天窗口（微信背景 + 居中名字 + 端正微信气泡与输入栏）
+   「我的」新界面（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片）
+   ========================================================= */
+#app-chat .ct-app.is-me-tab,
+#app-chat .ct-app.is-me-tab .ct-scroll {
+    background: #f2f2f7;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-wrap {
+    padding: calc(env(safe-area-inset-top) + 18px) 16px 124px;
+    background: transparent;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-profile {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 8px 22px;
+    margin: 0;
+    background: transparent;
+    border-radius: 20px;
+    box-shadow: none;
+    cursor: pointer;
+    transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+#app-chat .ct-app.is-me-tab .ctme-profile:active,
+#app-chat .ct-app.is-me-tab .ctme-profile.is-pressed {
+    opacity: 0.72;
+    transform: scale(0.985);
+}
+
+#app-chat .ct-app.is-me-tab .ctme-profile-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-name {
+    font-size: calc(var(--app-font-size, 15px) + 7px);
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+    color: #111111;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-sub-id {
+    font-size: calc(var(--app-font-size, 15px) - 2px);
+    color: #8e8e93;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-sub-sig {
+    font-size: calc(var(--app-font-size, 15px) - 2px);
+    color: #636366;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder {
+    color: #a1a1a6;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #e5e5ea;
+    color: #8e8e93;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+#app-chat .ct-app.is-me-tab .ctme-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-gap {
+    height: 12px;
+    background: transparent;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-list {
+    background: #ffffff;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.035);
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 16px;
+    background: #ffffff;
+    color: #111111;
+    font-size: var(--app-font-size, 15px);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row::after {
+    content: "";
+    position: absolute;
+    left: 50px;
+    right: 16px;
+    bottom: 0;
+    height: 0.5px;
+    background: rgba(0, 0, 0, 0.07);
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row:last-child::after {
+    display: none;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row:active,
+#app-chat .ct-app.is-me-tab .ctme-row.is-pressed {
+    background: #f2f2f7;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row-left {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row-icon {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #111111;
+    flex-shrink: 0;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #aeaeb2;
+}
+
+#app-chat .ct-app.is-me-tab .ctme-row-meta {
+    font-size: calc(var(--app-font-size, 15px) - 2px);
+    color: #8e8e93;
+}
+
+/* =========================================================
+   全屏聊天窗口
    ========================================================= */
 .ct-room {
     position: absolute;
@@ -424,9 +636,7 @@
     border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
 }
 
-.ct-room.is-kb-open .ct-room-head {
-    padding-top: 6px;
-}
+.ct-room.is-kb-open .ct-room-head { padding-top: 6px; }
 
 .ct-room-title {
     font-size: calc(var(--app-font-size, 15px) + 2px);
@@ -439,7 +649,6 @@
     text-overflow: ellipsis;
 }
 
-/* 对方正在输入中：纯黑、稳重、不闪烁 */
 .ct-room-title.is-typing {
     font-size: calc(var(--app-font-size, 15px) + 1px);
     font-weight: 600;
@@ -460,10 +669,7 @@
     background: #ededed;
 }
 
-.ct-room-messages > * {
-    flex-shrink: 0;
-}
-
+.ct-room-messages > * { flex-shrink: 0; }
 .ct-room-messages::-webkit-scrollbar { display: none; }
 
 .ct-msg-time {
@@ -481,9 +687,6 @@
     will-change: transform;
 }
 
-/* =========================================================
-   气泡头顶 CoT 思维链胶囊（对齐气泡头头 + 点击顺滑展开）
-   ========================================================= */
 .ct-cot-wrap {
     align-self: flex-start;
     margin-left: 50px;
@@ -523,9 +726,7 @@
     transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.ct-cot-wrap.open .ct-cot-chevron {
-    transform: rotate(90deg);
-}
+.ct-cot-wrap.open .ct-cot-chevron { transform: rotate(90deg); }
 
 .ct-cot-body {
     display: grid;
@@ -591,7 +792,6 @@
     display: block;
 }
 
-/* 微信标准气泡：双边严格统一字体与系统默认字重，确保跟随 iPhone 粗/细体设置 */
 .ct-msg-bubble {
     position: relative;
     display: inline-flex;
@@ -641,9 +841,6 @@
     border-color: transparent transparent transparent #95ec69;
 }
 
-/* =========================================================
-   微信礼物卡片样式（1:1 还原 IMG_2411.jpeg 深蓝星点 + 金丝带蝴蝶结）
-   ========================================================= */
 .ct-msg-bubble.ct-gift-bubble,
 .ct-msg-bubble.ctp-gift-bubble {
     position: relative;
@@ -676,9 +873,7 @@
 .ct-msg-bubble.ct-gift-bubble:active,
 .ct-msg-bubble.ct-gift-bubble.is-pressed,
 .ct-msg-bubble.ctp-gift-bubble:active,
-.ct-msg-bubble.ctp-gift-bubble.is-pressed {
-    transform: scale(0.97);
-}
+.ct-msg-bubble.ctp-gift-bubble.is-pressed { transform: scale(0.97); }
 
 .ct-msg-bubble.ct-gift-bubble::before,
 .ct-msg-bubble.ctp-gift-bubble::before {
@@ -765,13 +960,9 @@
     line-height: 1.25;
 }
 
-/* 礼物已领取态（柔和褪色） */
 .ct-msg-bubble.ct-gift-bubble.is-claimed,
-.ct-msg-bubble.ctp-gift-bubble.is-claimed {
-    opacity: 0.62;
-}
+.ct-msg-bubble.ctp-gift-bubble.is-claimed { opacity: 0.62; }
 
-/* 语音条气泡 + 播放声波闪烁动画 */
 .ct-msg-bubble.is-voice-msg {
     display: flex;
     align-items: center;
@@ -787,9 +978,7 @@
     gap: 5px;
 }
 
-.ct-msg-row.me .ct-voice-bubble {
-    justify-content: flex-end;
-}
+.ct-msg-row.me .ct-voice-bubble { justify-content: flex-end; }
 
 .ct-voice-sec {
     font-size: calc(var(--app-font-size, 15px) - 1px);
@@ -797,20 +986,14 @@
     color: #111111;
 }
 
-.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc1 {
-    animation: ctVoiceBlink 0.9s steps(1, end) infinite;
-}
-
-.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc2 {
-    animation: ctVoiceBlink 0.9s steps(1, end) infinite 0.3s;
-}
+.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc1 { animation: ctVoiceBlink 0.9s steps(1, end) infinite; }
+.ct-msg-bubble.is-voice-msg.is-playing .ct-vw-arc2 { animation: ctVoiceBlink 0.9s steps(1, end) infinite 0.3s; }
 
 @keyframes ctVoiceBlink {
     0%, 40% { opacity: 0.15; }
     41%, 100% { opacity: 1; }
 }
 
-/* 气泡下方引用块（灰底） */
 .ct-msg-quote {
     align-self: flex-start;
     margin-left: 50px;
@@ -830,7 +1013,6 @@
     margin-right: 50px;
 }
 
-/* 气泡下方转文字 / 翻译白卡 */
 .ct-msg-subcard {
     align-self: flex-start;
     margin-left: 50px;
@@ -879,7 +1061,6 @@
     flex-shrink: 0;
 }
 
-/* 底部输入区整体容器 */
 .ct-room-footer {
     flex-shrink: 0;
     background: #f7f7f7;
@@ -887,11 +1068,8 @@
     padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - 18px));
 }
 
-.ct-room.is-kb-open .ct-room-footer {
-    padding-bottom: 6px;
-}
+.ct-room.is-kb-open .ct-room-footer { padding-bottom: 6px; }
 
-/* 输入栏：严格仿微信 */
 .ct-room-input-bar {
     display: flex;
     align-items: center;
@@ -945,7 +1123,6 @@
     font-size: calc(var(--app-font-size, 15px) - 1px);
 }
 
-/* P2 语音模式：按住说话胶囊按钮 */
 .ct-hold-talk-btn {
     flex: 1;
     min-width: 0;
@@ -973,15 +1150,9 @@
     transform: scale(0.98);
 }
 
-.ct-room-footer.is-voice-mode .ct-room-input {
-    display: none;
-}
+.ct-room-footer.is-voice-mode .ct-room-input { display: none; }
+.ct-room-footer.is-voice-mode .ct-hold-talk-btn { display: flex; }
 
-.ct-room-footer.is-voice-mode .ct-hold-talk-btn {
-    display: flex;
-}
-
-/* 输入框下方引用条 */
 .ct-quote-bar {
     display: none;
     align-items: center;
@@ -995,9 +1166,7 @@
     color: #555555;
 }
 
-.ct-quote-bar.show {
-    display: flex;
-}
+.ct-quote-bar.show { display: flex; }
 
 .ct-quote-bar-text {
     flex: 1;
@@ -1027,9 +1196,6 @@
     padding: 0;
 }
 
-/* =========================================================
-   长按语音/转文字全屏浮层（正中央气泡 + 底部弧形）
-   ========================================================= */
 .ct-voice-overlay {
     position: absolute;
     inset: 0;
@@ -1045,9 +1211,7 @@
     -webkit-user-select: none;
 }
 
-.ct-voice-overlay.open {
-    display: flex;
-}
+.ct-voice-overlay.open { display: flex; }
 
 .ct-vo-center {
     flex: 1;
@@ -1098,9 +1262,7 @@
     color: #ffffff;
 }
 
-.ct-vo-bubble.is-voice.is-cancel::after {
-    border-color: #ff4d4f transparent transparent transparent;
-}
+.ct-vo-bubble.is-voice.is-cancel::after { border-color: #ff4d4f transparent transparent transparent; }
 
 .ct-vo-waves {
     display: flex;
@@ -1167,13 +1329,8 @@
     transition: all 0.15s ease;
 }
 
-.ct-vo-pill.left {
-    transform: rotate(-10deg) translateX(-10px);
-}
-
-.ct-vo-pill.right {
-    transform: rotate(10deg) translateX(10px);
-}
+.ct-vo-pill.left { transform: rotate(-10deg) translateX(-10px); }
+.ct-vo-pill.right { transform: rotate(10deg) translateX(10px); }
 
 .ct-vo-pill.active {
     background: rgba(255, 255, 255, 0.92);
@@ -1189,7 +1346,6 @@
     box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.18);
 }
 
-/* 弹窗 */
 .ct-modal-mask {
     position: absolute;
     inset: 0;
@@ -1260,9 +1416,7 @@
     flex-shrink: 0;
 }
 
-.ct-modal-input::placeholder {
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-}
+.ct-modal-input::placeholder { font-size: calc(var(--app-font-size, 15px) - 1px); }
 
 .ct-modal-list {
     flex: 1;
@@ -1379,7 +1533,7 @@
 .ct-toast {
     position: absolute;
     left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 74px);
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
     transform: translateX(-50%);
     background: rgba(17, 17, 17, 0.86);
     color: #ffffff;
@@ -1397,84 +1551,136 @@
 .ct-toast.show { opacity: 1; }
 
 /* =========================================================
-   自动日夜模式：跟随真实 iPhone 系统深色模式
+   深色模式：手动深色 + 跟随系统深色（日夜三态）
    ========================================================= */
+html[data-theme="dark"] #app-chat,
+html[data-theme="dark"] .ct-app,
+html[data-theme="dark"] .ct-scroll,
+html[data-theme="dark"] .ct-search-bar,
+html[data-theme="dark"] .ct-flat-list,
+html[data-theme="dark"] .ct-row { background: #111111; color: #f2f2f7; }
+
+html[data-theme="dark"] .ct-scroll.is-gray,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ct-scroll { background: #0b0b0c; }
+
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-name,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row-icon { color: #f2f2f7; }
+
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-list,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e; box-shadow: none; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row:active,
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e; }
+
+html[data-theme="dark"] .ct-bottom-bar {
+    background: linear-gradient(135deg, rgba(44, 44, 48, 0.78) 0%, rgba(28, 28, 32, 0.66) 50%, rgba(40, 40, 46, 0.74) 100%);
+    box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.24),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .ct-bottom-bar::before {
+    background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.14) 24%,
+        rgba(255, 255, 255, 0) 46%,
+        rgba(255, 255, 255, 0) 56%,
+        rgba(255, 255, 255, 0.14) 78%,
+        rgba(255, 255, 255, 0.36) 100%
+    );
+}
+
+html[data-theme="dark"] .ct-tab-btn { color: #a1a1a6; }
+html[data-theme="dark"] .ct-tab-btn.active {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+}
+
 @media (prefers-color-scheme: dark) {
-    #app-chat,
-    .ct-app,
-    .ct-scroll,
-    .ct-search-bar,
-    .ct-flat-list,
-    .ct-row {
+    html:not([data-theme="light"]) #app-chat,
+    html:not([data-theme="light"]) .ct-app,
+    html:not([data-theme="light"]) .ct-scroll,
+    html:not([data-theme="light"]) .ct-search-bar,
+    html:not([data-theme="light"]) .ct-flat-list,
+    html:not([data-theme="light"]) .ct-row {
         background: #111111;
         color: #f2f2f7;
     }
 
-    .ct-scroll.is-gray {
+    html:not([data-theme="light"]) .ct-scroll.is-gray,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ct-scroll {
         background: #0b0b0c;
     }
 
-    .ct-topbar {
-        background: rgba(17, 17, 17, 0.92);
-    }
-
-    .ct-glass-circle,
-    .ct-title,
-    .ct-row-name,
-    .ct-me-name,
-    .ct-room-title,
-    .ct-room-title.is-typing,
-    .ct-modal-title,
-    .ct-plus-item {
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-name,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row-icon {
         color: #f2f2f7;
     }
 
-    .ct-row::after {
-        background: rgba(255, 255, 255, 0.08);
-    }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-avatar { background: #242426; color: #8e8e93; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-list,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row { background: #1c1c1e; box-shadow: none; }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row::after { background: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row:active,
+    html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e; }
 
-    .ct-row:active,
-    .ct-row.is-pressed {
-        background: #1d1d1f;
-    }
+    html:not([data-theme="light"]) .ct-topbar { background: rgba(17, 17, 17, 0.92); }
 
-    .ct-search-wrap,
-    .ct-avatar,
-    .ct-me-avatar,
-    .ct-modal-input,
-    .ct-modal-close,
-    .ct-pill-btn.done {
-        background: #242426;
-        color: #e5e5ea;
-    }
+    html:not([data-theme="light"]) .ct-glass-circle,
+    html:not([data-theme="light"]) .ct-title,
+    html:not([data-theme="light"]) .ct-row-name,
+    html:not([data-theme="light"]) .ct-me-name,
+    html:not([data-theme="light"]) .ct-room-title,
+    html:not([data-theme="light"]) .ct-room-title.is-typing,
+    html:not([data-theme="light"]) .ct-modal-title,
+    html:not([data-theme="light"]) .ct-plus-item { color: #f2f2f7; }
 
-    .ct-search-input,
-    .ct-modal-input {
-        color: #f2f2f7;
-    }
+    html:not([data-theme="light"]) .ct-row::after { background: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-row:active,
+    html:not([data-theme="light"]) .ct-row.is-pressed { background: #1d1d1f; }
 
-    .ct-card,
-    .ct-me-card,
-    .ct-plus-menu,
-    .ct-modal {
+    html:not([data-theme="light"]) .ct-search-wrap,
+    html:not([data-theme="light"]) .ct-avatar,
+    html:not([data-theme="light"]) .ct-me-avatar,
+    html:not([data-theme="light"]) .ct-modal-input,
+    html:not([data-theme="light"]) .ct-modal-close,
+    html:not([data-theme="light"]) .ct-pill-btn.done { background: #242426; color: #e5e5ea; }
+
+    html:not([data-theme="light"]) .ct-search-input,
+    html:not([data-theme="light"]) .ct-modal-input { color: #f2f2f7; }
+
+    html:not([data-theme="light"]) .ct-card,
+    html:not([data-theme="light"]) .ct-me-card,
+    html:not([data-theme="light"]) .ct-plus-menu,
+    html:not([data-theme="light"]) .ct-modal {
         background: #1c1c1e;
         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.36);
     }
 
-    .ct-plus-item:active,
-    .ct-plus-item.is-pressed {
-        background: #2c2c2e;
-    }
+    html:not([data-theme="light"]) .ct-plus-item:active,
+    html:not([data-theme="light"]) .ct-plus-item.is-pressed { background: #2c2c2e; }
 
-    .ct-bottom-bar {
-        background: linear-gradient(135deg, rgba(44, 44, 48, 0.72) 0%, rgba(28, 28, 32, 0.56) 50%, rgba(40, 40, 46, 0.68) 100%);
+    html:not([data-theme="light"]) .ct-bottom-bar {
+        background: linear-gradient(135deg, rgba(44, 44, 48, 0.78) 0%, rgba(28, 28, 32, 0.66) 50%, rgba(40, 40, 46, 0.74) 100%);
         box-shadow:
             0 12px 28px rgba(0, 0, 0, 0.45),
             inset 0 1px 1px rgba(255, 255, 255, 0.24),
             inset 0 -1px 2px rgba(0, 0, 0, 0.35);
     }
 
-    .ct-bottom-bar::before {
+    html:not([data-theme="light"]) .ct-bottom-bar::before {
         background: linear-gradient(
             135deg,
             rgba(255, 255, 255, 0.42) 0%,
@@ -1486,139 +1692,42 @@
         );
     }
 
-    .ct-tab-btn {
-        color: #a1a1a6;
-    }
-
-    .ct-tab-btn.active {
+    html:not([data-theme="light"]) .ct-tab-btn { color: #a1a1a6; }
+    html:not([data-theme="light"]) .ct-tab-btn.active {
         background: rgba(255, 255, 255, 0.14);
         box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2);
         color: #ffffff;
     }
 
-    /* 深色聊天室（仿微信深色模式） */
-    .ct-room,
-    .ct-room-messages {
-        background: #111111;
-    }
-
-    .ct-room-head {
-        background: #111111;
-        border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-
-    .ct-msg-time {
-        color: #6e6e73;
-    }
-
-    .ct-cot-pill {
-        background: #242426;
-        border-color: rgba(255, 255, 255, 0.08);
-        color: #a1a1a6;
-    }
-
-    .ct-cot-card {
-        background: #1c1c1e;
-        border-left-color: #545458;
-        color: #aeaeb2;
-    }
-
-    .ct-msg-avatar {
-        background: #2c2c2e;
-        color: #f2f2f7;
-    }
-
-    .ct-msg-bubble {
-        background: #2c2c2e;
-        color: #f2f2f7;
-    }
-
-    .ct-msg-bubble::before {
-        border-color: transparent #2c2c2e transparent transparent;
-    }
-
-    .ct-msg-row.me .ct-msg-bubble {
-        background: #3eb575;
-        color: #111111;
-    }
-
-    .ct-msg-row.me .ct-msg-bubble::before {
-        border-color: transparent transparent transparent #3eb575;
-    }
-
-    .ct-msg-row:not(.me) .ct-voice-sec {
-        color: #f2f2f7;
-    }
-
-    .ct-msg-quote {
-        background: #242426;
-        color: #a1a1a6;
-    }
-
-    .ct-msg-subcard {
-        background: #242426;
-        color: #f2f2f7;
-    }
-
-    .ct-msg-subdivider {
-        background: rgba(255, 255, 255, 0.08);
-    }
-
-    .ct-room-footer {
-        background: #1c1c1e;
-        border-top-color: rgba(255, 255, 255, 0.08);
-    }
-
-    .ct-room-icon-btn {
-        color: #e5e5ea;
-    }
-
-    .ct-room-input,
-    .ct-hold-talk-btn {
-        background: #2c2c2e;
-        color: #f2f2f7;
-    }
-
-    .ct-room-input::placeholder {
-        color: #7c7c82;
-    }
-
-    .ct-hold-talk-btn:active,
-    .ct-hold-talk-btn.pressing {
-        background: #3a3a3c;
-    }
-
-    .ct-quote-bar {
-        background: #2c2c2e;
-        color: #aeaeb2;
-    }
-
-    .ct-quote-bar-close {
-        background: #545458;
-    }
-
-    .ct-pick-row {
-        border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-
-    .ct-pill-btn,
-    .ct-primary-btn,
-    .ct-check-circle.checked {
-        background: #f2f2f7;
-        color: #111111;
-        border-color: #f2f2f7;
-    }
-
-    .ct-profile-head {
-        border-bottom-color: rgba(255, 255, 255, 0.08);
-    }
-
-    .ct-profile-body {
-        color: #d1d1d6;
-    }
-
-    .ct-toast {
-        background: rgba(44, 44, 46, 0.94);
-        color: #ffffff;
-    }
+    html:not([data-theme="light"]) .ct-room,
+    html:not([data-theme="light"]) .ct-room-messages { background: #111111; }
+    html:not([data-theme="light"]) .ct-room-head { background: #111111; border-bottom-color: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-msg-time { color: #6e6e73; }
+    html:not([data-theme="light"]) .ct-cot-pill { background: #242426; border-color: rgba(255, 255, 255, 0.08); color: #a1a1a6; }
+    html:not([data-theme="light"]) .ct-cot-card { background: #1c1c1e; border-left-color: #545458; color: #aeaeb2; }
+    html:not([data-theme="light"]) .ct-msg-avatar { background: #2c2c2e; color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-msg-bubble { background: #2c2c2e; color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-msg-bubble::before { border-color: transparent #2c2c2e transparent transparent; }
+    html:not([data-theme="light"]) .ct-msg-row.me .ct-msg-bubble { background: #3eb575; color: #111111; }
+    html:not([data-theme="light"]) .ct-msg-row.me .ct-msg-bubble::before { border-color: transparent transparent transparent #3eb575; }
+    html:not([data-theme="light"]) .ct-msg-row:not(.me) .ct-voice-sec { color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-msg-quote { background: #242426; color: #a1a1a6; }
+    html:not([data-theme="light"]) .ct-msg-subcard { background: #242426; color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-msg-subdivider { background: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-room-footer { background: #1c1c1e; border-top-color: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-room-icon-btn { color: #e5e5ea; }
+    html:not([data-theme="light"]) .ct-room-input,
+    html:not([data-theme="light"]) .ct-hold-talk-btn { background: #2c2c2e; color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-room-input::placeholder { color: #7c7c82; }
+    html:not([data-theme="light"]) .ct-hold-talk-btn:active,
+    html:not([data-theme="light"]) .ct-hold-talk-btn.pressing { background: #3a3a3c; }
+    html:not([data-theme="light"]) .ct-quote-bar { background: #2c2c2e; color: #aeaeb2; }
+    html:not([data-theme="light"]) .ct-quote-bar-close { background: #545458; }
+    html:not([data-theme="light"]) .ct-pick-row { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-pill-btn,
+    html:not([data-theme="light"]) .ct-primary-btn,
+    html:not([data-theme="light"]) .ct-check-circle.checked { background: #f2f2f7; color: #111111; border-color: #f2f2f7; }
+    html:not([data-theme="light"]) .ct-profile-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
+    html:not([data-theme="light"]) .ct-profile-body { color: #d1d1d6; }
+    html:not([data-theme="light"]) .ct-toast { background: rgba(44, 44, 46, 0.94); color: #ffffff; }
 }
