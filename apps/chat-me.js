@@ -27,7 +27,7 @@
 
   var SVG_ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
   var SVG_BACK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
-  var SVG_USER = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+  var SVG_USER = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
   var SVG_SEARCH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
   var SVG_LOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   var SVG_EYE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -611,8 +611,8 @@
           function getPT(p) { var t = [], ts = p.getElementsByTagNameNS('*', 't'); for (var i = 0; i < ts.length; i++) t.push(ts[i].textContent || ''); return t.join('').trim(); }
           function getPR(p) {
             var r = [], bs = p.getElementsByTagNameNS('*', 'blip'), is = p.getElementsByTagNameNS('*', 'imagedata');
-            for (var i = 0; i < bs.length; i++) { var e = bs[i].getAttribute('r:embed') || bs[i].getAttributeNS('[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)', 'embed'); if (e) r.push(e); }
-            for (var j = 0; j < is.length; j++) { var d = is[j].getAttribute('r:id') || is[j].getAttributeNS('[http://schemas.openxmlformats.org/officeDocument/2006/relationships](http://schemas.openxmlformats.org/officeDocument/2006/relationships)', 'id'); if (d) r.push(d); }
+            for (var i = 0; i < bs.length; i++) { var e = bs[i].getAttribute('r:embed') || bs[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed'); if (e) r.push(e); }
+            for (var j = 0; j < is.length; j++) { var d = is[j].getAttribute('r:id') || is[j].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); if (d) r.push(d); }
             return r;
           }
           for (var pi = 0; pi < paras.length; pi++) {
@@ -974,7 +974,8 @@
     var acc = getActiveAccount(), prefs = getPrefs();
     var balText = prefs.showWalletBalance ? ('¥' + getWalletBalance().toFixed(2)) : '';
     var roleTagHtml = acc.type === 'char' ? '<span class="ctme-role-tag is-char">Char 视角</span>' : (acc.type === 'alt' ? '<span class="ctme-role-tag">小号</span>' : '');
-    var idHtml = acc.chatId ? '<div class="ctme-sub-id">ID: ' + esc(acc.chatId) + '</div>' : '';
+    var idText = acc.chatId || acc.id || 'default';
+    var idHtml = '<div class="ctme-id-pill">ID: ' + esc(idText) + '</div>';
     var sigHtml = acc.signature
       ? '<div class="ctme-sub-sig">' + esc(acc.signature) + '</div>'
       : '<div class="ctme-sub-sig is-placeholder">点击添加个性签名...</div>';
