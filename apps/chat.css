@@ -1,6 +1,6 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.css)
-   - 饱满液态玻璃底栏（上图标 + 下文字，适配日夜三态）
+   - 纤薄通透液态玻璃底栏（上图标下英文 + 红色未读角标，适配日夜三态）
    - 「我的」页面浅灰底 #efefef + P2 顶部个人区 + P3 白底圆角分组卡片
    - 全文字跟随「外观」--app-font-size 全局缩放
    ========================================================= */
@@ -122,13 +122,13 @@
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 2px 0 120px;
+    padding: 2px 0 110px;
     background: #ffffff;
 }
 
 .ct-scroll.is-gray {
     background: #efefef;
-    padding: 8px 16px 120px;
+    padding: 8px 16px 110px;
 }
 
 .ct-scroll::-webkit-scrollbar { display: none; }
@@ -316,28 +316,28 @@
 }
 
 /* =========================================================
-   底部 4 格液态玻璃胶囊（饱满高度 + 上图标下文字）
+   底部 4 格液态玻璃胶囊（纤薄高度 + 真实毛玻璃 + 红色未读角标）
    ========================================================= */
 .ct-bottom-bar {
     position: absolute;
     left: 50%;
     bottom: max(18px, env(safe-area-inset-bottom));
     transform: translateX(-50%);
-    width: min(328px, calc(100% - 32px));
+    width: min(334px, calc(100% - 28px));
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 5px;
+    padding: 4px;
     border-radius: 999px;
     border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(250, 250, 252, 0.86) 50%, rgba(255, 255, 255, 0.92) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 246, 249, 0.56) 50%, rgba(255, 255, 255, 0.68) 100%);
     box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.10),
-        0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.8),
+        0 6px 18px rgba(0, 0, 0, 0.08),
+        0 1px 4px rgba(0, 0, 0, 0.04),
+        inset 0 1px 1px rgba(255, 255, 255, 0.9),
         inset 0 -1px 2px rgba(0, 0, 0, 0.04);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     z-index: 35;
 }
 
@@ -345,15 +345,15 @@
     content: "";
     position: absolute;
     inset: 0;
-    padding: 1.3px;
+    padding: 1.2px;
     border-radius: inherit;
     background: linear-gradient(
         135deg,
         rgba(255, 255, 255, 0.98) 0%,
-        rgba(255, 255, 255, 0.4) 22%,
-        rgba(0, 0, 0, 0.04) 48%,
-        rgba(255, 255, 255, 0.35) 78%,
-        rgba(255, 255, 255, 0.92) 100%
+        rgba(255, 255, 255, 0.42) 24%,
+        rgba(0, 0, 0, 0.04) 50%,
+        rgba(255, 255, 255, 0.36) 78%,
+        rgba(255, 255, 255, 0.94) 100%
     );
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
@@ -365,21 +365,21 @@
     position: relative;
     z-index: 1;
     flex: 1;
-    min-height: 50px;
+    min-height: 44px;
     border: none;
     background: transparent;
-    padding: 6px 4px;
+    padding: 5px 4px;
     border-radius: 999px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 2px;
     font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    line-height: 1.15;
+    font-size: calc(var(--app-font-size, 15px) - 5px);
+    line-height: 1.1;
     font-weight: 500;
-    color: #666666;
+    color: #555555;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -390,8 +390,8 @@
 .ct-tab-btn::before {
     content: "";
     display: block;
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
     background-color: currentColor;
     -webkit-mask-position: center;
     -webkit-mask-repeat: no-repeat;
@@ -404,8 +404,8 @@
 }
 
 .ct-tab-btn:nth-child(1)::before {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'/%3E%3C/svg%3E");
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1'/%3E%3C/svg%3E");
 }
 
 .ct-tab-btn:nth-child(2)::before {
@@ -429,10 +429,30 @@
 .ct-tab-btn.active {
     background: rgba(0, 0, 0, 0.065);
     box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.78),
-        0 1px 3px rgba(0, 0, 0, 0.04);
+        inset 0 1px 1px rgba(255, 255, 255, 0.75),
+        0 1px 2px rgba(0, 0, 0, 0.04);
     color: #111111;
     font-weight: 600;
+}
+
+.ct-tab-badge {
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    transform: translateX(4px);
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ff3b30;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+    box-sizing: border-box;
+    pointer-events: none;
+    box-shadow: 0 1px 3px rgba(255, 59, 48, 0.35);
 }
 
 /* =========================================================
@@ -445,7 +465,7 @@
 }
 
 #app-chat .ct-app.is-me-tab .ctme-wrap {
-    padding: calc(env(safe-area-inset-top) + 18px) 16px 124px !important;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px 116px !important;
     min-height: 100%;
     box-sizing: border-box;
 }
@@ -515,9 +535,7 @@
     text-overflow: ellipsis;
 }
 
-#app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder {
-    color: #8e8e93;
-}
+#app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #8e8e93; }
 
 #app-chat .ct-app.is-me-tab .ctme-avatar {
     width: 64px;
@@ -546,10 +564,12 @@
 }
 
 #app-chat .ct-app.is-me-tab .ctme-list {
+    padding: 0 !important;
+    margin: 0 !important;
     background: #ffffff !important;
     border-radius: 20px !important;
     overflow: hidden;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03) !important;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.03) !important;
 }
 
 #app-chat .ct-app.is-me-tab .ctme-row {
@@ -558,6 +578,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 15px 16px;
+    margin: 0 !important;
     background: #ffffff !important;
     color: #111111;
     font-size: var(--app-font-size, 15px);
@@ -1581,9 +1602,9 @@ html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row:active,
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-row.is-pressed { background: #2c2c2e !important; }
 
 html[data-theme="dark"] .ct-bottom-bar {
-    background: linear-gradient(135deg, rgba(44, 44, 48, 0.78) 0%, rgba(28, 28, 32, 0.66) 50%, rgba(40, 40, 46, 0.74) 100%);
+    background: linear-gradient(135deg, rgba(44, 44, 48, 0.68) 0%, rgba(28, 28, 32, 0.56) 50%, rgba(40, 40, 46, 0.64) 100%);
     box-shadow:
-        0 12px 28px rgba(0, 0, 0, 0.45),
+        0 8px 22px rgba(0, 0, 0, 0.42),
         inset 0 1px 1px rgba(255, 255, 255, 0.24),
         inset 0 -1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -1677,9 +1698,9 @@ html[data-theme="dark"] .ct-tab-btn.active {
     html:not([data-theme="light"]) .ct-plus-item.is-pressed { background: #2c2c2e; }
 
     html:not([data-theme="light"]) .ct-bottom-bar {
-        background: linear-gradient(135deg, rgba(44, 44, 48, 0.78) 0%, rgba(28, 28, 32, 0.66) 50%, rgba(40, 40, 46, 0.74) 100%);
+        background: linear-gradient(135deg, rgba(44, 44, 48, 0.68) 0%, rgba(28, 28, 32, 0.56) 50%, rgba(40, 40, 46, 0.64) 100%);
         box-shadow:
-            0 12px 28px rgba(0, 0, 0, 0.45),
+            0 8px 22px rgba(0, 0, 0, 0.42),
             inset 0 1px 1px rgba(255, 255, 255, 0.24),
             inset 0 -1px 2px rgba(0, 0, 0, 0.35);
     }
