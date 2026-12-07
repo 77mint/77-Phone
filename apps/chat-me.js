@@ -1,7 +1,7 @@
 /* =========================================================
-   Chat 我的页（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片）
+   Chat 我的页（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片 + 极简定制图标）
    - 保留完整二级子页与主/小号/Char 带锁账号逻辑
-   - 附带 iOS Safari 底栏按钮捕获级命中兜底，防止边缘吞点击
+   - 附带 iOS Safari 底栏按钮捕获级命中兜底
    ========================================================= */
 (function () {
   var rendering = false, pageStack = [], overlayEl = null, modalBackdropEl = null, toastEl = null, toastTimer = null;
@@ -13,16 +13,16 @@
 
   var WALLET_ITEM = {
     id: 'wallet', label: '钱包',
-    icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>'
+    icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.6-.8L4 20.5l1.2-4.2A8.5 8.5 0 1 1 21 11.5z"/><polyline points="8.8 11.8 11 14 15.6 9.4"/></svg>'
   };
   var GROUP_ITEMS = [
-    { id: 'favorites', label: '收藏', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7.3v9.4L12 21.5 3.5 16.7V7.3Z"/><path d="M3.5 7.3 12 12l8.5-4.7"/><path d="M12 12v9.5"/></svg>' },
-    { id: 'stickers', label: '表情包', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.2 13.8c.9 1.6 2.2 2.4 3.8 2.4s2.9-.8 3.8-2.4"/><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/></svg>' },
-    { id: 'moments', label: '朋友圈', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="M21 16.5l-4.8-4.8a1.2 1.2 0 0 0-1.7 0L7.5 18.7"/></svg>' }
+    { id: 'favorites', label: '收藏', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6.5h12"/><rect x="4" y="9" width="16" height="11" rx="2.5"/><circle cx="12" cy="13.2" r="1.5" fill="currentColor" stroke="none"/><path d="M9.4 17.6a2.8 2.8 0 0 1 5.2 0" fill="currentColor" stroke="none"/></svg>' },
+    { id: 'stickers', label: '表情包', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5a2 2 0 0 1 2-2h4.2l1.8 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="15.8" cy="14" r="1.5" fill="currentColor" stroke="none"/><path d="M13.3 18.2a2.6 2.6 0 0 1 5 0" fill="currentColor" stroke="none"/></svg>' },
+    { id: 'moments', label: '朋友圈', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 15.5V7.5a2 2 0 0 1 2-2h6"/><path d="M8.5 18V10a2 2 0 0 1 2-2h6"/><rect x="11.5" y="10.5" width="9" height="10" rx="2"/><circle cx="16" cy="14.2" r="1.4" fill="currentColor" stroke="none"/><path d="M13.5 18.4a2.6 2.6 0 0 1 5 0" fill="currentColor" stroke="none"/></svg>' }
   ];
   var SETTINGS_ITEM = {
     id: 'settings', label: '设置',
-    icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+    icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.2"/><path d="M3.8 18.5a5.8 5.8 0 0 1 9.2-4.6"/><circle cx="17.2" cy="16.8" r="2.2" fill="currentColor" stroke="none"/><path d="M17.2 12.8v1.2M17.2 19.6v1.2M13.2 16.8h1.2M20 16.8h1.2M14.4 14l.9.9M19.1 18.7l.9.9M20 14l-.9.9M15.3 18.7l-.9.9" stroke-width="1.7"/></svg>'
   };
 
   var SVG_ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
