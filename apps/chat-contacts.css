@@ -1,52 +1,55 @@
 /* =========================================================
-   Chat 联系人页（仿微信通讯录独立模块，纯白主色调 + 预留美化变量）
+   Chat 联系人页 (apps/chat-contacts.css)
+   - 与 Chats / Me 统一：浅灰底 #efefef + 白色圆角卡片 / 黑夜 #000000 + #1c1c1e
+   - 模仿 P2 顶部分组胶囊栏：首个 Default，后续分组自动接在后面
+   - 日夜三态完整同步，全文字跟随 --app-font-size
    ========================================================= */
+
 #app-chat .ct-app.is-contacts-tab {
-  --ctc-bg: #ffffff;
+  --ctc-bg: #efefef;
   --ctc-card-bg: #ffffff;
-  --ctc-sec-bg: #ffffff;
-  --ctc-search-bg: #f2f2f7;
+  --ctc-search-bg: #ffffff;
   --ctc-text: #111111;
   --ctc-muted: #8e8e93;
   --ctc-accent: #111111;
-  --ctc-divider: rgba(0, 0, 0, 0.07);
-  --ctc-avatar-radius: 6px;
+  --ctc-accent-text: #ffffff;
+  --ctc-divider: rgba(0, 0, 0, 0.06);
+  --ctc-press: #f5f5f7;
+  --ctc-avatar-bg: #efefef;
+  --ctc-avatar-radius: 50%;
 }
 
 #app-chat .ct-app.is-contacts-tab .ct-topbar {
   background: var(--ctc-bg);
-  justify-content: center;
+  justify-content: space-between;
   position: relative;
 }
 
 #app-chat .ct-app.is-contacts-tab .ct-topbar-left {
-  justify-content: center;
-}
-
-#app-chat .ct-app.is-contacts-tab #ctTitle {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--ctc-text);
-  text-align: center;
+  justify-content: flex-start;
 }
 
 .ctc-add-btn {
   display: none;
-  position: absolute;
-  right: 14px;
-  bottom: 7px;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   align-items: center;
   justify-content: center;
   background: transparent;
   border: none;
   color: var(--ctc-text, #111111);
   padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.ctc-add-btn:active {
+.ctc-add-btn:active,
+.ctc-add-btn.is-pressed {
   opacity: 0.55;
+  transform: scale(0.88);
 }
 
 #app-chat .ct-app.is-contacts-tab .ctc-add-btn {
@@ -70,20 +73,21 @@
   background: var(--ctc-bg);
 }
 
+/* 顶部搜索栏 */
 .ctc-search-bar {
-  background: var(--ctc-bg);
-  padding: 4px 14px 10px;
+  background: transparent;
+  padding: 6px 16px 10px;
   flex-shrink: 0;
 }
 
 .ctc-search-box {
   position: relative;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--ctc-search-bg);
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 14px;
 }
 
 .ctc-search-placeholder {
@@ -93,8 +97,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 14px;
-  color: #8e8e93;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  color: var(--ctc-muted);
   pointer-events: none;
 }
 
@@ -110,30 +114,87 @@
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: var(--app-font-size, 15px);
+  font-size: max(16px, var(--app-font-size, 15px));
   color: var(--ctc-text);
   text-align: left;
 }
 
+/* 模仿 P2 的白色圆角分组胶囊横栏 */
+.ctc-group-bar-wrap {
+  padding: 0 16px 12px;
+  flex-shrink: 0;
+}
+
+.ctc-group-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  background: var(--ctc-card-bg);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ctc-group-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.ctc-group-pill {
+  border: none;
+  background: transparent;
+  color: var(--ctc-muted);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease, color 0.16s ease;
+}
+
+.ctc-group-pill:active,
+.ctc-group-pill.is-pressed {
+  transform: scale(0.93);
+}
+
+.ctc-group-pill.active {
+  background: var(--ctc-accent);
+  color: var(--ctc-accent-text);
+}
+
+/* 列表区 */
 .ctc-list-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--ctc-bg);
+  padding: 0 16px;
+}
+
+.ctc-list-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .ctc-sec-head {
-  padding: 6px 16px 2px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 8px 6px 5px;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  font-weight: 600;
   color: var(--ctc-muted);
-  background: var(--ctc-sec-bg);
-  line-height: 1.4;
+  background: transparent;
+  line-height: 1.3;
 }
 
 .ctc-sec-group {
   background: var(--ctc-card-bg);
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 6px;
 }
 
 .ctc-row {
@@ -141,19 +202,23 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 32px 9px 16px;
+  padding: 11px 28px 11px 14px;
   background: var(--ctc-card-bg);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease;
 }
 
-.ctc-row:active {
-  background: #f2f2f7;
+.ctc-row:active,
+.ctc-row.is-pressed {
+  background: var(--ctc-press);
 }
 
 .ctc-row::after {
   content: "";
   position: absolute;
   left: 68px;
-  right: 0;
+  right: 14px;
   bottom: 0;
   height: 0.5px;
   background: var(--ctc-divider);
@@ -164,18 +229,18 @@
 }
 
 .ctc-avatar {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: var(--ctc-avatar-radius);
   overflow: hidden;
   flex-shrink: 0;
-  background: #f2f2f7;
-  color: #111111;
+  background: var(--ctc-avatar-bg);
+  color: var(--ctc-text);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 700;
 }
 
 .ctc-avatar img {
@@ -189,6 +254,7 @@
   flex: 1;
   min-width: 0;
   font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 500;
   color: var(--ctc-text);
   white-space: nowrap;
   overflow: hidden;
@@ -197,61 +263,61 @@
 
 .ctc-total {
   text-align: center;
-  font-size: 14px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
   color: var(--ctc-muted);
-  padding: 18px 0 96px;
-  background: var(--ctc-bg);
+  padding: 18px 0 116px;
+  background: transparent;
 }
 
 .ctc-empty {
   text-align: center;
-  font-size: 14px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
   color: var(--ctc-muted);
-  padding: 60px 20px 96px;
+  padding: 60px 20px 116px;
 }
 
 .ctc-index-bar {
   position: absolute;
-  right: 3px;
-  top: 52px;
-  bottom: 84px;
+  right: 2px;
+  top: 108px;
+  bottom: 92px;
   z-index: 15;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  width: 18px;
+  width: 16px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
 .ctc-index-item {
-  width: 16px;
-  height: 15px;
+  width: 15px;
+  height: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
-  color: #666666;
+  color: var(--ctc-muted);
   border-radius: 50%;
 }
 
 .ctc-index-item.active {
   background: var(--ctc-accent);
-  color: #ffffff;
+  color: var(--ctc-accent-text);
 }
 
 .ctc-index-toast {
   position: absolute;
-  right: 36px;
+  right: 34px;
   top: 50%;
   transform: translateY(-50%);
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: rgba(17, 17, 17, 0.72);
+  background: rgba(17, 17, 17, 0.78);
   color: #ffffff;
   font-size: 22px;
   font-weight: 600;
@@ -264,4 +330,45 @@
 
 .ctc-index-toast.show {
   display: flex;
+}
+
+/* =========================================================
+   深色模式：手动深色 + 跟随系统深色（日夜三态）
+   ========================================================= */
+html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab {
+  --ctc-bg: #000000;
+  --ctc-card-bg: #1c1c1e;
+  --ctc-search-bg: #1c1c1e;
+  --ctc-text: #f2f2f7;
+  --ctc-muted: #8e8e93;
+  --ctc-accent: #f2f2f7;
+  --ctc-accent-text: #111111;
+  --ctc-divider: rgba(255, 255, 255, 0.08);
+  --ctc-press: #2c2c2e;
+  --ctc-avatar-bg: #2c2c2e;
+}
+
+html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-group-bar,
+html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-sec-group {
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab {
+    --ctc-bg: #000000;
+    --ctc-card-bg: #1c1c1e;
+    --ctc-search-bg: #1c1c1e;
+    --ctc-text: #f2f2f7;
+    --ctc-muted: #8e8e93;
+    --ctc-accent: #f2f2f7;
+    --ctc-accent-text: #111111;
+    --ctc-divider: rgba(255, 255, 255, 0.08);
+    --ctc-press: #2c2c2e;
+    --ctc-avatar-bg: #2c2c2e;
+  }
+
+  html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab .ctc-group-bar,
+  html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab .ctc-sec-group {
+    border: 0.5px solid rgba(255, 255, 255, 0.07);
+  }
 }
