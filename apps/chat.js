@@ -1,6 +1,7 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
+   - 每次从桌面打开自动回到 Chats，并内置 380ms 底栏防穿透锁
    - 顶栏标题 Chats / Chats(未读数)，点标题直接回桌面；右上角 🔍 展开搜索 + 原生 <select>
    - 会话左滑：置顶｜未读/已读｜不显示｜删除（黑白灰极简，translate3d 防卡顿）
    - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
@@ -41,6 +42,7 @@
     let expandedCotIds = new Set();
     let typingThreads = new Set();
     let openSwipeRow = null;
+    let openGuardUntil = 0;
 
     let holdState = {
         active: false, mode: 'voice', zone: 'send', startTime: 0,
@@ -293,6 +295,34 @@
         }
     }
 
+    function resetToChatsTab() {
+        const root = document.getElementById('app-chat');
+        if (!root) return;
+        activeTab = 'messages';
+        searchOpen = false;
+        searchKeyword = '';
+        const appEl = root.querySelector('.ct-app');
+        if (appEl) appEl.classList.remove('is-contacts-tab', 'is-moments-tab', 'is-me-tab');
+        root.querySelectorAll('.ct-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'messages'));
+        renderActiveTab();
+    }
+
+    function watchAppOpen(root) {
+        if (!root || root.dataset.openWatchBound === '1') return;
+        root.dataset.openWatchBound = '1';
+        const isVisible = () => root.classList.contains('open') || root.classList.contains('active') || getComputedStyle(root).display !== 'none';
+        let wasVisible = isVisible();
+        const ob = new MutationObserver(() => {
+            const nowVisible = isVisible();
+            if (nowVisible && !wasVisible) {
+                openGuardUntil = Date.now() + 380;
+                resetToChatsTab();
+            }
+            wasVisible = nowVisible;
+        });
+        ob.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
+
     function getCharPovThreads(povCharId) {
         const userName = getCharRemarkForUser(povCharId), dmId = 'dm-' + povCharId;
         const baseDm = getThreads().find(t => t.id === dmId);
@@ -481,7 +511,7 @@
                 <div class="ct-modal-mask" id="ctThreadActionModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title" id="ctThreadActionTitle">聊天操作</div><button class="ct-modal-close" data-close-modal="ctThreadActionModal">×</button></div><div id="ctThreadActionBody"></div></div></div>
                 <div class="ct-toast" id="ctToast"></div>
             </div>`;
-        bindTactilePress(root); bindEvents(); renderActiveTab();
+        bindTactilePress(root); bindEvents(); watchAppOpen(root); renderActiveTab();
     }
 
     function setVoiceMode(enabled) {
@@ -645,8 +675,18 @@
 
     function bindEvents() {
         const root = document.getElementById('app-chat');
+        const bottomBar = root.querySelector('.ct-bottom-bar');
+        if (bottomBar) {
+            bottomBar.addEventListener('click', (e) => {
+                if (Date.now() < openGuardUntil) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                }
+            }, true);
+        }
         root.querySelectorAll('.ct-tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
+                if (Date.now() < openGuardUntil) { e.stopImmediatePropagation(); return; }
                 activeTab = btn.dataset.tab;
                 if (activeTab !== 'messages') { searchOpen = false; searchKeyword = ''; }
                 root.querySelectorAll('.ct-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
