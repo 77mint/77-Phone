@@ -1,6 +1,7 @@
 /* =========================================================
    设置 App (apps/settings.js)
-   - 检查更新 & 发现新版本居中弹窗（原地无损更新，绝不清空数据）
+   - 全自动双保险检查更新（index.html 全文 + 全站 JS/CSS 服务器指纹）
+   - 发现新版本居中弹窗，原地无损更新（强制刷新变动文件缓存，绝不清空数据）
    - 整机配置一键备份 / 恢复 (JSON) + 本地存储占用查看
    ========================================================= */
 (function () {
@@ -8,12 +9,15 @@
   if (!root) return;
 
   var KEY_VER_SIG = 'phone_app_ver_sig_v1';
+  var KEY_SNAP = 'phone_app_asset_snap_v2';
   var KEY_LAST_CHECK = 'phone_app_last_check_v1';
   var KEY_AUTO_CHECK = 'phone_app_auto_check_v1';
 
-  var remoteSig = '';
+  var remoteSnap = null;
+  var changedUrls = [];
   var hasUpdate = false;
   var checking = false;
+  var updating = false;
   var pendingRestoreObj = null;
 
   function hashStr(str) {
@@ -25,24 +29,69 @@
     return (h >>> 0).toString(36).toUpperCase();
   }
 
-  function extractSigFromHtml(html) {
-    var re = /(?:href|src)=["']([^"']+\?v=[^"']+)["']/gi;
-    var items = [], m;
-    while ((m = re.exec(String(html || ''))) !== null) {
-      if (m[1]) items.push(m[1].trim());
-    }
-    if (items.length) return 'V-' + hashStr(items.sort().join('|'));
-    return 'V-' + hashStr(String(html || '').slice(0, 8000));
+  function isLocalAsset(u) {
+    if (!u) return false;
+    var s = String(u).trim();
+    if (!s || s.charAt(0) === '#') return false;
+    if (/^(?:https?:|\/\/|data:|blob:|mailto:)/i.test(s)) return false;
+    return true;
   }
 
-  function getCurrentDomSig() {
-    var items = [];
-    document.querySelectorAll('link[href*="?v="], script[src*="?v="]').forEach(function (el) {
-      var u = el.getAttribute('href') || el.getAttribute('src') || '';
-      if (u) items.push(u.trim());
+  function extractAssetsFromHtml(html) {
+    var seen = {}, list = [];
+    var re = /<(?:link|script)\b[^>]*(?:href|src)=["']([^"']+)["'][^>]*>/gi;
+    var m;
+    while ((m = re.exec(String(html || ''))) !== null) {
+      var raw = m[0], url = (m[1] || '').trim();
+      if (!isLocalAsset(url)) continue;
+      if (/^<link\b/i.test(raw) && !/rel=["'][^"']*stylesheet/i.test(raw)) continue;
+      if (!seen[url]) {
+        seen[url] = 1;
+        list.push(url);
+      }
+    }
+    return list.sort();
+  }
+
+  function getCurrentDomAssets() {
+    var seen = {}, list = [];
+    document.querySelectorAll('link[rel="stylesheet"][href], script[src]').forEach(function (el) {
+      var u = (el.getAttribute('href') || el.getAttribute('src') || '').trim();
+      if (isLocalAsset(u) && !seen[u]) {
+        seen[u] = 1;
+        list.push(u);
+      }
     });
-    if (items.length) return 'V-' + hashStr(items.sort().join('|'));
-    return localStorage.getItem(KEY_VER_SIG) || 'V-INIT';
+    return list.sort();
+  }
+
+  function getDomSigFromList(list) {
+    return list.length ? 'V-' + hashStr(list.join('|')) : 'V-INIT';
+  }
+
+  function readSavedSnap() {
+    try {
+      var raw = localStorage.getItem(KEY_SNAP);
+      if (!raw) return null;
+      var obj = JSON.parse(raw);
+      return (obj && obj.sig && obj.files) ? obj : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSnap(snap) {
+    if (!snap) return;
+    try {
+      localStorage.setItem(KEY_SNAP, JSON.stringify(snap));
+      localStorage.setItem(KEY_VER_SIG, snap.sig);
+    } catch (e) {}
+  }
+
+  function getDisplayVer() {
+    var saved = readSavedSnap();
+    if (saved && saved.sig) return saved.sig;
+    return localStorage.getItem(KEY_VER_SIG) || getDomSigFromList(getCurrentDomAssets());
   }
 
   function isAutoCheckOn() { return localStorage.getItem(KEY_AUTO_CHECK) !== '0'; }
@@ -71,6 +120,54 @@
       String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
 
+  function runInBatches(items, batchSize, worker) {
+    var idx = 0;
+    function next() {
+      if (idx >= items.length) return Promise.resolve();
+      var slice = items.slice(idx, idx + batchSize);
+      idx += batchSize;
+      return Promise.all(slice.map(worker)).then(next);
+    }
+    return next();
+  }
+
+  function probeRemoteSnapshot() {
+    var ts = Date.now();
+    return fetch('./index.html?_chk=' + ts, { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('http_' + res.status);
+        return res.text();
+      })
+      .then(function (html) {
+        var normHtml = String(html || '').replace(/\r\n/g, '\n').trim();
+        var htmlHash = hashStr(normHtml);
+        var assets = extractAssetsFromHtml(normHtml);
+        var files = {};
+        return runInBatches(assets, 8, function (url) {
+          var probeUrl = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_chk=' + ts;
+          return fetch(probeUrl, { method: 'HEAD', cache: 'no-store' })
+            .then(function (r) {
+              if (!r.ok) { files[url] = 'err_' + r.status; return; }
+              var etag = (r.headers.get('etag') || '').trim();
+              var lm = (r.headers.get('last-modified') || '').trim();
+              var cl = (r.headers.get('content-length') || '').trim();
+              files[url] = etag || (lm + ':' + cl) || 'ok';
+            })
+            .catch(function () { files[url] = 'net_err'; });
+        }).then(function () {
+          var tokens = assets.map(function (u) { return u + '=' + (files[u] || ''); });
+          var sig = 'V-' + hashStr('HTML=' + htmlHash + '|' + tokens.join('|'));
+          return {
+            sig: sig,
+            htmlHash: htmlHash,
+            domSig: getDomSigFromList(assets),
+            assets: assets,
+            files: files
+          };
+        });
+      });
+  }
+
   var toastTimer = null;
   function showToast(msg) {
     var el = document.getElementById('stToast');
@@ -78,7 +175,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
 
   function ensureUpdatePopup() {
@@ -99,7 +196,7 @@
     bindTactileOn(mask, '.st-btn');
     mask.querySelector('#stPopupGoUpdate').addEventListener('click', function () {
       mask.classList.remove('open');
-      applySoftReload(remoteSig || getCurrentDomSig());
+      applySoftReload(remoteSnap, changedUrls);
     });
     mask.querySelector('#stPopupLater').addEventListener('click', function () {
       mask.classList.remove('open');
@@ -110,48 +207,101 @@
     return mask;
   }
 
-  function showUpdatePopup(newSig) {
+  function showUpdatePopup(newSig, count) {
     var mask = ensureUpdatePopup();
     var desc = mask.querySelector('#stUpdatePopupDesc');
-    if (desc) desc.textContent = '检测到新版本 ' + (newSig || '') + '，点击即可原地更新（保留全部本地数据）。';
+    if (desc) {
+      var extra = count > 0 ? ('（共 ' + count + ' 项文件变动）') : '';
+      desc.textContent = '检测到新版本 ' + (newSig || '') + extra + '，点击即可原地更新（保留全部本地数据）。';
+    }
     mask.classList.add('open');
   }
 
-  function applySoftReload(nextSig) {
-    showToast('正在更新（数据保留）...');
-    if (nextSig) { try { localStorage.setItem(KEY_VER_SIG, nextSig); } catch (e) {} }
-    var cleanTasks = [];
+  function applySoftReload(nextSnap, targetUrls) {
+    if (updating) return;
+    updating = true;
+    showToast('正在拉取最新代码（数据保留）...');
+
+    if (nextSnap && nextSnap.sig) {
+      saveSnap(nextSnap);
+    } else {
+      try { localStorage.removeItem(KEY_SNAP); } catch (e) {}
+    }
+
+    var urlsToReload = ['./', './index.html'];
+    var list = (targetUrls && targetUrls.length) ? targetUrls : getCurrentDomAssets();
+    list.forEach(function (u) {
+      if (isLocalAsset(u) && urlsToReload.indexOf(u) === -1) urlsToReload.push(u);
+    });
+
+    var tasks = [];
+    tasks.push(runInBatches(urlsToReload, 8, function (u) {
+      return fetch(u, { cache: 'reload' }).catch(function () {});
+    }));
     if (window.caches && typeof window.caches.keys === 'function') {
-      cleanTasks.push(window.caches.keys().then(function (keys) {
+      tasks.push(window.caches.keys().then(function (keys) {
         return Promise.all(keys.map(function (k) { return window.caches.delete(k); }));
       }).catch(function () {}));
     }
     if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
-      cleanTasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+      tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
         return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
       }).catch(function () {}));
     }
-    Promise.all(cleanTasks).finally(function () {
+
+    Promise.all(tasks).finally(function () {
       var base = location.origin + location.pathname;
-      setTimeout(function () { location.replace(base + '?u=' + Date.now()); }, 200);
+      setTimeout(function () { location.replace(base + '?u=' + Date.now()); }, 180);
     });
   }
 
   function checkForUpdates(silent) {
-    if (checking) return;
+    if (checking || updating) return;
     checking = true;
     if (!silent) render();
-    var localSig = getCurrentDomSig();
-    fetch('./index.html?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (res) { if (!res.ok) throw new Error('http_' + res.status); return res.text(); })
-      .then(function (html) {
-        remoteSig = extractSigFromHtml(html);
+
+    var localDomSig = getDomSigFromList(getCurrentDomAssets());
+    var savedSnap = readSavedSnap();
+
+    probeRemoteSnapshot()
+      .then(function (snap) {
+        remoteSnap = snap;
         try { localStorage.setItem(KEY_LAST_CHECK, String(Date.now())); } catch (e) {}
-        hasUpdate = !!(remoteSig && remoteSig !== localSig);
+
+        var diff = [];
+        var domChanged = !!(snap.domSig && localDomSig && snap.domSig !== localDomSig);
+
+        if (!savedSnap) {
+          if (domChanged) {
+            diff = snap.assets.slice();
+            hasUpdate = true;
+          } else {
+            saveSnap(snap);
+            hasUpdate = false;
+          }
+        } else {
+          if (snap.htmlHash !== savedSnap.htmlHash || domChanged) {
+            diff.push('./index.html');
+          }
+          var allKeys = {};
+          Object.keys(snap.files || {}).forEach(function (k) { allKeys[k] = 1; });
+          Object.keys(savedSnap.files || {}).forEach(function (k) { allKeys[k] = 1; });
+          Object.keys(allKeys).forEach(function (k) {
+            var nv = snap.files[k], ov = savedSnap.files[k];
+            if (nv && nv !== 'net_err' && nv !== ov) diff.push(k);
+          });
+          hasUpdate = diff.length > 0 || domChanged;
+        }
+
+        changedUrls = diff;
         checking = false;
         render();
-        if (hasUpdate) showUpdatePopup(remoteSig);
-        else if (!silent) showToast('当前已是最新版本');
+
+        if (hasUpdate) {
+          showUpdatePopup(snap.sig, diff.length);
+        } else if (!silent) {
+          showToast('当前已是最新版本');
+        }
       })
       .catch(function () {
         checking = false;
@@ -177,7 +327,7 @@
   }
 
   function render() {
-    var localSig = getCurrentDomSig();
+    var verTxt = getDisplayVer();
     var lastCheck = formatCheckTime(localStorage.getItem(KEY_LAST_CHECK));
     var autoOn = isAutoCheckOn();
     var stor = calcStorageSize();
@@ -197,7 +347,7 @@
           '<div class="st-sec-label">软件更新</div>' +
           '<div class="st-card st-card-pad">' +
             '<div class="st-ver-top">' +
-              '<div><div class="st-ver-title">小手机版本 ' + localSig + '</div><div class="st-ver-sub">上次检查：' + lastCheck + '</div></div>' +
+              '<div><div class="st-ver-title">小手机版本 ' + verTxt + '</div><div class="st-ver-sub">上次检查：' + lastCheck + '</div></div>' +
               '<span class="' + badgeCls + '">' + badgeTxt + '</span>' +
             '</div>' +
             '<div class="st-btn-row">' +
@@ -247,7 +397,7 @@
     var modal = document.getElementById('stRestoreModal');
 
     if (checkBtn) checkBtn.addEventListener('click', function () { checkForUpdates(false); });
-    if (updateBtn) updateBtn.addEventListener('click', function () { applySoftReload(remoteSig || getCurrentDomSig()); });
+    if (updateBtn) updateBtn.addEventListener('click', function () { applySoftReload(remoteSnap, changedUrls); });
     if (autoRow) autoRow.addEventListener('click', function () {
       localStorage.setItem(KEY_AUTO_CHECK, isAutoCheckOn() ? '0' : '1');
       render();
@@ -281,7 +431,7 @@
       Object.keys(pendingRestoreObj).forEach(function (k) { try { localStorage.setItem(k, pendingRestoreObj[k]); } catch (e) {} });
       pendingRestoreObj = null;
       if (modal) modal.classList.remove('open');
-      applySoftReload(getCurrentDomSig());
+      applySoftReload(null, []);
     });
   }
 
