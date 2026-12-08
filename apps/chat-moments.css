@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 朋友圈页 (apps/chat-moments.css)
-   - 方案 2：保留全宽封面（未传图柔和浅灰 #dcdce0）+ 下半部分 #efefef 灰底 + 白色圆角动态卡片
-   - 圆形头像、三态日夜模式完整同步、全文字跟随 --app-font-size
+   - 全宽封面 + #efefef 灰底白卡动态流 + 微信小圆角方形无白框头像
+   - 右上角纯相机图标（无外圈），日夜三态完整同步，全文字跟随 --app-font-size
    - 隐藏弹窗使用 display: none 不占合成层，输入框 max(16px, ...) 防缩放
    ========================================================= */
 
@@ -68,17 +68,17 @@
   display: none;
 }
 
+/* 右上角纯相机图标，无外圈 */
 .ctm-camera-btn {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 10px);
   right: 16px;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.45);
+  background: transparent !important;
   border: none;
   color: #111111;
   z-index: 5;
@@ -89,13 +89,13 @@
 }
 
 .ctm-cover-area.has-cover .ctm-camera-btn {
-  background: rgba(0, 0, 0, 0.28);
   color: #ffffff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.42));
 }
 
 .ctm-camera-btn:active,
 .ctm-camera-btn.is-pressed {
-  opacity: 0.65;
+  opacity: 0.6;
   transform: scale(0.9);
 }
 
@@ -105,7 +105,7 @@
   align-items: flex-end;
   justify-content: flex-end;
   gap: 12px;
-  padding: 0 18px;
+  padding: 0 16px;
   margin-top: -46px;
   margin-bottom: 18px;
   pointer-events: none;
@@ -124,12 +124,13 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.48);
 }
 
+/* 微信方形小圆角，无外圈白框 */
 .ctm-me-avatar {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
+  width: 66px;
+  height: 66px;
+  border-radius: 7px;
   background: var(--ctm-card-bg);
-  border: 3px solid var(--ctm-bg);
+  border: none;
   color: var(--ctm-text);
   display: flex;
   align-items: center;
@@ -138,7 +139,7 @@
   font-weight: 700;
   overflow: hidden;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .ctm-me-avatar img {
@@ -174,7 +175,7 @@
 .ctm-post-avatar {
   width: 42px;
   height: 42px;
-  border-radius: 50%;
+  border-radius: 6px;
   background: var(--ctm-soft-bg);
   color: var(--ctm-text);
   display: flex;
@@ -687,7 +688,7 @@
 .ctm-pick-av {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 6px;
   background: var(--ctm-soft-bg);
   color: var(--ctm-text);
   display: flex;
@@ -742,7 +743,7 @@ html[data-theme="dark"] #app-chat .ct-app.is-moments-tab {
 }
 
 html[data-theme="dark"] #app-chat .ct-app.is-moments-tab .ctm-camera-btn {
-  background: rgba(255, 255, 255, 0.14);
+  background: transparent !important;
   color: #f2f2f7;
 }
 
@@ -775,7 +776,7 @@ html[data-theme="dark"] #app-chat .ct-app.is-moments-tab .ctm-pick-check.on {
   }
 
   html:not([data-theme="light"]) #app-chat .ct-app.is-moments-tab .ctm-camera-btn {
-    background: rgba(255, 255, 255, 0.14);
+    background: transparent !important;
     color: #f2f2f7;
   }
 
