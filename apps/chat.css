@@ -2,7 +2,7 @@
    Chat 主页 & 聊天窗口 (apps/chat.css)
    - 浅色 #efefef + 白色卡片 / 黑夜 #000000 + #1c1c1e 卡片（三态完整同步）
    - 顶栏无缝衔接，Chats 标题点击即回桌面，右上角搜索 + 原生菜单
-   - 会话左滑：置顶｜不显示｜删除
+   - 会话左滑：置顶｜未读/已读｜不显示｜删除（黑白灰四阶极简）
    - 仅底栏保留毛玻璃，全文字跟随 --app-font-size 全局缩放
    ========================================================= */
 
@@ -133,7 +133,7 @@
 .ct-scroll::-webkit-scrollbar { display: none; }
 
 .ct-search-bar {
-    padding: 2px 16px 10px;
+    padding: 6px 16px 4px;
     background: transparent;
     display: flex;
     align-items: center;
@@ -187,7 +187,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 6px 20px 18px;
+    padding: 18px 20px 18px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
     transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
@@ -260,7 +260,7 @@
     align-items: flex-end;
     gap: 14px;
     overflow-x: auto;
-    padding: 20px 16px 14px;
+    padding: 26px 16px 14px;
     -webkit-overflow-scrolling: touch;
 }
 
@@ -329,15 +329,20 @@
 }
 
 /* =========================================================
-   会话卡片 + 左滑抽屉（置顶｜不显示｜删除）
+   会话卡片 + 左滑抽屉（置顶｜未读｜不显示｜删除 黑白灰四阶）
    ========================================================= */
 .ct-flat-list {
-    margin: 4px 16px 0;
+    margin: 16px 16px 0;
     display: flex;
     flex-direction: column;
     background: #ffffff;
     border-radius: 22px;
     overflow: hidden;
+}
+
+.ct-pin-hero + .ct-flat-list,
+.ct-pin-strip + .ct-flat-list {
+    margin-top: 4px;
 }
 
 .ct-swipe-row {
@@ -365,7 +370,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: 196px;
+    width: 216px;
     display: flex;
     align-items: stretch;
     z-index: 1;
@@ -374,11 +379,11 @@
 .ct-swipe-act {
     border: none;
     margin: 0;
-    padding: 0 6px;
-    color: #ffffff;
+    padding: 0 4px;
     font-family: inherit;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
+    font-size: calc(var(--app-font-size, 15px) - 3px);
     font-weight: 600;
+    white-space: nowrap;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -387,11 +392,12 @@
     transition: opacity 0.14s ease;
 }
 
-.ct-swipe-act.is-pin { width: 64px; background: #3478f6; }
-.ct-swipe-act.is-hide { width: 68px; background: #ff9500; }
-.ct-swipe-act.is-del { width: 64px; background: #ff3b30; }
+.ct-swipe-act.is-pin { width: 52px; background: #dedee3; color: #111111; }
+.ct-swipe-act.is-unread { width: 52px; background: #aeaeB4; color: #ffffff; }
+.ct-swipe-act.is-hide { width: 60px; background: #636366; color: #ffffff; }
+.ct-swipe-act.is-del { width: 52px; background: #1c1c1e; color: #ffffff; }
 .ct-swipe-act:active,
-.ct-swipe-act.is-pressed { opacity: 0.8; }
+.ct-swipe-act.is-pressed { opacity: 0.78; }
 
 .ct-swipe-content {
     position: relative;
@@ -724,7 +730,6 @@
 .ct-primary-btn { width: 100%; margin-top: 10px; border: none; background: #111111; color: #ffffff; border-radius: 16px; padding: 13px; font-family: inherit; font-size: var(--app-font-size, 15px); font-weight: 700; cursor: pointer; flex-shrink: 0; transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease; }
 .ct-primary-btn:active, .ct-primary-btn.is-pressed { transform: scale(0.96); opacity: 0.88; }
 .ct-primary-btn.ct-btn-soft { background: #f2f2f7; color: #111111; }
-.ct-primary-btn.ct-btn-danger { background: #ff3b30; color: #ffffff; }
 .ct-profile-head { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 14px; border-bottom: 0.5px solid rgba(0, 0, 0, 0.08); margin-bottom: 12px; }
 .ct-profile-body { font-size: calc(var(--app-font-size, 15px) - 2px); line-height: 1.65; color: #3a3a3c; white-space: pre-wrap; overflow-y: auto; max-height: 220px; }
 .ct-toast { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%); background: rgba(17, 17, 17, 0.86); color: #ffffff; padding: 8px 16px; border-radius: 999px; font-size: calc(var(--app-font-size, 15px) - 3px); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 80; white-space: nowrap; }
@@ -771,6 +776,11 @@ html[data-theme="dark"] #app-chat .ct-flat-list,
 html[data-theme="dark"] #app-chat .ct-pin-bubble,
 html[data-theme="dark"] #app-chat .ct-pin-mini-bubble { border: 0.5px solid rgba(255, 255, 255, 0.07); }
 
+html[data-theme="dark"] #app-chat .ct-swipe-act.is-pin { background: #525256; color: #f2f2f7; }
+html[data-theme="dark"] #app-chat .ct-swipe-act.is-unread { background: #3e3e42; color: #f2f2f7; }
+html[data-theme="dark"] #app-chat .ct-swipe-act.is-hide { background: #2c2c2e; color: #e5e5ea; }
+html[data-theme="dark"] #app-chat .ct-swipe-act.is-del { background: #f2f2f7; color: #111111; }
+
 html[data-theme="dark"] #app-chat .ct-pin-bubble::after { border-color: #1c1c1e transparent transparent transparent; }
 html[data-theme="dark"] #app-chat .ct-row::after,
 html[data-theme="dark"] #app-chat .ct-swipe-row::after { background: rgba(255, 255, 255, 0.08); }
@@ -787,7 +797,6 @@ html[data-theme="dark"] #app-chat .ct-modal-input,
 html[data-theme="dark"] #app-chat .ct-modal-close,
 html[data-theme="dark"] #app-chat .ct-pill-btn.done { background: #2c2c2e !important; color: #e5e5ea; }
 html[data-theme="dark"] #app-chat .ct-primary-btn.ct-btn-soft { background: #2c2c2e !important; color: #f2f2f7 !important; }
-html[data-theme="dark"] #app-chat .ct-primary-btn.ct-btn-danger { background: #ff453a !important; color: #ffffff !important; }
 html[data-theme="dark"] #app-chat .ct-load-more { background: rgba(255, 255, 255, 0.1); color: #a1a1a6; }
 
 html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-name,
@@ -881,6 +890,11 @@ html[data-theme="dark"] #app-chat .ct-toast { background: rgba(44, 44, 46, 0.94)
     html:not([data-theme="light"]) #app-chat .ct-pin-bubble,
     html:not([data-theme="light"]) #app-chat .ct-pin-mini-bubble { border: 0.5px solid rgba(255, 255, 255, 0.07); }
 
+    html:not([data-theme="light"]) #app-chat .ct-swipe-act.is-pin { background: #525256; color: #f2f2f7; }
+    html:not([data-theme="light"]) #app-chat .ct-swipe-act.is-unread { background: #3e3e42; color: #f2f2f7; }
+    html:not([data-theme="light"]) #app-chat .ct-swipe-act.is-hide { background: #2c2c2e; color: #e5e5ea; }
+    html:not([data-theme="light"]) #app-chat .ct-swipe-act.is-del { background: #f2f2f7; color: #111111; }
+
     html:not([data-theme="light"]) #app-chat .ct-pin-bubble::after { border-color: #1c1c1e transparent transparent transparent; }
     html:not([data-theme="light"]) #app-chat .ct-row::after,
     html:not([data-theme="light"]) #app-chat .ct-swipe-row::after { background: rgba(255, 255, 255, 0.08); }
@@ -897,7 +911,6 @@ html[data-theme="dark"] #app-chat .ct-toast { background: rgba(44, 44, 46, 0.94)
     html:not([data-theme="light"]) #app-chat .ct-modal-close,
     html:not([data-theme="light"]) #app-chat .ct-pill-btn.done { background: #2c2c2e !important; color: #e5e5ea; }
     html:not([data-theme="light"]) #app-chat .ct-primary-btn.ct-btn-soft { background: #2c2c2e !important; color: #f2f2f7 !important; }
-    html:not([data-theme="light"]) #app-chat .ct-primary-btn.ct-btn-danger { background: #ff453a !important; color: #ffffff !important; }
     html:not([data-theme="light"]) #app-chat .ct-load-more { background: rgba(255, 255, 255, 0.1); color: #a1a1a6; }
 
     html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-name,
