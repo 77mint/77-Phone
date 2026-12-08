@@ -1,7 +1,7 @@
 /* =========================================================
    档案 App (apps/archive.js)
    - 首页不展示社媒签名 + 名字对齐头像上缘
-   - 首页分组胶囊支持长按液态玻璃菜单（编辑/删除）与直接拖动排序
+   - 首页自定义分组：选中态右侧 ··· 触发 iOS 原生 <select> 液态玻璃菜单（编辑/删除），长按纯拖动排序
    - 「其他」页立绘上传（PhoneDB）+ 生图锁脸（默认 | 自定义）+ iOS 键盘适配
    ========================================================= */
 (function () {
@@ -56,7 +56,7 @@
   var tempNpcs = [], tempCharRels = [], openNpcIds = {};
   var activeGroupFilter = '全部', netCharId = '', selectedNpcId = '', pickingNpcAvatarId = '';
   var pendingPngBundle = null, pendingPngSafeName = 'char', lastPngBlob = null;
-  var menuTargetGroup = '';
+  var renameTargetGroup = '';
 
   var SUB_TAB_INDEX = { info: 0, mask: 1, social: 2, other: 3 };
   var HANDLE_PREFIX = ['velvet', 'noir', 'mori', 'echo', 'luna', 'soren', 'mint', 'ash', 'kuro', 'vivi', 'lune', 'zen', 'iris', 'sol'];
@@ -176,8 +176,7 @@
   var SVG_EXPORT = '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>';
   var SVG_IMPORT = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
   var SVG_IMG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
-  var SVG_EDIT = '<svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
-  var SVG_TRASH = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
+  var SVG_MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>';
 
   root.innerHTML =
     '<div class="ar-shell" id="arShell">' +
@@ -199,12 +198,6 @@
         '<div class="ar-tab-indicator"></div>' +
         '<div class="ar-tab active" data-ar-home="char">Char</div>' +
         '<div class="ar-tab" data-ar-home="network">关系网</div>' +
-      '</div>' +
-      '<div class="ar-glass-mask" id="arGroupMenuMask">' +
-        '<div class="ar-glass-menu" id="arGroupMenu">' +
-          '<div class="ar-glass-item" id="arGroupMenuEdit"><span>编辑</span>' + SVG_EDIT + '</div>' +
-          '<div class="ar-glass-item is-danger" id="arGroupMenuDel"><span>删除</span>' + SVG_TRASH + '</div>' +
-        '</div>' +
       '</div>' +
       '<div class="ar-modal" id="arRenameGroupModal">' +
         '<div class="ar-dialog">' +
@@ -321,7 +314,7 @@
     '</div>';
 
   /* ---------------- 触控按压与 iOS visualViewport 键盘适配 ---------------- */
-  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill, .ar-glass-item';
+  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-pill-more, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill';
   var pressedEl = null, pressSx = 0, pressSy = 0;
   function clearPress() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } }
   root.addEventListener('touchstart', function (e) {
@@ -391,53 +384,43 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
 
-  /* ---------------- 首页分组长按液态玻璃菜单 + 拖动排序 ---------------- */
-  var groupMenuMask = document.getElementById('arGroupMenuMask');
-  var groupMenu = document.getElementById('arGroupMenu');
+  /* ---------------- 首页分组：原生 <select> 编辑/删除 + 长按纯拖动排序 ---------------- */
   var filterBar = document.getElementById('arGroupFilterBar');
-
-  function openGroupMenu(groupName, anchorEl) {
-    if (!groupName || groupName === '全部' || groupName === 'Default') return;
-    menuTargetGroup = groupName;
-    var shellRect = document.getElementById('arShell').getBoundingClientRect();
-    var rect = anchorEl.getBoundingClientRect();
-    var left = Math.max(14, Math.min(rect.left - shellRect.left, shellRect.width - 166));
-    var top = Math.min(rect.bottom - shellRect.top + 8, shellRect.height - 120);
-    groupMenu.style.left = left + 'px';
-    groupMenu.style.top = top + 'px';
-    groupMenuMask.classList.add('open');
-  }
-
-  function closeGroupMenu() {
-    groupMenuMask.classList.remove('open');
-    menuTargetGroup = '';
-  }
-
-  groupMenuMask.addEventListener('click', function (e) {
-    if (e.target === groupMenuMask) closeGroupMenu();
-  });
 
   function closeRenameModal() {
     renameModal.classList.remove('open', 'is-kb-open');
     renameModal.style.height = '';
     renameModal.style.bottom = '';
+    renameTargetGroup = '';
   }
 
-  document.getElementById('arGroupMenuEdit').addEventListener('click', function () {
-    var gName = menuTargetGroup;
-    closeGroupMenu();
-    if (!gName) return;
-    menuTargetGroup = gName;
+  function openRenameGroupModal(gName) {
+    if (!gName || gName === '全部' || gName === 'Default') return;
+    renameTargetGroup = gName;
     var inp = document.getElementById('arRenameGroupInp');
     inp.value = gName;
     renameModal.classList.add('open');
     setTimeout(function () { inp.focus(); syncArchiveKbViewport(); }, 80);
-  });
+  }
 
+  function deleteCustomGroup(gName) {
+    if (!gName || gName === '全部' || gName === 'Default') return;
+    if (!confirm('确定删除分组「' + gName + '」吗？该分组下的角色将归回 Default。')) return;
+    saveGroups(getGroups().filter(function (x) { return x !== gName; }));
+    var chars = getChars(), changed = false;
+    chars.forEach(function (c) { if (c.group === gName) { c.group = 'Default'; changed = true; } });
+    if (changed) saveChars(chars);
+    if (activeGroupFilter === gName) activeGroupFilter = '全部';
+    if (tempGroup === gName) tempGroup = 'Default';
+    renderCharsList(); renderEditorGroups();
+    showToast('已删除分组「' + gName + '」');
+  }
+
+  renameModal.addEventListener('click', function (e) { if (e.target === renameModal) closeRenameModal(); });
   document.getElementById('arCloseRenameGroup').addEventListener('click', closeRenameModal);
   document.getElementById('arRenameGroupCancel').addEventListener('click', closeRenameModal);
   document.getElementById('arRenameGroupOk').addEventListener('click', function () {
-    var oldName = menuTargetGroup;
+    var oldName = renameTargetGroup;
     var newName = (document.getElementById('arRenameGroupInp').value || '').trim();
     closeRenameModal();
     if (!oldName || !newName || newName === oldName || newName === '全部') return;
@@ -454,19 +437,14 @@
     showToast('已重命名为「' + newName + '」');
   });
 
-  document.getElementById('arGroupMenuDel').addEventListener('click', function () {
-    var gName = menuTargetGroup;
-    closeGroupMenu();
-    if (!gName || gName === 'Default') return;
-    if (!confirm('确定删除分组「' + gName + '」吗？该分组下的角色将归回 Default。')) return;
-    saveGroups(getGroups().filter(function (x) { return x !== gName; }));
-    var chars = getChars(), changed = false;
-    chars.forEach(function (c) { if (c.group === gName) { c.group = 'Default'; changed = true; } });
-    if (changed) saveChars(chars);
-    if (activeGroupFilter === gName) activeGroupFilter = '全部';
-    if (tempGroup === gName) tempGroup = 'Default';
-    renderCharsList(); renderEditorGroups();
-    showToast('已删除分组「' + gName + '」');
+  filterBar.addEventListener('change', function (e) {
+    var sel = e.target.closest('.ar-pill-native-select');
+    if (!sel) return;
+    var action = sel.value;
+    var gName = sel.getAttribute('data-group-menu');
+    sel.value = '';
+    if (action === 'edit') openRenameGroupModal(gName);
+    else if (action === 'delete') deleteCustomGroup(gName);
   });
 
   (function bindGroupPillGestures() {
@@ -476,6 +454,7 @@
       if (holdPill) { holdPill.classList.remove('is-holding'); }
     }
     filterBar.addEventListener('touchstart', function (e) {
+      if (e.target.closest('.ar-pill-more')) return;
       var pill = e.target.closest('.ar-pill-btn[data-filter-group]');
       if (!pill || e.touches.length !== 1) return;
       var g = pill.getAttribute('data-filter-group');
@@ -488,7 +467,7 @@
         pill.classList.remove('is-pressed');
         pill.classList.add('is-holding');
         if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
-      }, 360);
+      }, 320);
     }, { passive: true });
 
     filterBar.addEventListener('touchmove', function (e) {
@@ -528,22 +507,13 @@
           .filter(function (g) { return g && g !== '全部' && g !== 'Default'; });
         saveGroups(['Default'].concat(customOrder));
         showToast('已更新分组顺序');
-      } else {
-        openGroupMenu(pill.getAttribute('data-filter-group'), pill);
       }
     }
 
     filterBar.addEventListener('touchend', finishGesture, { passive: true });
     filterBar.addEventListener('touchcancel', finishGesture, { passive: true });
-    filterBar.addEventListener('contextmenu', function (e) {
-      var pill = e.target.closest('.ar-pill-btn[data-filter-group]');
-      if (!pill) return;
-      var g = pill.getAttribute('data-filter-group');
-      if (g === '全部' || g === 'Default') return;
-      e.preventDefault();
-      openGroupMenu(g, pill);
-    });
     filterBar.addEventListener('click', function (e) {
+      if (e.target.closest('.ar-pill-more')) return;
       if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); return; }
       var pill = e.target.closest('[data-filter-group]');
       if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); }
@@ -834,7 +804,18 @@
     var list = getChars(), groups = getGroups();
     if (activeGroupFilter !== '全部' && groups.indexOf(activeGroupFilter) === -1) activeGroupFilter = '全部';
     filterBar.innerHTML = ['全部'].concat(groups).map(function (g) {
-      return '<div class="ar-pill-btn' + (activeGroupFilter === g ? ' active' : '') + '" data-filter-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
+      var isActive = activeGroupFilter === g;
+      var canManage = isActive && g !== '全部' && g !== 'Default';
+      var moreHtml = canManage
+        ? '<span class="ar-pill-more" aria-label="分组操作">' + SVG_MORE +
+            '<select class="ar-pill-native-select" data-group-menu="' + escapeHtml(g) + '">' +
+              '<option value="" disabled selected hidden>分组操作</option>' +
+              '<option value="edit">编辑</option>' +
+              '<option value="delete">删除</option>' +
+            '</select>' +
+          '</span>'
+        : '';
+      return '<div class="ar-pill-btn' + (isActive ? ' active' : '') + (canManage ? ' has-more' : '') + '" data-filter-group="' + escapeHtml(g) + '"><span>' + escapeHtml(g) + '</span>' + moreHtml + '</div>';
     }).join('');
 
     var filtered = activeGroupFilter === '全部' ? list : list.filter(function (c) { return (c.group || 'Default') === activeGroupFilter; });
