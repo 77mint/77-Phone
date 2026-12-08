@@ -1,9 +1,9 @@
 /* =========================================================
    世界书 (apps/lorebook.js)
    - 底栏三分类：通用 (general)｜语音 (voice)｜生图 (image)
+   - 适配 iOS visualViewport 键盘弹起，新建弹窗与词条编辑不被遮挡
    - 未上传封面自动随机分配 6 款内置极简书封并持久化
    - 支持导出 JSON & 导出内嵌数据的 PNG 书卡（导入同时支持 JSON / PNG）
-   - 语音/生图暂隐藏生效场景，对外暴露 PhoneLorebook.matchContext 按分类串联
    ========================================================= */
 (function () {
   var root = document.getElementById('app-lorebook');
@@ -33,53 +33,27 @@
       return Array.isArray(arr) ? arr : [];
     } catch (e) { return []; }
   }
-  function saveBooks(list) {
-    try { localStorage.setItem(BOOKS_KEY, JSON.stringify(list)); } catch (e) {}
-  }
-
-  function pickRandomTheme() {
-    return Math.floor(Math.random() * COVER_THEME_COUNT);
-  }
+  function saveBooks(list) { try { localStorage.setItem(BOOKS_KEY, JSON.stringify(list)); } catch (e) {} }
+  function pickRandomTheme() { return Math.floor(Math.random() * COVER_THEME_COUNT); }
   function getBookTheme(book) {
     if (book && typeof book.defaultCover === 'number') return ((book.defaultCover % COVER_THEME_COUNT) + COVER_THEME_COUNT) % COVER_THEME_COUNT;
     var s = String((book && book.id) || '0'), h = 0;
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % COVER_THEME_COUNT;
     return h;
   }
-  function getBookCategory(book) {
-    var c = book && book.category;
-    return (c === 'voice' || c === 'image') ? c : 'general';
-  }
-  function catLabel(cat) {
-    if (cat === 'voice') return '语音';
-    if (cat === 'image') return '生图';
-    return '通用';
-  }
-  function catEnTag(cat) {
-    if (cat === 'voice') return 'VOICE';
-    if (cat === 'image') return 'IMAGE';
-    return 'GENERAL';
-  }
-  function sceneLabel(sc) {
-    if (sc === 'online') return '线上';
-    if (sc === 'offline') return '线下';
-    return '通用';
-  }
+  function getBookCategory(book) { var c = book && book.category; return (c === 'voice' || c === 'image') ? c : 'general'; }
+  function catLabel(cat) { return cat === 'voice' ? '语音' : (cat === 'image' ? '生图' : '通用'); }
+  function catEnTag(cat) { return cat === 'voice' ? 'VOICE' : (cat === 'image' ? 'IMAGE' : 'GENERAL'); }
+  function sceneLabel(sc) { return sc === 'online' ? '线上' : (sc === 'offline' ? '线下' : '通用'); }
 
   window.PhoneLorebook = {
     getBooks: getBooks,
     matchContext: function (text, options) {
-      var opts = options || {};
-      var charId = opts.charId || '';
-      var scene = opts.scene || 'all';
-      var wantCat = opts.category || 'general';
-      var haystack = String(text || '').toLowerCase();
-
+      var opts = options || {}, charId = opts.charId || '', scene = opts.scene || 'all', wantCat = opts.category || 'general', haystack = String(text || '').toLowerCase();
       var books = getBooks().filter(function (b) {
         if (!b.enabled) return false;
         if (wantCat !== 'all' && getBookCategory(b) !== wantCat) return false;
-        var bScope = b.scope || 'global';
-        if (bScope === 'local') {
+        if ((b.scope || 'global') === 'local') {
           var ids = Array.isArray(b.charIds) ? b.charIds : [];
           if (!charId || ids.indexOf(charId) === -1) return false;
         }
@@ -89,7 +63,6 @@
         }
         return true;
       });
-
       var matched = [];
       books.forEach(function (b) {
         (b.entries || []).forEach(function (e) {
@@ -108,8 +81,7 @@
   }
 
   function compressCover(file, cb) {
-    var objUrl = URL.createObjectURL(file);
-    var img = new Image();
+    var objUrl = URL.createObjectURL(file), img = new Image();
     img.onload = function () {
       URL.revokeObjectURL(objUrl);
       var maxSide = 420, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -117,8 +89,7 @@
         if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
         else { w = Math.round(w * maxSide / h); h = maxSide; }
       }
-      var c = document.createElement('canvas');
-      c.width = w; c.height = h;
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, 0, 0, w, h);
       cb(c.toDataURL('image/jpeg', 0.78));
     };
@@ -134,7 +105,7 @@
   var SVG_TAB_IMG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
 
   root.innerHTML =
-    '<div class="lb-shell">' +
+    '<div class="lb-shell" id="lbShell">' +
       '<div class="lb-header">' +
         '<div class="lb-header-left">' +
           '<div class="mu-back-sm" data-close-app><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
@@ -153,7 +124,7 @@
       '</div>' +
       '<div class="lb-detail" id="lbDetail">' +
         '<div class="lb-detail-head">' +
-          '<input type="text" class="lb-detail-title-input" id="lbDetailTitleInput" placeholder="世界书名称">' +
+          '<input type="text" class="lb-detail-title-input" id="lbDetailTitleInput" autocomplete="off" placeholder="世界书标题">' +
           '<div class="lb-detail-actions">' +
             '<div class="lb-icon-circle" id="lbExportBookBtn" title="导出">' + SVG_EXPORT +
               '<select class="lb-native-select-cover" id="lbExportSelect" aria-label="导出格式">' +
@@ -165,7 +136,7 @@
             '<div class="lb-icon-circle" id="lbCloseDetail">' + SVG_CLOSE + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="lb-detail-body">' +
+        '<div class="lb-detail-body" id="lbDetailBody">' +
           '<div class="lb-meta-card" id="lbMetaCard"></div>' +
           '<div class="lb-add-entry-btn" id="lbAddEntryBtn"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>添加词条</span></div>' +
           '<div class="lb-entry-list" id="lbEntryList"></div>' +
@@ -180,7 +151,7 @@
             '<div class="lb-new-cover-box" id="lbNewCoverBox"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></div>' +
             '<div class="lb-new-cover-hint">不上传将自动随机分配书封</div>' +
           '</div>' +
-          '<div class="lb-input-box"><input type="text" class="lb-input" id="lbNewBookName" placeholder="输入世界书名称"></div>' +
+          '<div class="lb-input-box"><input type="text" class="lb-input" id="lbNewBookName" autocomplete="off" placeholder="输入世界书标题"></div>' +
           '<div class="lb-primary-btn" id="lbCreateBookBtn">创建</div>' +
         '</div>' +
       '</div>' +
@@ -190,7 +161,52 @@
       '<input type="file" id="lbInputNewCover" accept="image/*" style="display:none;">' +
     '</div>';
 
-  // 触控按压反馈 .is-pressed
+  // iOS visualViewport 键盘高度适配（不遮挡弹窗和词条输入框）
+  function syncKbViewport() {
+    var shell = document.getElementById('lbShell'), detail = document.getElementById('lbDetail'), modal = document.getElementById('lbNewModal'), vv = window.visualViewport;
+    if (!shell || !vv) return;
+    var activeLayer = (modal && modal.classList.contains('open')) ? modal : ((detail && detail.classList.contains('open')) ? detail : null);
+    if (!activeLayer) return;
+    var kbOpen = (window.innerHeight - vv.height) > 80;
+    if (kbOpen) {
+      window.scrollTo(0, 0);
+      var rect = shell.getBoundingClientRect();
+      var scale = (rect.height && shell.offsetHeight) ? (rect.height / shell.offsetHeight) : 1;
+      var availH = Math.max(220, (vv.height - Math.max(0, rect.top)) / scale);
+      activeLayer.style.top = '0px';
+      activeLayer.style.bottom = 'auto';
+      activeLayer.style.height = availH + 'px';
+      activeLayer.classList.add('is-kb-open');
+    } else {
+      [detail, modal].forEach(function (el) {
+        if (!el) return;
+        el.style.top = '0px'; el.style.bottom = '0px'; el.style.height = '';
+        el.classList.remove('is-kb-open');
+      });
+    }
+  }
+
+  function keepFieldInView(field) {
+    if (!field) return;
+    setTimeout(function () {
+      syncKbViewport();
+      var sc = field.closest('#lbDetailBody');
+      if (!sc) return;
+      var sr = sc.getBoundingClientRect(), fr = field.getBoundingClientRect();
+      if (fr.bottom > sr.bottom - 20) sc.scrollTop += (fr.bottom - sr.bottom + 36);
+      else if (fr.top < sr.top + 14) sc.scrollTop -= (sr.top - fr.top + 20);
+    }, 200);
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncKbViewport);
+    window.visualViewport.addEventListener('scroll', syncKbViewport);
+  }
+  root.addEventListener('focusin', function (e) {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) keepFieldInView(e.target);
+  });
+  root.addEventListener('focusout', function () { setTimeout(syncKbViewport, 90); });
+
   (function bindTactile() {
     var sel = '.lb-pill-btn, .lb-book-item, .lb-tab-btn, .lb-icon-circle, .lb-add-entry-btn, .lb-seg-btn, .lb-mini-btn, .lb-primary-btn, .lb-book-del-btn';
     var pressed = null, sx = 0, sy = 0;
@@ -221,98 +237,38 @@
     var listEl = document.getElementById('lbBookList');
     if (!books.length) {
       listEl.className = '';
-      listEl.innerHTML =
-        '<div class="lb-empty">' +
-          '<div class="lb-empty-title">还没有「' + catLabel(activeCategory) + '」世界书</div>' +
-          '<div class="lb-empty-sub">点右上角「+ 新建」或「导入」JSON / PNG 书卡</div>' +
-        '</div>';
+      listEl.innerHTML = '<div class="lb-empty"><div class="lb-empty-title">还没有「' + catLabel(activeCategory) + '」世界书</div><div class="lb-empty-sub">点右上角「+ 新建」或「导入」JSON / PNG 书卡</div></div>';
       return;
     }
-
     listEl.className = 'lb-grid';
     listEl.innerHTML = books.map(function (b) {
-      var count = (b.entries || []).length;
-      var url = coverMap[b.id] || '';
-      var hasCls = url ? ' has-cover' : '';
-      var themeCls = ' lb-cover-theme-' + getBookTheme(b);
-      var bgStyle = url ? ' style="background-image:url(\'' + url + '\');"' : '';
-      var scopeTxt = b.scope === 'local' ? '局部绑定' : '全局';
-      var cat = getBookCategory(b);
+      var count = (b.entries || []).length, url = coverMap[b.id] || '', hasCls = url ? ' has-cover' : '', themeCls = ' lb-cover-theme-' + getBookTheme(b);
+      var bgStyle = url ? ' style="background-image:url(\'' + url + '\');"' : '', scopeTxt = b.scope === 'local' ? '局部绑定' : '全局', cat = getBookCategory(b);
       var subTxt = cat === 'general' ? (scopeTxt + ' · ' + sceneLabel(b.scene || 'all')) : (scopeTxt + ' · ' + count + ' 条');
-
-      return (
-        '<div class="lb-book-item" data-open-book="' + escapeHtml(b.id) + '">' +
-          '<div class="lb-cover-wrap">' +
-            '<div class="lb-cover-3d' + themeCls + hasCls + '"' + bgStyle + '>' +
-              '<div class="lb-cover-fallback">' +
-                '<div><div class="lb-fb-tag">' + catEnTag(cat) + '</div><div class="lb-fb-title">' + escapeHtml(b.name || '未命名') + '</div></div>' +
-                '<div class="lb-fb-meta">' + count + ' 条词条</div>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="lb-book-name">' + escapeHtml(b.name || '未命名世界书') + '</div>' +
-          '<div class="lb-book-sub">' + subTxt + '</div>' +
-        '</div>'
-      );
+      return '<div class="lb-book-item" data-open-book="' + escapeHtml(b.id) + '"><div class="lb-cover-wrap"><div class="lb-cover-3d' + themeCls + hasCls + '"' + bgStyle + '><div class="lb-cover-fallback"><div><div class="lb-fb-tag">' + catEnTag(cat) + '</div><div class="lb-fb-title">' + escapeHtml(b.name || '未命名') + '</div></div><div class="lb-fb-meta">' + count + ' 条词条</div></div></div></div><div class="lb-book-name">' + escapeHtml(b.name || '未命名世界书') + '</div><div class="lb-book-sub">' + subTxt + '</div></div>';
     }).join('');
   }
 
   function renderDetailMeta(book) {
-    var cat = getBookCategory(book);
-    var scope = book.scope || 'global';
-    var scene = book.scene || 'all';
-    var charIds = Array.isArray(book.charIds) ? book.charIds : [];
-    var allChars = (window.PhoneArchive && window.PhoneArchive.getChars) ? window.PhoneArchive.getChars() : [];
-    var hasCustomCover = !!coverMap[book.id];
-
+    var cat = getBookCategory(book), scope = book.scope || 'global', scene = book.scene || 'all', charIds = Array.isArray(book.charIds) ? book.charIds : [];
+    var allChars = (window.PhoneArchive && window.PhoneArchive.getChars) ? window.PhoneArchive.getChars() : [], hasCustomCover = !!coverMap[book.id];
     var charsHtml = '';
     if (scope === 'local') {
       charsHtml = !allChars.length
         ? '<div class="lb-book-sub" style="margin-top:8px;">暂无角色，先去「档案」新建角色即可在这里勾选</div>'
         : '<div class="lb-char-chips">' + allChars.map(function (c) {
-            var on = charIds.indexOf(c.id) !== -1 ? ' active' : '';
-            return '<div class="lb-char-chip' + on + '" data-toggle-char="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
+            return '<div class="lb-char-chip' + (charIds.indexOf(c.id) !== -1 ? ' active' : '') + '" data-toggle-char="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
           }).join('') + '</div>';
     }
-
     var sceneHtml = cat === 'general'
-      ? '<div><div class="lb-field-label">生效场景</div><div class="lb-seg">' +
-          '<div class="lb-seg-btn' + (scene === 'all' ? ' active' : '') + '" data-set-scene="all">通用</div>' +
-          '<div class="lb-seg-btn' + (scene === 'online' ? ' active' : '') + '" data-set-scene="online">线上</div>' +
-          '<div class="lb-seg-btn' + (scene === 'offline' ? ' active' : '') + '" data-set-scene="offline">线下</div>' +
-        '</div></div>'
+      ? '<div><div class="lb-field-label">生效场景</div><div class="lb-seg"><div class="lb-seg-btn' + (scene === 'all' ? ' active' : '') + '" data-set-scene="all">通用</div><div class="lb-seg-btn' + (scene === 'online' ? ' active' : '') + '" data-set-scene="online">线上</div><div class="lb-seg-btn' + (scene === 'offline' ? ' active' : '') + '" data-set-scene="offline">线下</div></div></div>'
       : '';
-
     document.getElementById('lbMetaCard').innerHTML =
-      '<div class="lb-meta-row">' +
-        '<div class="lb-meta-row-title">启用这本世界书</div>' +
-        '<div class="lb-switch' + (book.enabled ? ' on' : '') + '" id="lbDetailEnableSwitch"><div class="lb-switch-thumb"></div></div>' +
-      '</div>' +
-      '<div>' +
-        '<div class="lb-field-label">所属分类</div>' +
-        '<div class="lb-seg">' +
-          '<div class="lb-seg-btn' + (cat === 'general' ? ' active' : '') + '" data-set-cat="general">通用</div>' +
-          '<div class="lb-seg-btn' + (cat === 'voice' ? ' active' : '') + '" data-set-cat="voice">语音</div>' +
-          '<div class="lb-seg-btn' + (cat === 'image' ? ' active' : '') + '" data-set-cat="image">生图</div>' +
-        '</div>' +
-      '</div>' +
-      '<div>' +
-        '<div class="lb-field-label">作用范围</div>' +
-        '<div class="lb-seg">' +
-          '<div class="lb-seg-btn' + (scope === 'global' ? ' active' : '') + '" data-set-scope="global">全局</div>' +
-          '<div class="lb-seg-btn' + (scope === 'local' ? ' active' : '') + '" data-set-scope="local">局部绑定</div>' +
-        '</div>' +
-        charsHtml +
-      '</div>' +
+      '<div class="lb-meta-row"><div class="lb-meta-row-title">启用这本世界书</div><div class="lb-switch' + (book.enabled ? ' on' : '') + '" id="lbDetailEnableSwitch"><div class="lb-switch-thumb"></div></div></div>' +
+      '<div><div class="lb-field-label">所属分类</div><div class="lb-seg"><div class="lb-seg-btn' + (cat === 'general' ? ' active' : '') + '" data-set-cat="general">通用</div><div class="lb-seg-btn' + (cat === 'voice' ? ' active' : '') + '" data-set-cat="voice">语音</div><div class="lb-seg-btn' + (cat === 'image' ? ' active' : '') + '" data-set-cat="image">生图</div></div></div>' +
+      '<div><div class="lb-field-label">作用范围</div><div class="lb-seg"><div class="lb-seg-btn' + (scope === 'global' ? ' active' : '') + '" data-set-scope="global">全局</div><div class="lb-seg-btn' + (scope === 'local' ? ' active' : '') + '" data-set-scope="local">局部绑定</div></div>' + charsHtml + '</div>' +
       sceneHtml +
-      '<div class="lb-meta-row">' +
-        '<div class="lb-field-label" style="margin:0;">封面设置</div>' +
-        '<div class="lb-cover-ops">' +
-          '<button type="button" class="lb-mini-btn" id="lbUploadCoverBtn">上传封面</button>' +
-          '<button type="button" class="lb-mini-btn" id="lbRandCoverBtn">随机换封</button>' +
-          (hasCustomCover ? '<button type="button" class="lb-mini-btn" id="lbClearCoverBtn">恢复默认</button>' : '') +
-        '</div>' +
-      '</div>';
+      '<div class="lb-meta-row"><div class="lb-field-label" style="margin:0;">封面设置</div><div class="lb-cover-ops"><button type="button" class="lb-mini-btn" id="lbUploadCoverBtn">上传封面</button><button type="button" class="lb-mini-btn" id="lbRandCoverBtn">随机换封</button>' + (hasCustomCover ? '<button type="button" class="lb-mini-btn" id="lbClearCoverBtn">恢复默认</button>' : '') + '</div></div>';
   }
 
   function syncActiveEntriesInputs() {
@@ -321,10 +277,8 @@
     var titleEl = document.getElementById('lbDetailTitleInput');
     if (titleEl && titleEl.value.trim()) book.name = titleEl.value.trim();
     (book.entries || []).forEach(function (entry) {
-      var tEl = document.getElementById('lb_e_title_' + entry.id);
-      var kEl = document.getElementById('lb_e_keys_' + entry.id);
-      var dEl = document.getElementById('lb_e_depth_' + entry.id);
-      var cEl = document.getElementById('lb_e_content_' + entry.id);
+      var tEl = document.getElementById('lb_e_title_' + entry.id), kEl = document.getElementById('lb_e_keys_' + entry.id);
+      var dEl = document.getElementById('lb_e_depth_' + entry.id), cEl = document.getElementById('lb_e_content_' + entry.id);
       if (tEl) entry.title = tEl.value.trim();
       if (kEl) entry.keys = kEl.value;
       if (dEl) entry.depth = Math.max(0, parseInt(dEl.value || '4', 10) || 0);
@@ -344,8 +298,7 @@
       return;
     }
     listEl.innerHTML = entries.map(function (e) {
-      var isOpen = !!openEntryIds[e.id];
-      var lightCls = !e.enabled ? 'off' : (e.constant ? 'blue' : 'green');
+      var isOpen = !!openEntryIds[e.id], lightCls = !e.enabled ? 'off' : (e.constant ? 'blue' : 'green');
       var posLabel = e.position === 'before' ? '角色前' : (e.position === 'depth' ? ('深度 ' + (e.depth || 4)) : '角色后');
       return (
         '<div class="lb-entry-card' + (isOpen ? ' open' : '') + '">' +
@@ -354,9 +307,9 @@
             '<div class="lb-switch' + (e.enabled ? ' on' : '') + '" data-toggle-entry-enable="' + escapeHtml(e.id) + '"><div class="lb-switch-thumb"></div></div>' +
           '</div>' +
           '<div class="lb-entry-body">' +
-            '<div><div class="lb-field-label">词条名称</div><div class="lb-input-box"><input type="text" class="lb-input" id="lb_e_title_' + escapeHtml(e.id) + '" value="' + escapeHtml(e.title) + '" placeholder="如：背景 / 语气 / 画风词"></div></div>' +
+            '<div><div class="lb-field-label">词条标题</div><div class="lb-input-box"><input type="text" class="lb-input" autocomplete="off" id="lb_e_title_' + escapeHtml(e.id) + '" value="' + escapeHtml(e.title) + '" placeholder="如：背景 / 语气 / 画风词"></div></div>' +
             '<div><div class="lb-field-label">触发方式</div><div class="lb-seg"><div class="lb-seg-btn' + (!e.constant ? ' active' : '') + '" data-set-const="' + escapeHtml(e.id) + '" data-val="0">关键词触发（绿灯）</div><div class="lb-seg-btn' + (e.constant ? ' active' : '') + '" data-set-const="' + escapeHtml(e.id) + '" data-val="1">常驻生效（蓝灯）</div></div></div>' +
-            (!e.constant ? '<div><div class="lb-field-label">关键词（用逗号隔开）</div><div class="lb-input-box"><input type="text" class="lb-input" id="lb_e_keys_' + escapeHtml(e.id) + '" value="' + escapeHtml(e.keys || '') + '" placeholder="例如：钟楼, 怀表, 深夜"></div></div>' : '') +
+            (!e.constant ? '<div><div class="lb-field-label">关键词（用逗号隔开）</div><div class="lb-input-box"><input type="text" class="lb-input" autocomplete="off" id="lb_e_keys_' + escapeHtml(e.id) + '" value="' + escapeHtml(e.keys || '') + '" placeholder="例如：钟楼, 怀表, 深夜"></div></div>' : '') +
             '<div><div class="lb-field-label">插入位置</div><div class="lb-seg"><div class="lb-seg-btn' + (e.position === 'before' ? ' active' : '') + '" data-set-pos="' + escapeHtml(e.id) + '" data-val="before">角色前</div><div class="lb-seg-btn' + (e.position === 'after' ? ' active' : '') + '" data-set-pos="' + escapeHtml(e.id) + '" data-val="after">角色后</div><div class="lb-seg-btn' + (e.position === 'depth' ? ' active' : '') + '" data-set-pos="' + escapeHtml(e.id) + '" data-val="depth">深度插入</div></div></div>' +
             (e.position === 'depth' ? '<div><div class="lb-field-label">插入深度（Depth，默认 4）</div><div class="lb-input-box"><input type="number" class="lb-input" id="lb_e_depth_' + escapeHtml(e.id) + '" value="' + (e.depth !== undefined ? e.depth : 4) + '" min="0" max="99"></div></div>' : '') +
             '<div><div class="lb-field-label">设定内容</div><div class="lb-input-box"><textarea class="lb-textarea" id="lb_e_content_' + escapeHtml(e.id) + '" placeholder="写下具体设定内容...">' + escapeHtml(e.content || '') + '</textarea></div></div>' +
@@ -389,7 +342,6 @@
     showToast('已导出 JSON');
   }
 
-  // PNG tEXt 数据写入与读取（导出基础极简 PNG 书卡）
   function crc32(bytes) {
     var c = 0xffffffff;
     for (var i = 0; i < bytes.length; i++) {
@@ -399,20 +351,14 @@
     return (c ^ 0xffffffff) >>> 0;
   }
   function embedTextInPng(pngBuf, keyword, text) {
-    var src = new Uint8Array(pngBuf);
-    var kw = new TextEncoder().encode(keyword), val = new TextEncoder().encode(text);
+    var src = new Uint8Array(pngBuf), kw = new TextEncoder().encode(keyword), val = new TextEncoder().encode(text);
     var data = new Uint8Array(kw.length + 1 + val.length);
     data.set(kw, 0); data[kw.length] = 0; data.set(val, kw.length + 1);
     var chunk = new Uint8Array(12 + data.length), dv = new DataView(chunk.buffer);
-    dv.setUint32(0, data.length);
-    chunk.set([116, 69, 88, 116], 4); // tEXt
-    chunk.set(data, 8);
+    dv.setUint32(0, data.length); chunk.set([116, 69, 88, 116], 4); chunk.set(data, 8);
     dv.setUint32(8 + data.length, crc32(chunk.subarray(4, 8 + data.length)));
-    var insertAt = src.length - 12;
-    var out = new Uint8Array(src.length + chunk.length);
-    out.set(src.subarray(0, insertAt), 0);
-    out.set(chunk, insertAt);
-    out.set(src.subarray(insertAt), insertAt + chunk.length);
+    var insertAt = src.length - 12, out = new Uint8Array(src.length + chunk.length);
+    out.set(src.subarray(0, insertAt), 0); out.set(chunk, insertAt); out.set(src.subarray(insertAt), insertAt + chunk.length);
     return new Blob([out], { type: 'image/png' });
   }
   function extractTextFromPng(buf, keyword) {
@@ -421,9 +367,8 @@
       var len = dv.getUint32(pos), type = String.fromCharCode(u8[pos + 4], u8[pos + 5], u8[pos + 6], u8[pos + 7]);
       if (type === 'tEXt') {
         var chunkData = u8.subarray(pos + 8, pos + 8 + len), zero = chunkData.indexOf(0);
-        if (zero !== -1) {
-          var kw = new TextDecoder().decode(chunkData.subarray(0, zero));
-          if (kw === keyword) return new TextDecoder().decode(chunkData.subarray(zero + 1));
+        if (zero !== -1 && new TextDecoder().decode(chunkData.subarray(0, zero)) === keyword) {
+          return new TextDecoder().decode(chunkData.subarray(zero + 1));
         }
       }
       pos += 12 + len;
@@ -432,10 +377,8 @@
   }
 
   function exportBookPng(book) {
-    var W = 720, H = 1020, c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    var ctx = c.getContext('2d');
-    var cat = getBookCategory(book), pal = COVER_PALETTES[getBookTheme(book)] || COVER_PALETTES[0];
+    var W = 720, H = 1020, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var ctx = c.getContext('2d'), cat = getBookCategory(book), pal = COVER_PALETTES[getBookTheme(book)] || COVER_PALETTES[0];
     var drawCard = function (imgObj) {
       ctx.fillStyle = '#efefef'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(44, 44, W - 88, H - 88, 36); ctx.fill();
@@ -445,31 +388,22 @@
         var r = Math.max(cw / imgObj.width, ch / imgObj.height), dw = imgObj.width * r, dh = imgObj.height * r;
         ctx.drawImage(imgObj, cx + (cw - dw) / 2, cy + (ch - dh) / 2, dw, dh);
       } else {
-        var g = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-        g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
+        var g = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch); g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
         ctx.fillStyle = g; ctx.fillRect(cx, cy, cw, ch);
-        ctx.fillStyle = pal.fg; ctx.globalAlpha = 0.55; ctx.font = '700 22px -apple-system, sans-serif';
-        ctx.fillText(catEnTag(cat), cx + 32, cy + 56);
-        ctx.globalAlpha = 1; ctx.font = '700 38px -apple-system, "PingFang SC", sans-serif';
-        ctx.fillText(String(book.name || '世界书').slice(0, 12), cx + 32, cy + 114);
+        ctx.fillStyle = pal.fg; ctx.globalAlpha = 0.55; ctx.font = '700 22px -apple-system, sans-serif'; ctx.fillText(catEnTag(cat), cx + 32, cy + 56);
+        ctx.globalAlpha = 1; ctx.font = '700 38px -apple-system, "PingFang SC", sans-serif'; ctx.fillText(String(book.name || '世界书').slice(0, 12), cx + 32, cy + 114);
       }
       ctx.restore();
-      ctx.fillStyle = '#111111'; ctx.textAlign = 'center';
-      ctx.font = '700 40px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = '#111111'; ctx.textAlign = 'center'; ctx.font = '700 40px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(String(book.name || '世界书').slice(0, 18), W / 2, 728);
       ctx.fillStyle = '#8e8e93'; ctx.font = '500 24px -apple-system, "PingFang SC", sans-serif';
-      var count = (book.entries || []).length;
-      ctx.fillText(catLabel(cat) + ' · ' + (book.scope === 'local' ? '局部绑定' : '全局') + ' · ' + count + ' 条词条', W / 2, 782);
-      ctx.fillStyle = '#aeaeb2'; ctx.font = '500 20px -apple-system, sans-serif';
-      ctx.fillText('LOREBOOK CARD · PNG', W / 2, 916);
-
+      ctx.fillText(catLabel(cat) + ' · ' + (book.scope === 'local' ? '局部绑定' : '全局') + ' · ' + (book.entries || []).length + ' 条词条', W / 2, 782);
+      ctx.fillStyle = '#aeaeb2'; ctx.font = '500 20px -apple-system, sans-serif'; ctx.fillText('LOREBOOK CARD · PNG', W / 2, 916);
       c.toBlob(function (blob) {
         if (!blob) return;
         blob.arrayBuffer().then(function (buf) {
-          var jsonStr = JSON.stringify(buildExportPayload(book));
-          var b64 = btoa(unescape(encodeURIComponent(jsonStr)));
-          var finalBlob = embedTextInPng(buf, 'lorebook_json', b64);
-          var url = URL.createObjectURL(finalBlob), a = document.createElement('a');
+          var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(buildExportPayload(book)))));
+          var url = URL.createObjectURL(embedTextInPng(buf, 'lorebook_json', b64)), a = document.createElement('a');
           a.href = url; a.download = (book.name || 'lorebook').replace(/[\\/:*?"<>|]/g, '_') + '.png';
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
           setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
@@ -478,19 +412,16 @@
       }, 'image/png');
     };
     var cov = coverMap[book.id];
-    if (cov) {
-      var im = new Image(); im.onload = function () { drawCard(im); }; im.onerror = function () { drawCard(null); }; im.src = cov;
-    } else drawCard(null);
+    if (cov) { var im = new Image(); im.onload = function () { drawCard(im); }; im.onerror = function () { drawCard(null); }; im.src = cov; }
+    else drawCard(null);
   }
 
   function importBookJson(rawObj, fallbackName) {
     var rawEntries = [];
-    if (rawObj && rawObj.entries && !Array.isArray(rawObj.entries) && typeof rawObj.entries === 'object') {
-      rawEntries = Object.keys(rawObj.entries).map(function (k) { return rawObj.entries[k]; });
-    } else if (rawObj && Array.isArray(rawObj.entries)) rawEntries = rawObj.entries;
+    if (rawObj && rawObj.entries && !Array.isArray(rawObj.entries) && typeof rawObj.entries === 'object') rawEntries = Object.keys(rawObj.entries).map(function (k) { return rawObj.entries[k]; });
+    else if (rawObj && Array.isArray(rawObj.entries)) rawEntries = rawObj.entries;
     else if (Array.isArray(rawObj)) rawEntries = rawObj;
     if (!rawEntries.length) { showToast('未识别到有效词条'); return; }
-
     var mapped = rawEntries.map(function (item, idx) {
       var keysArr = Array.isArray(item.key) ? item.key : (item.keys ? String(item.keys).split(/[,，]+/) : []);
       var pos = (item.position === 0 || item.position === 'before') ? 'before' : ((item.position === 4 || item.position === 'depth') ? 'depth' : 'after');
@@ -501,7 +432,6 @@
         position: pos, depth: item.depth !== undefined ? item.depth : 4, content: item.content || ''
       };
     });
-
     var cat = (rawObj && (rawObj.category === 'voice' || rawObj.category === 'image' || rawObj.category === 'general')) ? rawObj.category : activeCategory;
     var books = getBooks();
     books.unshift({
@@ -510,21 +440,14 @@
       scope: (rawObj && rawObj.scope) || 'global', scene: (rawObj && rawObj.scene) || 'all',
       charIds: [], entries: mapped
     });
-    saveBooks(books);
-    activeCategory = cat;
-    syncBottomTabs(); renderBookList();
-    showToast('已导入 ' + mapped.length + ' 条词条');
+    saveBooks(books); activeCategory = cat; syncBottomTabs(); renderBookList(); showToast('已导入 ' + mapped.length + ' 条词条');
   }
 
   function syncBottomTabs() {
-    root.querySelectorAll('.lb-tab-btn').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-lb-cat') === activeCategory);
-    });
+    root.querySelectorAll('.lb-tab-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-lb-cat') === activeCategory); });
   }
-
   function loadCovers() {
-    var books = getBooks();
-    Promise.all(books.map(function (b) {
+    Promise.all(getBooks().map(function (b) {
       return PhoneDB.get('lorebook_cover_' + b.id).then(function (url) { if (url) coverMap[b.id] = url; });
     })).then(renderBookList);
   }
@@ -537,36 +460,34 @@
   }
 
   document.getElementById('lbBottomBar').addEventListener('click', function (e) {
-    var btn = e.target.closest('.lb-tab-btn');
-    if (!btn) return;
-    activeCategory = btn.getAttribute('data-lb-cat') || 'general';
-    syncBottomTabs(); renderBookList();
+    var btn = e.target.closest('.lb-tab-btn'); if (!btn) return;
+    activeCategory = btn.getAttribute('data-lb-cat') || 'general'; syncBottomTabs(); renderBookList();
   });
-
   document.getElementById('lbNewBookBtn').addEventListener('click', function () {
     tempNewCoverUrl = ''; syncNewCoverUI();
     document.getElementById('lbNewDialogTitle').textContent = '新建「' + catLabel(activeCategory) + '」世界书';
     document.getElementById('lbNewBookName').value = '';
-    newModal.classList.add('open');
+    newModal.classList.add('open'); syncKbViewport();
   });
-  document.getElementById('lbCloseNewModal').addEventListener('click', function () { newModal.classList.remove('open'); });
+  document.getElementById('lbCloseNewModal').addEventListener('click', function () {
+    document.getElementById('lbNewBookName').blur(); newModal.classList.remove('open'); syncKbViewport();
+  });
   newCoverBox.addEventListener('click', function () { document.getElementById('lbInputNewCover').click(); });
   document.getElementById('lbInputNewCover').addEventListener('change', function () {
     var file = this.files && this.files[0]; if (!file) return;
     compressCover(file, function (url) { if (url) { tempNewCoverUrl = url; syncNewCoverUI(); } });
     this.value = '';
   });
-
   document.getElementById('lbCreateBookBtn').addEventListener('click', function () {
-    var name = document.getElementById('lbNewBookName').value.trim() || ('新建' + catLabel(activeCategory) + '书');
+    var inp = document.getElementById('lbNewBookName'), name = inp.value.trim() || ('新建' + catLabel(activeCategory) + '书');
+    inp.blur();
     var books = getBooks(), id = 'lb_' + Date.now();
     books.unshift({ id: id, name: name, category: activeCategory, defaultCover: pickRandomTheme(), enabled: true, scope: 'global', scene: 'all', charIds: [], entries: [] });
     saveBooks(books);
     if (tempNewCoverUrl) { coverMap[id] = tempNewCoverUrl; PhoneDB.set('lorebook_cover_' + id, tempNewCoverUrl); }
     newModal.classList.remove('open'); renderBookList();
-    activeBookId = id; openEntryIds = {}; renderDetailEntries(); detailEl.classList.add('open');
+    activeBookId = id; openEntryIds = {}; renderDetailEntries(); detailEl.classList.add('open'); syncKbViewport();
   });
-
   document.getElementById('lbImportBtn').addEventListener('click', function () { document.getElementById('lbInputImport').click(); });
   document.getElementById('lbInputImport').addEventListener('change', function () {
     var file = this.files && this.files[0]; if (!file) return;
@@ -583,32 +504,25 @@
       fr.readAsArrayBuffer(file);
     } else {
       var reader = new FileReader();
-      reader.onload = function () {
-        try { importBookJson(JSON.parse(reader.result), baseName); } catch (e) { showToast('JSON 格式有误'); }
-      };
+      reader.onload = function () { try { importBookJson(JSON.parse(reader.result), baseName); } catch (e) { showToast('JSON 格式有误'); } };
       reader.readAsText(file, 'utf-8');
     }
     this.value = '';
   });
-
   document.getElementById('lbInputCover').addEventListener('change', function () {
     var file = this.files && this.files[0]; if (!file || !editingCoverBookId) return;
     var bid = editingCoverBookId;
     compressCover(file, function (url) {
       if (!url) return;
       coverMap[bid] = url; PhoneDB.set('lorebook_cover_' + bid, url);
-      renderBookList();
-      if (activeBookId === bid) renderDetailEntries();
-      showToast('封面已更新');
+      renderBookList(); if (activeBookId === bid) renderDetailEntries(); showToast('封面已更新');
     });
     this.value = '';
   });
-
   document.getElementById('lbBookList').addEventListener('click', function (e) {
     var card = e.target.closest('[data-open-book]');
-    if (card) { activeBookId = card.getAttribute('data-open-book'); openEntryIds = {}; renderDetailEntries(); detailEl.classList.add('open'); }
+    if (card) { activeBookId = card.getAttribute('data-open-book'); openEntryIds = {}; renderDetailEntries(); detailEl.classList.add('open'); syncKbViewport(); }
   });
-
   document.getElementById('lbMetaCard').addEventListener('click', function (e) {
     var books = getBooks(), book = books.find(function (b) { return b.id === activeBookId; });
     if (!book) return;
@@ -621,9 +535,8 @@
     if (sceneBtn) { book.scene = sceneBtn.getAttribute('data-set-scene'); saveBooks(books); renderDetailMeta(book); renderBookList(); return; }
     if (e.target.closest('#lbUploadCoverBtn')) { editingCoverBookId = book.id; document.getElementById('lbInputCover').click(); return; }
     if (e.target.closest('#lbRandCoverBtn')) {
-      var next = (getBookTheme(book) + 1 + Math.floor(Math.random() * (COVER_THEME_COUNT - 1))) % COVER_THEME_COUNT;
-      book.defaultCover = next; saveBooks(books);
-      delete coverMap[book.id]; PhoneDB.del('lorebook_cover_' + book.id);
+      book.defaultCover = (getBookTheme(book) + 1 + Math.floor(Math.random() * (COVER_THEME_COUNT - 1))) % COVER_THEME_COUNT;
+      saveBooks(books); delete coverMap[book.id]; PhoneDB.del('lorebook_cover_' + book.id);
       renderDetailMeta(book); renderBookList(); showToast('已随机更换默认书封'); return;
     }
     if (e.target.closest('#lbClearCoverBtn')) {
@@ -639,25 +552,21 @@
       saveBooks(books); renderDetailMeta(book);
     }
   });
-
-  document.getElementById('lbCloseDetail').addEventListener('click', function () { syncActiveEntriesInputs(); detailEl.classList.remove('open'); renderBookList(); });
+  document.getElementById('lbCloseDetail').addEventListener('click', function () {
+    syncActiveEntriesInputs(); detailEl.classList.remove('open'); syncKbViewport(); renderBookList();
+  });
   document.getElementById('lbDetailTitleInput').addEventListener('blur', function () { syncActiveEntriesInputs(); renderBookList(); });
-
   document.getElementById('lbExportSelect').addEventListener('change', function () {
-    var v = this.value; this.value = '';
-    syncActiveEntriesInputs();
+    var v = this.value; this.value = ''; syncActiveEntriesInputs();
     var book = getBooks().find(function (b) { return b.id === activeBookId; });
     if (!book) return;
-    if (v === 'json') exportBookJson(book);
-    else if (v === 'png') exportBookPng(book);
+    if (v === 'json') exportBookJson(book); else if (v === 'png') exportBookPng(book);
   });
-
   document.getElementById('lbDeleteBookBtn').addEventListener('click', function () {
     saveBooks(getBooks().filter(function (b) { return b.id !== activeBookId; }));
     delete coverMap[activeBookId]; PhoneDB.del('lorebook_cover_' + activeBookId);
-    detailEl.classList.remove('open'); renderBookList(); showToast('已删除世界书');
+    detailEl.classList.remove('open'); syncKbViewport(); renderBookList(); showToast('已删除世界书');
   });
-
   document.getElementById('lbAddEntryBtn').addEventListener('click', function () {
     syncActiveEntriesInputs();
     var books = getBooks(), book = books.find(function (b) { return b.id === activeBookId; });
@@ -667,7 +576,6 @@
     book.entries.unshift({ id: eid, title: '新词条', keys: '', constant: false, enabled: true, position: 'after', depth: 4, content: '' });
     saveBooks(books); openEntryIds[eid] = true; renderDetailEntries();
   });
-
   document.getElementById('lbEntryList').addEventListener('input', syncActiveEntriesInputs);
   document.getElementById('lbEntryList').addEventListener('click', function (e) {
     var sw = e.target.closest('[data-toggle-entry-enable]');
