@@ -1,6 +1,6 @@
 /* =========================================================
    设置 App (apps/settings.js)
-   - 检查更新 & 原地无损刷新（自动对比 index.html ?v= 纯路径指纹，绝不清空数据）
+   - 检查更新 & 发现新版本居中弹窗（原地无损更新，绝不清空数据）
    - 整机配置一键备份 / 恢复 (JSON) + 本地存储占用查看
    ========================================================= */
 (function () {
@@ -45,10 +45,7 @@
     return localStorage.getItem(KEY_VER_SIG) || 'V-INIT';
   }
 
-  function isAutoCheckOn() {
-    return localStorage.getItem(KEY_AUTO_CHECK) !== '0';
-  }
-
+  function isAutoCheckOn() { return localStorage.getItem(KEY_AUTO_CHECK) !== '0'; }
   function isStandalonePwa() {
     return !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
   }
@@ -84,31 +81,59 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
   }
 
+  function ensureUpdatePopup() {
+    var existing = document.getElementById('stUpdatePopup');
+    if (existing) return existing;
+    var host = document.getElementById('phone') || document.body;
+    var mask = document.createElement('div');
+    mask.className = 'st-update-mask';
+    mask.id = 'stUpdatePopup';
+    mask.innerHTML =
+      '<div class="st-update-box">' +
+        '<div class="st-update-title">发现新版本</div>' +
+        '<div class="st-update-desc" id="stUpdatePopupDesc">小手机有可用更新，更新不会清空本地聊天与数据。</div>' +
+        '<button type="button" class="st-btn" id="stPopupGoUpdate">更新</button>' +
+        '<button type="button" class="st-btn is-soft" id="stPopupLater">稍后再说</button>' +
+      '</div>';
+    host.appendChild(mask);
+    bindTactileOn(mask, '.st-btn');
+    mask.querySelector('#stPopupGoUpdate').addEventListener('click', function () {
+      mask.classList.remove('open');
+      applySoftReload(remoteSig || getCurrentDomSig());
+    });
+    mask.querySelector('#stPopupLater').addEventListener('click', function () {
+      mask.classList.remove('open');
+    });
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask) mask.classList.remove('open');
+    });
+    return mask;
+  }
+
+  function showUpdatePopup(newSig) {
+    var mask = ensureUpdatePopup();
+    var desc = mask.querySelector('#stUpdatePopupDesc');
+    if (desc) desc.textContent = '检测到新版本 ' + (newSig || '') + '，点击即可原地更新（保留全部本地数据）。';
+    mask.classList.add('open');
+  }
+
   function applySoftReload(nextSig) {
-    showToast('正在拉取最新版（数据保留）...');
-    if (nextSig) {
-      try { localStorage.setItem(KEY_VER_SIG, nextSig); } catch (e) {}
-    }
+    showToast('正在更新（数据保留）...');
+    if (nextSig) { try { localStorage.setItem(KEY_VER_SIG, nextSig); } catch (e) {} }
     var cleanTasks = [];
     if (window.caches && typeof window.caches.keys === 'function') {
-      cleanTasks.push(
-        window.caches.keys().then(function (keys) {
-          return Promise.all(keys.map(function (k) { return window.caches.delete(k); }));
-        }).catch(function () {})
-      );
+      cleanTasks.push(window.caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return window.caches.delete(k); }));
+      }).catch(function () {}));
     }
     if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
-      cleanTasks.push(
-        navigator.serviceWorker.getRegistrations().then(function (regs) {
-          return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
-        }).catch(function () {})
-      );
+      cleanTasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+        return Promise.all(regs.map(function (r) { return r.update().catch(function () {}); }));
+      }).catch(function () {}));
     }
     Promise.all(cleanTasks).finally(function () {
       var base = location.origin + location.pathname;
-      setTimeout(function () {
-        location.replace(base + '?u=' + Date.now());
-      }, 220);
+      setTimeout(function () { location.replace(base + '?u=' + Date.now()); }, 200);
     });
   }
 
@@ -118,21 +143,15 @@
     if (!silent) render();
     var localSig = getCurrentDomSig();
     fetch('./index.html?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('http_' + res.status);
-        return res.text();
-      })
+      .then(function (res) { if (!res.ok) throw new Error('http_' + res.status); return res.text(); })
       .then(function (html) {
         remoteSig = extractSigFromHtml(html);
         try { localStorage.setItem(KEY_LAST_CHECK, String(Date.now())); } catch (e) {}
         hasUpdate = !!(remoteSig && remoteSig !== localSig);
         checking = false;
         render();
-        if (!silent) {
-          showToast(hasUpdate ? '发现新版本，点「立即更新」即可生效' : '当前已是最新版本');
-        } else if (hasUpdate) {
-          showToast('小手机有新版本，可在「设置」一键更新');
-        }
+        if (hasUpdate) showUpdatePopup(remoteSig);
+        else if (!silent) showToast('当前已是最新版本');
       })
       .catch(function () {
         checking = false;
@@ -149,11 +168,9 @@
         dump[k] = localStorage.getItem(k);
       }
     } catch (e) {}
-    var payload = { app: 'XiaoShouJi', exportedAt: Date.now(), localStorage: dump };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    var blob = new Blob([JSON.stringify({ app: 'XiaoShouJi', exportedAt: Date.now(), localStorage: dump }, null, 2)], { type: 'application/json;charset=utf-8' });
     var url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url;
-    a.download = 'xiaoshouji-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.href = url; a.download = 'xiaoshouji-backup-' + new Date().toISOString().slice(0, 10) + '.json';
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
     showToast('已导出整机配置备份');
@@ -180,51 +197,31 @@
           '<div class="st-sec-label">软件更新</div>' +
           '<div class="st-card st-card-pad">' +
             '<div class="st-ver-top">' +
-              '<div>' +
-                '<div class="st-ver-title">小手机版本 ' + localSig + '</div>' +
-                '<div class="st-ver-sub">上次检查：' + lastCheck + '</div>' +
-              '</div>' +
+              '<div><div class="st-ver-title">小手机版本 ' + localSig + '</div><div class="st-ver-sub">上次检查：' + lastCheck + '</div></div>' +
               '<span class="' + badgeCls + '">' + badgeTxt + '</span>' +
             '</div>' +
             '<div class="st-btn-row">' +
               '<button type="button" class="st-btn is-soft" id="stCheckBtn">' + (checking ? '正在检查...' : '检查更新') + '</button>' +
-              '<button type="button" class="st-btn" id="stUpdateBtn">' + (hasUpdate ? '立即更新' : '强制刷新最新版') + '</button>' +
+              '<button type="button" class="st-btn" id="stUpdateBtn">更新</button>' +
             '</div>' +
           '</div>' +
           '<div class="st-card">' +
             '<div class="st-row" id="stAutoCheckRow">' +
-              '<div class="st-row-main"><div class="st-row-title">打开时自动检查更新</div><div class="st-row-desc">后台静默对比，发现新版会提醒你</div></div>' +
+              '<div class="st-row-main"><div class="st-row-title">打开时自动检查更新</div><div class="st-row-desc">后台对比，有新版本时弹窗提醒</div></div>' +
               '<div class="st-switch' + (autoOn ? ' on' : '') + '"><div class="st-switch-thumb"></div></div>' +
             '</div>' +
           '</div>' +
-
           '<div class="st-sec-label">数据安全与备份</div>' +
           '<div class="st-card">' +
-            '<div class="st-row" id="stExportBtn">' +
-              '<div class="st-row-main"><div class="st-row-title">导出整机配置备份</div><div class="st-row-desc">保存聊天记录、档案、世界书与 API 配置</div></div>' +
-              '<div class="st-row-right"><span>JSON</span><span>›</span></div>' +
-            '</div>' +
-            '<div class="st-row" id="stImportBtn">' +
-              '<div class="st-row-main"><div class="st-row-title">从备份恢复数据</div><div class="st-row-desc">导入之前保存的备份文件</div></div>' +
-              '<div class="st-row-right"><span>导入</span><span>›</span></div>' +
-            '</div>' +
-            '<div class="st-row" style="cursor:default;">' +
-              '<div class="st-row-main"><div class="st-row-title">本地配置占用</div><div class="st-row-desc">共 ' + stor.count + ' 项本地配置（不含图片库）</div></div>' +
-              '<div class="st-row-right"><span>' + stor.text + '</span></div>' +
-            '</div>' +
+            '<div class="st-row" id="stExportBtn"><div class="st-row-main"><div class="st-row-title">导出整机配置备份</div><div class="st-row-desc">保存聊天记录、档案、世界书与 API 配置</div></div><div class="st-row-right"><span>JSON</span><span>›</span></div></div>' +
+            '<div class="st-row" id="stImportBtn"><div class="st-row-main"><div class="st-row-title">从备份恢复数据</div><div class="st-row-desc">导入之前保存的备份文件</div></div><div class="st-row-right"><span>导入</span><span>›</span></div></div>' +
+            '<div class="st-row" style="cursor:default;"><div class="st-row-main"><div class="st-row-title">本地配置占用</div><div class="st-row-desc">共 ' + stor.count + ' 项本地配置（不含图片库）</div></div><div class="st-row-right"><span>' + stor.text + '</span></div></div>' +
           '</div>' +
-
           '<div class="st-sec-label">运行状态</div>' +
           '<div class="st-card">' +
-            '<div class="st-row" style="cursor:default;">' +
-              '<div class="st-row-main"><div class="st-row-title">当前运行环境</div></div>' +
-              '<div class="st-row-right"><span>' + modeTxt + '</span></div>' +
-            '</div>' +
+            '<div class="st-row" style="cursor:default;"><div class="st-row-main"><div class="st-row-title">当前运行环境</div></div><div class="st-row-right"><span>' + modeTxt + '</span></div></div>' +
           '</div>' +
-
-          '<div class="st-note">原地更新只会拉取最新网页代码，绝不会清空聊天记录、档案、世界书与图片，无需删除主屏幕图标重加。</div>' +
         '</div>' +
-
         '<div class="st-modal" id="stRestoreModal">' +
           '<div class="st-sheet">' +
             '<div class="st-sheet-title">确认恢复备份</div>' +
@@ -268,9 +265,8 @@
             var obj = JSON.parse(rd.result);
             if (!obj || typeof obj.localStorage !== 'object') { showToast('备份文件格式不对'); return; }
             pendingRestoreObj = obj.localStorage;
-            var cnt = Object.keys(pendingRestoreObj).length;
             var desc = document.getElementById('stRestoreDesc');
-            if (desc) desc.textContent = '检测到 ' + cnt + ' 项配置数据，恢复后将覆盖当前配置并刷新小手机。';
+            if (desc) desc.textContent = '检测到 ' + Object.keys(pendingRestoreObj).length + ' 项配置数据，恢复后将覆盖当前配置并刷新小手机。';
             if (modal) modal.classList.add('open');
           } catch (e) { showToast('备份文件解析失败'); }
         };
@@ -282,33 +278,30 @@
     if (cancelBtn) cancelBtn.addEventListener('click', function () { pendingRestoreObj = null; if (modal) modal.classList.remove('open'); });
     if (confirmBtn) confirmBtn.addEventListener('click', function () {
       if (!pendingRestoreObj) return;
-      Object.keys(pendingRestoreObj).forEach(function (k) {
-        try { localStorage.setItem(k, pendingRestoreObj[k]); } catch (e) {}
-      });
+      Object.keys(pendingRestoreObj).forEach(function (k) { try { localStorage.setItem(k, pendingRestoreObj[k]); } catch (e) {} });
       pendingRestoreObj = null;
       if (modal) modal.classList.remove('open');
       applySoftReload(getCurrentDomSig());
     });
   }
 
-  // 触控按压反馈 .is-pressed
-  (function bindTactile() {
-    var sel = '.st-btn, .st-row, .st-switch';
+  function bindTactileOn(el, sel) {
     var pressed = null, sx = 0, sy = 0;
-    root.addEventListener('touchstart', function (e) {
+    el.addEventListener('touchstart', function (e) {
       var t = e.target.closest(sel); if (!t) return;
       pressed = t; if (e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
       t.classList.add('is-pressed');
     }, { passive: true });
-    root.addEventListener('touchmove', function (e) {
+    el.addEventListener('touchmove', function (e) {
       if (!pressed || !e.touches[0]) return;
       if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) { pressed.classList.remove('is-pressed'); pressed = null; }
     }, { passive: true });
     var clear = function () { if (pressed) { pressed.classList.remove('is-pressed'); pressed = null; } };
-    root.addEventListener('touchend', clear, { passive: true });
-    root.addEventListener('touchcancel', clear, { passive: true });
-  })();
+    el.addEventListener('touchend', clear, { passive: true });
+    el.addEventListener('touchcancel', clear, { passive: true });
+  }
 
+  bindTactileOn(root, '.st-btn, .st-row, .st-switch');
   window.PhoneSettings = { checkForUpdates: checkForUpdates, forceReload: applySoftReload };
 
   render();
