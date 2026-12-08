@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
-   - 每次从桌面打开自动回到 Chats，并内置 380ms 底栏防穿透锁
+   - 三重防穿透 + 每次从桌面打开自动回到 Chats（彻底修复误跳 Discover）
    - 顶栏标题 Chats / Chats(未读数)，点标题直接回桌面；右上角 🔍 展开搜索 + 原生 <select>
    - 会话左滑：置顶｜未读/已读｜不显示｜删除（黑白灰极简，translate3d 防卡顿）
    - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
@@ -55,6 +55,13 @@
     }
     function saveJSON(key, val) {
         try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    function isAppVisible() {
+        const root = document.getElementById('app-chat');
+        if (!root) return false;
+        const st = getComputedStyle(root);
+        return st.display !== 'none' && st.visibility !== 'hidden' && st.pointerEvents !== 'none' && parseFloat(st.opacity) > 0.1;
     }
 
     function getArchiveChars() {
@@ -310,13 +317,14 @@
     function watchAppOpen(root) {
         if (!root || root.dataset.openWatchBound === '1') return;
         root.dataset.openWatchBound = '1';
-        const isVisible = () => root.classList.contains('open') || root.classList.contains('active') || getComputedStyle(root).display !== 'none';
-        let wasVisible = isVisible();
+        let wasVisible = isAppVisible();
         const ob = new MutationObserver(() => {
-            const nowVisible = isVisible();
+            const nowVisible = isAppVisible();
             if (nowVisible && !wasVisible) {
                 openGuardUntil = Date.now() + 380;
                 resetToChatsTab();
+            } else if (!nowVisible && wasVisible) {
+                setTimeout(resetToChatsTab, 220);
             }
             wasVisible = nowVisible;
         });
@@ -678,7 +686,7 @@
         const bottomBar = root.querySelector('.ct-bottom-bar');
         if (bottomBar) {
             bottomBar.addEventListener('click', (e) => {
-                if (Date.now() < openGuardUntil) {
+                if (!isAppVisible() || Date.now() < openGuardUntil) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
                 }
@@ -686,7 +694,11 @@
         }
         root.querySelectorAll('.ct-tab-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
-                if (Date.now() < openGuardUntil) { e.stopImmediatePropagation(); return; }
+                if (!isAppVisible() || Date.now() < openGuardUntil) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return;
+                }
                 activeTab = btn.dataset.tab;
                 if (activeTab !== 'messages') { searchOpen = false; searchKeyword = ''; }
                 root.querySelectorAll('.ct-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
