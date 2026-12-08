@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 我的页（独立模块 + 全套二级子页）
    - 统一极简灰底白卡片风格 + 圆形头像 + 三态日夜切换
-   - 完整 iOS visualViewport 键盘适配
+   - 顶部左名下沉大签名 + 右圆头像 + 完整 iOS visualViewport 键盘适配
    ========================================================= */
 #app-chat .ct-app.is-me-tab {
   --ctme-bg: #efefef;
@@ -30,24 +30,24 @@
   font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
 }
 
-.ctme-profile {
+#app-chat .ct-app.is-me-tab .ctme-profile {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: calc(env(safe-area-inset-top) + 26px) 18px 22px 18px;
+  padding: calc(env(safe-area-inset-top) + 28px) 18px 24px 18px;
   background: transparent;
   cursor: pointer;
   transition: opacity 0.14s ease, transform 0.24s cubic-bezier(0.34, 1.46, 0.64, 1);
 }
 
-.ctme-profile.is-pressed {
+#app-chat .ct-app.is-me-tab .ctme-profile.is-pressed {
   opacity: 0.82;
   transform: scale(0.99);
 }
 
-.ctme-avatar {
-  width: 68px;
-  height: 68px;
+#app-chat .ct-app.is-me-tab .ctme-avatar {
+  width: 70px;
+  height: 70px;
   border-radius: 50%;
   background: #e5e5ea;
   color: var(--ctme-text);
@@ -67,14 +67,16 @@
   display: block;
 }
 
-.ctme-profile-info {
+#app-chat .ct-app.is-me-tab .ctme-profile-info {
   flex: 1;
   min-width: 0;
+  min-height: 70px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: flex-start;
-  gap: 6px;
+  padding: 3px 0 2px;
+  gap: 10px;
 }
 
 .ctme-name-row {
@@ -110,43 +112,19 @@
   color: #111111;
 }
 
-#app-chat .ctme-sub-sig {
-  font-size: calc(var(--app-font-size, 15px) - 1px);
+#app-chat .ct-app.is-me-tab .ctme-sub-sig {
+  font-size: calc(var(--app-font-size, 15px) + 1px);
   color: #6e6e73;
   line-height: 1.35;
+  margin-top: auto;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-#app-chat .ctme-sub-sig.is-placeholder {
+#app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder {
   color: #a1a1a6;
-}
-
-#app-chat .ctme-id-pill {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.045);
-  color: #9a9aa0;
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 500;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ctme-sub-id {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: var(--ctme-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .ctme-gap {
@@ -1504,14 +1482,13 @@ html[data-theme="dark"] .ctme-wrap {
   background: #000000 !important;
 }
 
-html[data-theme="dark"] .ctme-avatar { background: #2c2c2e; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-avatar { background: #2c2c2e; }
 html[data-theme="dark"] .ctme-row.is-pressed,
 html[data-theme="dark"] .ctme-item.is-pressed,
 html[data-theme="dark"] .ctme-fav-card.is-pressed,
 html[data-theme="dark"] .ctme-pack-row.is-pressed { background: #2c2c2e; }
-html[data-theme="dark"] #app-chat .ctme-sub-sig { color: #98989f; }
-html[data-theme="dark"] #app-chat .ctme-sub-sig.is-placeholder { color: #636366; }
-html[data-theme="dark"] #app-chat .ctme-id-pill { background: rgba(255, 255, 255, 0.075); color: #8e8e93; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
+html[data-theme="dark"] #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
 html[data-theme="dark"] .ctme-role-tag,
 html[data-theme="dark"] .ctme-role-tag.is-char { background: rgba(255, 255, 255, 0.1); color: #d1d1d6; }
 
@@ -1559,14 +1536,13 @@ html[data-theme="dark"] .ctme-back-btn.is-pressed { background: #2c2c2e; }
   html:not([data-theme="light"]) .ctme-wrap {
     background: #000000 !important;
   }
-  html:not([data-theme="light"]) .ctme-avatar { background: #2c2c2e; }
+  html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-avatar { background: #2c2c2e; }
   html:not([data-theme="light"]) .ctme-row.is-pressed,
   html:not([data-theme="light"]) .ctme-item.is-pressed,
   html:not([data-theme="light"]) .ctme-fav-card.is-pressed,
   html:not([data-theme="light"]) .ctme-pack-row.is-pressed { background: #2c2c2e; }
-  html:not([data-theme="light"]) #app-chat .ctme-sub-sig { color: #98989f; }
-  html:not([data-theme="light"]) #app-chat .ctme-sub-sig.is-placeholder { color: #636366; }
-  html:not([data-theme="light"]) #app-chat .ctme-id-pill { background: rgba(255, 255, 255, 0.075); color: #8e8e93; }
+  html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig { color: #a1a1a6; }
+  html:not([data-theme="light"]) #app-chat .ct-app.is-me-tab .ctme-sub-sig.is-placeholder { color: #636366; }
   html:not([data-theme="light"]) .ctme-role-tag,
   html:not([data-theme="light"]) .ctme-role-tag.is-char { background: rgba(255, 255, 255, 0.1); color: #d1d1d6; }
 
