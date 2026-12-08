@@ -1,6 +1,6 @@
 /* =========================================================
    设置 App (apps/settings.js)
-   - 检查更新 & 原地无损刷新（自动对比 index.html ?v= 指纹，绝不清空数据）
+   - 检查更新 & 原地无损刷新（自动对比 index.html ?v= 纯路径指纹，绝不清空数据）
    - 整机配置一键备份 / 恢复 (JSON) + 本地存储占用查看
    ========================================================= */
 (function () {
@@ -26,8 +26,12 @@
   }
 
   function extractSigFromHtml(html) {
-    var matches = String(html || '').match(/(?:href|src)=["'][^"']+\?v=[^"']+["']/gi) || [];
-    if (matches.length) return 'V-' + hashStr(matches.sort().join('|'));
+    var re = /(?:href|src)=["']([^"']+\?v=[^"']+)["']/gi;
+    var items = [], m;
+    while ((m = re.exec(String(html || ''))) !== null) {
+      if (m[1]) items.push(m[1].trim());
+    }
+    if (items.length) return 'V-' + hashStr(items.sort().join('|'));
     return 'V-' + hashStr(String(html || '').slice(0, 8000));
   }
 
