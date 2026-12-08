@@ -2,7 +2,7 @@
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
    - 顶栏标题 Chats / Chats(未读数)，点标题直接回桌面；右上角 🔍 展开搜索 + 原生 <select>
-   - 会话左滑：置顶｜不显示｜删除（translate3d 跟随，横向锁防误触）
+   - 会话左滑：置顶｜未读/已读｜不显示｜删除（黑白灰极简，translate3d 防卡顿）
    - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
    - 长对话仅渲染最新 50 条钉在底部，上滑自动分批补加载防卡顿
    ========================================================= */
@@ -16,7 +16,7 @@
     const STORAGE_CHAR_THREADS_PREFIX = 'chat_char_threads_v1_';
     const STORAGE_CHAR_CONTACTS_PREFIX = 'chat_char_contacts_v1_';
     const BUILTIN_ID = 'assistant-shuixiaojiu';
-    const SWIPE_WIDTH = 196;
+    const SWIPE_WIDTH = 216;
 
     const SVG_VOICE_CIRCLE = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11.5"/><path d="M9.6 14l2.1-1.7v3.4L9.6 14z" fill="currentColor" stroke="none"/><path d="M14.1 11.4a3.6 3.6 0 0 1 0 5.2"/><path d="M16.7 9.4a6.4 6.4 0 0 1 0 9.2"/></svg>';
     const SVG_KEYBOARD_CIRCLE = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11.5"/><rect x="8.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="11.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="14.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="17.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="8.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="11.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="14.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="17.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="10.5" y="16.2" width="7" height="1.8" rx="0.6" fill="currentColor" stroke="none"/></svg>';
@@ -97,6 +97,16 @@
         if (m[tid].pinned) m[tid].hidden = false;
         saveJSON(STORAGE_THREAD_SETTINGS_KEY, m);
         showToast(m[tid].pinned ? '已置顶聊天' : '已取消置顶');
+        renderMessagesTab();
+    }
+    function toggleThreadUnread(tid) {
+        const list = getThreads();
+        const idx = list.findIndex(t => t.id === tid);
+        if (idx === -1) return;
+        const cur = Math.max(0, Number(list[idx].unread) || 0);
+        list[idx].unread = cur > 0 ? 0 : 1;
+        saveJSON(STORAGE_THREADS_KEY, list);
+        showToast(list[idx].unread > 0 ? '已标为未读' : '已标为已读');
         renderMessagesTab();
     }
     function hideThread(tid) {
@@ -754,9 +764,12 @@
         const modal = document.getElementById('ctThreadActionModal'), title = document.getElementById('ctThreadActionTitle'), body = document.getElementById('ctThreadActionBody');
         if (!modal || !title || !body) return;
         const pinned = isThreadPinned(threadId);
+        const curThread = getThreads().find(t => t.id === threadId);
+        const isUnread = !!(curThread && Number(curThread.unread) > 0);
         title.textContent = displayName || '聊天操作';
-        body.innerHTML = `<button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActHideBtn">不显示该聊天</button><button type="button" class="ct-primary-btn ct-btn-danger" id="ctActDelBtn">删除聊天</button>`;
+        body.innerHTML = `<button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActUnreadBtn">${isUnread ? '标为已读' : '标为未读'}</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActHideBtn">不显示该聊天</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActDelBtn">删除聊天</button>`;
         body.querySelector('#ctActPinBtn').addEventListener('click', () => { modal.classList.remove('open'); toggleThreadPin(threadId); });
+        body.querySelector('#ctActUnreadBtn').addEventListener('click', () => { modal.classList.remove('open'); toggleThreadUnread(threadId); });
         body.querySelector('#ctActHideBtn').addEventListener('click', () => { modal.classList.remove('open'); hideThread(threadId); });
         body.querySelector('#ctActDelBtn').addEventListener('click', () => { modal.classList.remove('open'); openDeleteConfirmModal(threadId, displayName); });
         modal.classList.add('open');
@@ -766,7 +779,7 @@
         const modal = document.getElementById('ctThreadActionModal'), title = document.getElementById('ctThreadActionTitle'), body = document.getElementById('ctThreadActionBody');
         if (!modal || !title || !body) return;
         title.textContent = '删除聊天';
-        body.innerHTML = `<div class="ct-modal-desc">确定删除与「${escapeHtml(displayName || '对方')}」的聊天并清空记录吗？</div><button type="button" class="ct-primary-btn ct-btn-danger" id="ctActConfirmDelBtn">确认删除</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActCancelDelBtn">取消</button>`;
+        body.innerHTML = `<div class="ct-modal-desc">确定删除与「${escapeHtml(displayName || '对方')}」的聊天并清空记录吗？</div><button type="button" class="ct-primary-btn" id="ctActConfirmDelBtn">确认删除</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActCancelDelBtn">取消</button>`;
         body.querySelector('#ctActConfirmDelBtn').addEventListener('click', () => { modal.classList.remove('open'); deleteThreadConfirmed(threadId); });
         body.querySelector('#ctActCancelDelBtn').addEventListener('click', () => modal.classList.remove('open'));
         modal.classList.add('open');
@@ -859,6 +872,7 @@
                 closeSwipeRow(row);
                 const act = btn.dataset.act;
                 if (act === 'pin') toggleThreadPin(tid);
+                else if (act === 'unread') toggleThreadUnread(tid);
                 else if (act === 'hide') hideThread(tid);
                 else if (act === 'delete') openDeleteConfirmModal(tid, name);
             });
@@ -914,7 +928,8 @@
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName) : renderAvatarHtml(m.charObj, m.isGroup);
                 const unread = Math.max(0, Number(t.unread) || 0);
                 const unreadHtml = unread > 0 ? `<span class="ct-row-unread">${unread > 99 ? '99+' : unread}</span>` : '';
-                return `<div class="ct-swipe-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-swipe-actions"><button type="button" class="ct-swipe-act is-pin" data-act="pin">置顶</button><button type="button" class="ct-swipe-act is-hide" data-act="hide">不显示</button><button type="button" class="ct-swipe-act is-del" data-act="delete">删除</button></div><div class="ct-row ct-thread-row ct-swipe-content">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-bottom"><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${unreadHtml}</div></div></div></div>`;
+                const unreadLabel = unread > 0 ? '已读' : '未读';
+                return `<div class="ct-swipe-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-swipe-actions"><button type="button" class="ct-swipe-act is-pin" data-act="pin">置顶</button><button type="button" class="ct-swipe-act is-unread" data-act="unread">${unreadLabel}</button><button type="button" class="ct-swipe-act is-hide" data-act="hide">不显示</button><button type="button" class="ct-swipe-act is-del" data-act="delete">删除</button></div><div class="ct-row ct-thread-row ct-swipe-content">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-bottom"><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${unreadHtml}</div></div></div></div>`;
             }).join('') + '</div>';
         }
 
