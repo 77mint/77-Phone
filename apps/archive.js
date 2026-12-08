@@ -1,8 +1,8 @@
 /* =========================================================
    档案 App (apps/archive.js)
-   - Char 档案、关系网、JSON/PNG/MD 导入导出（默认权限：禁止二改二传）
-   - 支持删除自定义分组 + 卡片居中排版 + 立绘上传（PhoneDB）与生图锁脸（内置强力/自定义）
-   - 完整 iOS visualViewport 键盘适配 + 隐藏编辑器 display: none
+   - 首页不展示社媒签名 + 名字对齐头像上缘
+   - 首页分组胶囊支持长按液态玻璃菜单（编辑/删除）与直接拖动排序
+   - 「其他」页立绘上传（PhoneDB）+ 生图锁脸（默认 | 自定义）+ iOS 键盘适配
    ========================================================= */
 (function () {
   var root = document.getElementById('app-archive');
@@ -49,29 +49,14 @@
     updatedAt: Date.now()
   };
 
-  var charAvatarCache = {};
-  var charPortraitCache = {};
-  var npcAvatarCache = {};
-  var editingCharId = '';
-  var tempCharAvatar = '';
-  var tempCharPortrait = '';
-  var clearPortraitFlag = false;
-  var tempFaceLockEnabled = false;
-  var tempFaceLockMode = 'builtin';
-  var currentSubTab = 'info';
-  var activeHomeTab = 'char';
-  var tempGender = '女';
-  var tempGroup = 'Default';
-  var tempNpcs = [];
-  var tempCharRels = [];
-  var openNpcIds = {};
-  var activeGroupFilter = '全部';
-  var netCharId = '';
-  var selectedNpcId = '';
-  var pickingNpcAvatarId = '';
-  var pendingPngBundle = null;
-  var pendingPngSafeName = 'char';
-  var lastPngBlob = null;
+  var charAvatarCache = {}, charPortraitCache = {}, npcAvatarCache = {};
+  var editingCharId = '', tempCharAvatar = '', tempCharPortrait = '', clearPortraitFlag = false;
+  var tempFaceLockEnabled = false, tempFaceLockMode = 'builtin';
+  var currentSubTab = 'info', activeHomeTab = 'char', tempGender = '女', tempGroup = 'Default';
+  var tempNpcs = [], tempCharRels = [], openNpcIds = {};
+  var activeGroupFilter = '全部', netCharId = '', selectedNpcId = '', pickingNpcAvatarId = '';
+  var pendingPngBundle = null, pendingPngSafeName = 'char', lastPngBlob = null;
+  var menuTargetGroup = '';
 
   var SUB_TAB_INDEX = { info: 0, mask: 1, social: 2, other: 3 };
   var HANDLE_PREFIX = ['velvet', 'noir', 'mori', 'echo', 'luna', 'soren', 'mint', 'ash', 'kuro', 'vivi', 'lune', 'zen', 'iris', 'sol'];
@@ -121,9 +106,7 @@
     if (id === BUILTIN_ID) return BUILTIN_DEFAULT_AVATAR;
     return '';
   }
-
   function getCharPortrait(id) { return charPortraitCache[id] || ''; }
-
   function getCharPortraitAsync(id) {
     if (!id) return Promise.resolve('');
     if (charPortraitCache[id]) return Promise.resolve(charPortraitCache[id]);
@@ -135,7 +118,6 @@
     }
     return Promise.resolve('');
   }
-
   function getFaceLockConfig(id) {
     var c = getChars().find(function (x) { return x.id === id; });
     if (!c || !c.faceLockEnabled) return { enabled: false, mode: 'builtin', prompt: '', portrait: '' };
@@ -145,13 +127,10 @@
   }
 
   window.PhoneArchive = {
-    getChars: getChars,
-    getGroups: getGroups,
+    getChars: getChars, getGroups: getGroups,
     getCharById: function (id) { return getChars().find(function (c) { return c.id === id; }) || null; },
-    getCharAvatar: getCharAvatar,
-    getCharPortrait: getCharPortrait,
-    getCharPortraitAsync: getCharPortraitAsync,
-    getFaceLockConfig: getFaceLockConfig,
+    getCharAvatar: getCharAvatar, getCharPortrait: getCharPortrait,
+    getCharPortraitAsync: getCharPortraitAsync, getFaceLockConfig: getFaceLockConfig,
     BUILTIN_FACE_LOCK_PROMPT: BUILTIN_FACE_LOCK_PROMPT
   };
 
@@ -169,10 +148,7 @@
         var webp = c.toDataURL('image/webp', 0.86);
         resolve(webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/png'));
       };
-      img.onerror = function () {
-        URL.revokeObjectURL(objUrl);
-        var r = new FileReader(); r.onload = function () { resolve(r.result); }; r.readAsDataURL(file);
-      };
+      img.onerror = function () { URL.revokeObjectURL(objUrl); var r = new FileReader(); r.onload = function () { resolve(r.result); }; r.readAsDataURL(file); };
       img.src = objUrl;
     });
   }
@@ -189,10 +165,7 @@
         var isPng = file.type === 'image/png' || file.type === 'image/webp';
         try { resolve(isPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86)); } catch (e) { resolve(''); }
       };
-      img.onerror = function () {
-        URL.revokeObjectURL(objUrl);
-        var r = new FileReader(); r.onload = function () { resolve(r.result); }; r.readAsDataURL(file);
-      };
+      img.onerror = function () { URL.revokeObjectURL(objUrl); var r = new FileReader(); r.onload = function () { resolve(r.result); }; r.readAsDataURL(file); };
       img.src = objUrl;
     });
   }
@@ -203,6 +176,8 @@
   var SVG_EXPORT = '<svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>';
   var SVG_IMPORT = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
   var SVG_IMG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
+  var SVG_EDIT = '<svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+  var SVG_TRASH = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
 
   root.innerHTML =
     '<div class="ar-shell" id="arShell">' +
@@ -224,6 +199,23 @@
         '<div class="ar-tab-indicator"></div>' +
         '<div class="ar-tab active" data-ar-home="char">Char</div>' +
         '<div class="ar-tab" data-ar-home="network">关系网</div>' +
+      '</div>' +
+      '<div class="ar-glass-mask" id="arGroupMenuMask">' +
+        '<div class="ar-glass-menu" id="arGroupMenu">' +
+          '<div class="ar-glass-item" id="arGroupMenuEdit"><span>编辑</span>' + SVG_EDIT + '</div>' +
+          '<div class="ar-glass-item is-danger" id="arGroupMenuDel"><span>删除</span>' + SVG_TRASH + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ar-modal" id="arRenameGroupModal">' +
+        '<div class="ar-dialog">' +
+          '<div class="ar-dialog-close" id="arCloseRenameGroup">' + SVG_CLOSE + '</div>' +
+          '<div class="ar-dialog-title">编辑分组</div>' +
+          '<div class="ar-input-box" style="margin-bottom:14px;"><input type="text" class="ar-input" id="arRenameGroupInp" placeholder="分组名称"' + NO_AUTO + '></div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<div class="ar-danger-btn" id="arRenameGroupCancel" style="height:42px;flex:1;color:var(--ar-text);background:var(--ar-soft);border:none;">取消</div>' +
+            '<div class="ar-primary-btn" id="arRenameGroupOk" style="height:42px;flex:1;">保存</div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
       '<div class="ar-editor" id="arEditor">' +
         '<div class="ar-editor-head">' +
@@ -248,7 +240,7 @@
                 '<div><div class="ar-field-label">签名</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharBio" placeholder="个人简介 / 个性签名"' + NO_AUTO + '></div></div>' +
                 '<div><div class="ar-field-label">账号</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharHandle" placeholder="@handle"' + NO_AUTO + '><div class="ar-rand-btn" id="arRandHandleBtn">随机</div></div></div>' +
                 '<div><div class="ar-field-label">密码</div><div class="ar-input-box"><input type="text" class="ar-input" id="arCharPassword" placeholder="登录密码"' + NO_AUTO + '><div class="ar-rand-btn" id="arRandPwdBtn">随机</div></div></div>' +
-                '<div><div class="ar-field-label">分组（点自定义分组右侧 × 可删除）</div><div class="ar-group-chips" id="arEditorGroupChips"></div><div class="ar-input-box"><input type="text" class="ar-input" id="arNewGroupInput" placeholder="输入新分组名"' + NO_AUTO + '><div class="ar-rand-btn" id="arAddGroupBtn">+ 添加</div></div></div>' +
+                '<div><div class="ar-field-label">分组</div><div class="ar-group-chips" id="arEditorGroupChips"></div><div class="ar-input-box"><input type="text" class="ar-input" id="arNewGroupInput" placeholder="新建分组"' + NO_AUTO + '><div class="ar-rand-btn" id="arAddGroupBtn">+ 添加</div></div></div>' +
               '</div>' +
             '</div>' +
             '<div class="ar-page">' +
@@ -267,17 +259,17 @@
             '<div class="ar-page">' +
               '<div class="ar-form-card">' +
                 '<div class="ar-portrait-wrap">' +
-                  '<div class="ar-portrait-box" id="arPortraitBox"><div class="ar-portrait-ph">' + SVG_IMG + '<span>点击上传 Char 立绘<br>（建议清晰正脸 PNG）</span></div></div>' +
+                  '<div class="ar-portrait-box" id="arPortraitBox"><div class="ar-portrait-ph">' + SVG_IMG + '<span>角色立绘</span></div></div>' +
                   '<div class="ar-portrait-btns"><div class="ar-mini-pill" id="arUploadPortraitBtn">上传立绘</div><div class="ar-mini-pill is-danger" id="arClearPortraitBtn">清除</div></div>' +
                 '</div>' +
                 '<div class="ar-facelock-row" id="arFaceLockRow">' +
-                  '<div><div class="ar-facelock-title">生图锁脸</div><div class="ar-facelock-sub">开启后，角色生图时自动附带上方立绘与锁脸词</div></div>' +
+                  '<div><div class="ar-facelock-title">生图锁脸</div><div class="ar-facelock-sub">生图时保持角色面部特征一致</div></div>' +
                   '<div class="ar-switch" id="arFaceLockSwitch"><div class="ar-switch-thumb"></div></div>' +
                 '</div>' +
                 '<div class="ar-facelock-panel" id="arFaceLockPanel">' +
-                  '<div><div class="ar-field-label">锁脸词模式</div><div class="ar-seg" id="arFaceLockModeSeg"><div class="ar-seg-btn active" data-fl-mode="builtin">内置强力锁脸词</div><div class="ar-seg-btn" data-fl-mode="custom">自定义（不用内置）</div></div></div>' +
-                  '<div id="arFaceLockBuiltinBox"><div class="ar-field-label">当前生效的内置锁脸词</div><div class="ar-builtin-preview">' + escapeHtml(BUILTIN_FACE_LOCK_PROMPT) + '</div></div>' +
-                  '<div id="arFaceLockCustomBox" style="display:none;"><div class="ar-field-label">自定义锁脸词</div><div class="ar-input-box"><textarea class="ar-textarea" style="min-height:115px;" id="arFaceLockCustomInput" placeholder="输入你自己的锁脸提示词（将完全替代内置词）..."' + NO_AUTO + '></textarea></div></div>' +
+                  '<div><div class="ar-field-label">提示词</div><div class="ar-seg" id="arFaceLockModeSeg"><div class="ar-seg-btn active" data-fl-mode="builtin">默认</div><div class="ar-seg-btn" data-fl-mode="custom">自定义</div></div></div>' +
+                  '<div id="arFaceLockBuiltinBox"><div class="ar-field-label">默认提示词</div><div class="ar-builtin-preview">' + escapeHtml(BUILTIN_FACE_LOCK_PROMPT) + '</div></div>' +
+                  '<div id="arFaceLockCustomBox" style="display:none;"><div class="ar-field-label">自定义提示词</div><div class="ar-input-box"><textarea class="ar-textarea" style="min-height:115px;" id="arFaceLockCustomInput" placeholder="填写自定义锁脸提示词..."' + NO_AUTO + '></textarea></div></div>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -329,7 +321,7 @@
     '</div>';
 
   /* ---------------- 触控按压与 iOS visualViewport 键盘适配 ---------------- */
-  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill';
+  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill, .ar-glass-item';
   var pressedEl = null, pressSx = 0, pressSy = 0;
   function clearPress() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } }
   root.addEventListener('touchstart', function (e) {
@@ -346,6 +338,7 @@
   root.addEventListener('touchcancel', clearPress, { passive: true });
 
   var editorEl = document.getElementById('arEditor');
+  var renameModal = document.getElementById('arRenameGroupModal');
 
   function scrollEditorFieldIntoView(inp) {
     if (!inp) return;
@@ -359,9 +352,14 @@
   }
 
   function syncArchiveKbViewport() {
-    if (!editorEl || !editorEl.classList.contains('open')) return;
     var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
     var kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
+    if (renameModal && renameModal.classList.contains('open')) {
+      renameModal.style.height = kbOpen ? (vh + 'px') : '';
+      renameModal.style.bottom = kbOpen ? 'auto' : '';
+      renameModal.classList.toggle('is-kb-open', kbOpen);
+    }
+    if (!editorEl || !editorEl.classList.contains('open')) return;
     editorEl.style.height = kbOpen ? (vh + 'px') : '';
     editorEl.style.bottom = kbOpen ? 'auto' : '';
     editorEl.classList.toggle('is-kb-open', kbOpen);
@@ -376,14 +374,14 @@
     window.visualViewport.addEventListener('resize', syncArchiveKbViewport);
     window.visualViewport.addEventListener('scroll', syncArchiveKbViewport);
   }
-  editorEl.addEventListener('focusin', function (e) {
+  root.addEventListener('focusin', function (e) {
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) {
       setTimeout(function () { syncArchiveKbViewport(); scrollEditorFieldIntoView(t); }, 120);
       setTimeout(function () { syncArchiveKbViewport(); scrollEditorFieldIntoView(t); }, 340);
     }
   });
-  editorEl.addEventListener('focusout', function () { setTimeout(syncArchiveKbViewport, 120); });
+  root.addEventListener('focusout', function () { setTimeout(syncArchiveKbViewport, 120); });
 
   var toastTimer = null;
   function showToast(msg) {
@@ -392,6 +390,165 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
+
+  /* ---------------- 首页分组长按液态玻璃菜单 + 拖动排序 ---------------- */
+  var groupMenuMask = document.getElementById('arGroupMenuMask');
+  var groupMenu = document.getElementById('arGroupMenu');
+  var filterBar = document.getElementById('arGroupFilterBar');
+
+  function openGroupMenu(groupName, anchorEl) {
+    if (!groupName || groupName === '全部' || groupName === 'Default') return;
+    menuTargetGroup = groupName;
+    var shellRect = document.getElementById('arShell').getBoundingClientRect();
+    var rect = anchorEl.getBoundingClientRect();
+    var left = Math.max(14, Math.min(rect.left - shellRect.left, shellRect.width - 166));
+    var top = Math.min(rect.bottom - shellRect.top + 8, shellRect.height - 120);
+    groupMenu.style.left = left + 'px';
+    groupMenu.style.top = top + 'px';
+    groupMenuMask.classList.add('open');
+  }
+
+  function closeGroupMenu() {
+    groupMenuMask.classList.remove('open');
+    menuTargetGroup = '';
+  }
+
+  groupMenuMask.addEventListener('click', function (e) {
+    if (e.target === groupMenuMask) closeGroupMenu();
+  });
+
+  function closeRenameModal() {
+    renameModal.classList.remove('open', 'is-kb-open');
+    renameModal.style.height = '';
+    renameModal.style.bottom = '';
+  }
+
+  document.getElementById('arGroupMenuEdit').addEventListener('click', function () {
+    var gName = menuTargetGroup;
+    closeGroupMenu();
+    if (!gName) return;
+    menuTargetGroup = gName;
+    var inp = document.getElementById('arRenameGroupInp');
+    inp.value = gName;
+    renameModal.classList.add('open');
+    setTimeout(function () { inp.focus(); syncArchiveKbViewport(); }, 80);
+  });
+
+  document.getElementById('arCloseRenameGroup').addEventListener('click', closeRenameModal);
+  document.getElementById('arRenameGroupCancel').addEventListener('click', closeRenameModal);
+  document.getElementById('arRenameGroupOk').addEventListener('click', function () {
+    var oldName = menuTargetGroup;
+    var newName = (document.getElementById('arRenameGroupInp').value || '').trim();
+    closeRenameModal();
+    if (!oldName || !newName || newName === oldName || newName === '全部') return;
+    var groups = getGroups();
+    if (groups.indexOf(newName) !== -1) { showToast('已存在同名分组'); return; }
+    var idx = groups.indexOf(oldName);
+    if (idx !== -1) { groups[idx] = newName; saveGroups(groups); }
+    var chars = getChars(), changed = false;
+    chars.forEach(function (c) { if (c.group === oldName) { c.group = newName; changed = true; } });
+    if (changed) saveChars(chars);
+    if (activeGroupFilter === oldName) activeGroupFilter = newName;
+    if (tempGroup === oldName) tempGroup = newName;
+    renderCharsList(); renderEditorGroups();
+    showToast('已重命名为「' + newName + '」');
+  });
+
+  document.getElementById('arGroupMenuDel').addEventListener('click', function () {
+    var gName = menuTargetGroup;
+    closeGroupMenu();
+    if (!gName || gName === 'Default') return;
+    if (!confirm('确定删除分组「' + gName + '」吗？该分组下的角色将归回 Default。')) return;
+    saveGroups(getGroups().filter(function (x) { return x !== gName; }));
+    var chars = getChars(), changed = false;
+    chars.forEach(function (c) { if (c.group === gName) { c.group = 'Default'; changed = true; } });
+    if (changed) saveChars(chars);
+    if (activeGroupFilter === gName) activeGroupFilter = '全部';
+    if (tempGroup === gName) tempGroup = 'Default';
+    renderCharsList(); renderEditorGroups();
+    showToast('已删除分组「' + gName + '」');
+  });
+
+  (function bindGroupPillGestures() {
+    var holdTimer = null, holdPill = null, dragReady = false, didDrag = false, suppressClick = false, sx = 0, sy = 0;
+    function clearHold() {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (holdPill) { holdPill.classList.remove('is-holding'); }
+    }
+    filterBar.addEventListener('touchstart', function (e) {
+      var pill = e.target.closest('.ar-pill-btn[data-filter-group]');
+      if (!pill || e.touches.length !== 1) return;
+      var g = pill.getAttribute('data-filter-group');
+      if (g === '全部' || g === 'Default') return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      holdPill = pill; dragReady = false; didDrag = false; suppressClick = false;
+      clearHold();
+      holdTimer = setTimeout(function () {
+        dragReady = true;
+        pill.classList.remove('is-pressed');
+        pill.classList.add('is-holding');
+        if (navigator.vibrate) { try { navigator.vibrate(14); } catch (err) {} }
+      }, 360);
+    }, { passive: true });
+
+    filterBar.addEventListener('touchmove', function (e) {
+      if (!holdPill || e.touches.length !== 1) return;
+      var tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+      if (!dragReady) {
+        if (Math.hypot(tx - sx, ty - sy) > 10) { clearHold(); holdPill = null; }
+        return;
+      }
+      e.preventDefault();
+      if (Math.hypot(tx - sx, ty - sy) > 10) didDrag = true;
+      var siblings = Array.prototype.slice.call(filterBar.querySelectorAll('.ar-pill-btn[data-filter-group]')).filter(function (el) {
+        var g = el.getAttribute('data-filter-group');
+        return g !== '全部' && g !== 'Default';
+      });
+      for (var i = 0; i < siblings.length; i++) {
+        var other = siblings[i];
+        if (other === holdPill) continue;
+        var rect = other.getBoundingClientRect(), mid = rect.left + rect.width / 2;
+        if (tx < mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING)) {
+          filterBar.insertBefore(holdPill, other); break;
+        }
+        if (tx > mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+          filterBar.insertBefore(holdPill, other.nextSibling); break;
+        }
+      }
+    }, { passive: false });
+
+    function finishGesture() {
+      var pill = holdPill, wasReady = dragReady, wasDragged = didDrag;
+      clearHold(); holdPill = null; dragReady = false; didDrag = false;
+      if (!pill || !wasReady) return;
+      suppressClick = true;
+      if (wasDragged) {
+        var customOrder = Array.prototype.slice.call(filterBar.querySelectorAll('.ar-pill-btn[data-filter-group]'))
+          .map(function (el) { return el.getAttribute('data-filter-group'); })
+          .filter(function (g) { return g && g !== '全部' && g !== 'Default'; });
+        saveGroups(['Default'].concat(customOrder));
+        showToast('已更新分组顺序');
+      } else {
+        openGroupMenu(pill.getAttribute('data-filter-group'), pill);
+      }
+    }
+
+    filterBar.addEventListener('touchend', finishGesture, { passive: true });
+    filterBar.addEventListener('touchcancel', finishGesture, { passive: true });
+    filterBar.addEventListener('contextmenu', function (e) {
+      var pill = e.target.closest('.ar-pill-btn[data-filter-group]');
+      if (!pill) return;
+      var g = pill.getAttribute('data-filter-group');
+      if (g === '全部' || g === 'Default') return;
+      e.preventDefault();
+      openGroupMenu(g, pill);
+    });
+    filterBar.addEventListener('click', function (e) {
+      if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); return; }
+      var pill = e.target.closest('[data-filter-group]');
+      if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); }
+    });
+  })();
 
   /* ---------------- PNG 角色卡编解码与绘制 ---------------- */
   var CRC_TABLE = (function () {
@@ -676,7 +833,7 @@
   function renderCharsList() {
     var list = getChars(), groups = getGroups();
     if (activeGroupFilter !== '全部' && groups.indexOf(activeGroupFilter) === -1) activeGroupFilter = '全部';
-    document.getElementById('arGroupFilterBar').innerHTML = ['全部'].concat(groups).map(function (g) {
+    filterBar.innerHTML = ['全部'].concat(groups).map(function (g) {
       return '<div class="ar-pill-btn' + (activeGroupFilter === g ? ' active' : '') + '" data-filter-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
     }).join('');
 
@@ -688,14 +845,11 @@
     }
 
     box.innerHTML = filtered.map(function (c) {
-      var av = getCharAvatar(c.id), displayName = c.name || c.nickname || '未命名', bioStr = (c.bio || '').trim();
+      var av = getCharAvatar(c.id), displayName = c.name || c.nickname || '未命名';
       return (
         '<div class="ar-card" data-edit-char="' + escapeHtml(c.id) + '">' +
           '<div class="ar-avatar' + (av ? ' has-img' : '') + '"' + (av ? ' style="background-image:url(\'' + av + '\')"' : '') + '>' + (av ? '' : escapeHtml(displayName.slice(0, 1))) + '</div>' +
-          '<div class="ar-card-info">' +
-            '<div class="ar-card-top"><div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div>' +
-            (bioStr ? '<div class="ar-card-bio">' + escapeHtml(bioStr) + '</div>' : '') +
-          '</div>' +
+          '<div class="ar-card-info"><div class="ar-card-top"><div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div></div>' +
           SVG_CHEVRON +
         '</div>'
       );
@@ -731,8 +885,7 @@
 
   function renderEditorGroups() {
     document.getElementById('arEditorGroupChips').innerHTML = getGroups().map(function (g) {
-      var delHtml = g !== 'Default' ? '<span class="ar-group-del" data-del-group="' + escapeHtml(g) + '">×</span>' : '';
-      return '<div class="ar-group-chip' + (tempGroup === g ? ' active' : '') + '" data-pick-group="' + escapeHtml(g) + '"><span>' + escapeHtml(g) + '</span>' + delHtml + '</div>';
+      return '<div class="ar-group-chip' + (tempGroup === g ? ' active' : '') + '" data-pick-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
     }).join('');
   }
 
@@ -741,15 +894,11 @@
   }
 
   function syncFaceLockUI() {
-    var sw = document.getElementById('arFaceLockSwitch');
-    var panel = document.getElementById('arFaceLockPanel');
-    var builtBox = document.getElementById('arFaceLockBuiltinBox');
-    var custBox = document.getElementById('arFaceLockCustomBox');
+    var sw = document.getElementById('arFaceLockSwitch'), panel = document.getElementById('arFaceLockPanel');
+    var builtBox = document.getElementById('arFaceLockBuiltinBox'), custBox = document.getElementById('arFaceLockCustomBox');
     if (sw) sw.classList.toggle('on', !!tempFaceLockEnabled);
     if (panel) panel.classList.toggle('open', !!tempFaceLockEnabled);
-    root.querySelectorAll('#arFaceLockModeSeg .ar-seg-btn').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-fl-mode') === tempFaceLockMode);
-    });
+    root.querySelectorAll('#arFaceLockModeSeg .ar-seg-btn').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-fl-mode') === tempFaceLockMode); });
     if (builtBox) builtBox.style.display = tempFaceLockMode === 'builtin' ? '' : 'none';
     if (custBox) custBox.style.display = tempFaceLockMode === 'custom' ? '' : 'none';
   }
@@ -778,7 +927,7 @@
     if (!box) return;
     var others = getChars().filter(function (c) { return c.id !== editingCharId; });
     if (!others.length) { box.innerHTML = '<div class="ar-field-label" style="margin:0;">关联其他 Char</div><div style="font-size:12px;color:var(--ar-muted);">再新建一个 Char 后，可以在这里互设关系</div>'; return; }
-    var html = '<div class="ar-field-label" style="margin:0;">关联其他 Char（显示在关系网）</div><div class="ar-group-chips">' + others.map(function (c) {
+    var html = '<div class="ar-field-label" style="margin:0;">关联其他 Char</div><div class="ar-group-chips">' + others.map(function (c) {
       var active = tempCharRels.some(function (r) { return r.targetId === c.id; }) ? ' active' : '';
       return '<div class="ar-group-chip' + active + '" data-toggle-crel="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
     }).join('') + '</div>';
@@ -858,8 +1007,7 @@
 
   function closeEditor() {
     editorEl.classList.remove('open', 'is-kb-open');
-    editorEl.style.height = '';
-    editorEl.style.bottom = '';
+    editorEl.style.height = ''; editorEl.style.bottom = '';
     setTimeout(function () { if (!editorEl.classList.contains('open')) editorEl.classList.remove('is-mounted'); }, 300);
   }
 
@@ -959,38 +1107,17 @@
   document.getElementById('arRandPwdBtn').addEventListener('click', function () { document.getElementById('arCharPassword').value = genPassword(); });
 
   document.getElementById('arEditorGroupChips').addEventListener('click', function (e) {
-    var del = e.target.closest('[data-del-group]');
-    if (del) {
-      e.stopPropagation();
-      var gName = del.getAttribute('data-del-group');
-      if (!gName || gName === 'Default') return;
-      if (!confirm('确定删除分组「' + gName + '」吗？该分组下的角色将归回 Default。')) return;
-      saveGroups(getGroups().filter(function (x) { return x !== gName; }));
-      var chars = getChars(), changed = false;
-      chars.forEach(function (c) { if (c.group === gName) { c.group = 'Default'; changed = true; } });
-      if (changed) saveChars(chars);
-      if (tempGroup === gName) tempGroup = 'Default';
-      if (activeGroupFilter === gName) activeGroupFilter = '全部';
-      renderEditorGroups(); renderCharsList();
-      showToast('已删除分组「' + gName + '」');
-      return;
-    }
     var chip = e.target.closest('[data-pick-group]');
     if (chip) { tempGroup = chip.getAttribute('data-pick-group'); renderEditorGroups(); }
   });
 
   document.getElementById('arAddGroupBtn').addEventListener('click', function () {
     var inp = document.getElementById('arNewGroupInput'), name = inp.value.trim();
-    if (!name) return;
+    if (!name || name === '全部') return;
     var groups = getGroups();
     if (groups.indexOf(name) === -1) { groups.push(name); saveGroups(groups); }
     tempGroup = name; inp.value = ''; renderEditorGroups(); renderCharsList();
     showToast('已添加分组「' + name + '」');
-  });
-
-  document.getElementById('arGroupFilterBar').addEventListener('click', function (e) {
-    var pill = e.target.closest('[data-filter-group]');
-    if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); }
   });
 
   document.getElementById('arGenderSeg').addEventListener('click', function (e) {
@@ -998,12 +1125,11 @@
     if (btn) { tempGender = btn.getAttribute('data-gender'); syncGenderUI(); }
   });
 
-  /* 立绘与锁脸交互 */
   var triggerPortrait = function () { document.getElementById('arInputCharPortrait').click(); };
   document.getElementById('arPortraitBox').addEventListener('click', triggerPortrait);
   document.getElementById('arUploadPortraitBtn').addEventListener('click', triggerPortrait);
   document.getElementById('arClearPortraitBtn').addEventListener('click', function () {
-    tempCharPortrait = ''; clearPortraitFlag = true; syncPortraitUI(); showToast('已清除立绘（保存后生效）');
+    tempCharPortrait = ''; clearPortraitFlag = true; syncPortraitUI(); showToast('已清除立绘');
   });
   document.getElementById('arInputCharPortrait').addEventListener('change', function () {
     var file = this.files && this.files[0]; if (!file) return;
@@ -1013,9 +1139,7 @@
     });
     this.value = '';
   });
-  document.getElementById('arFaceLockRow').addEventListener('click', function () {
-    tempFaceLockEnabled = !tempFaceLockEnabled; syncFaceLockUI();
-  });
+  document.getElementById('arFaceLockRow').addEventListener('click', function () { tempFaceLockEnabled = !tempFaceLockEnabled; syncFaceLockUI(); });
   document.getElementById('arFaceLockModeSeg').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-fl-mode]');
     if (btn) { tempFaceLockMode = btn.getAttribute('data-fl-mode'); syncFaceLockUI(); }
