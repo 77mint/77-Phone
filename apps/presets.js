@@ -1,8 +1,8 @@
 /* =========================================================
    预设 App (apps/presets.js)
-   - 线上 / 线下双场景，三列蓝文件夹与列表形态切换，酒馆 JSON 导入/导出
-   - 去掉冗余 Temperature / Top P 格子，新增「随机头部」条目类型
-   - 完整 iOS visualViewport 键盘适配 + 隐藏浮层 display: none 清理
+   - 与世界书 / 档案 / 设置统一顶栏返回键（.mu-back-sm）、白底胶囊按钮、浅灰选中态底栏
+   - 线上 / 线下双场景，三列蓝文件夹与列表切换，酒馆 JSON 导入/导出
+   - 去掉冗余 Temperature / Top P，新增「随机头部」条目类型 + iOS 键盘适配
    ========================================================= */
 (function () {
   const STORAGE_KEY = 'phone_presets_list_v1';
@@ -210,9 +210,9 @@
       <div class="pr-wrap">
         <div class="pr-topbar">
           <div class="pr-topbar-left">
-            <button class="app-back" id="prBackBtn" data-close-app type="button" aria-label="返回">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
+            <div class="mu-back-sm" id="prBackBtn" data-close-app aria-label="返回">
+              <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </div>
             <div class="pr-title" id="prPageTitle">预设</div>
           </div>
           <div class="pr-topbar-actions">
@@ -221,7 +221,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               导入
             </button>
-            <button class="pr-pill-btn is-dark" id="prNewBtn" type="button">+ 新建</button>
+            <button class="pr-pill-btn" id="prNewBtn" type="button">+ 新建</button>
           </div>
         </div>
 
@@ -303,7 +303,6 @@
     const newInput = root.querySelector('#prNewNameInput');
     const closeModalBtn = root.querySelector('#prCloseModalBtn');
     const createConfirmBtn = root.querySelector('#prCreateConfirmBtn');
-    const backBtn = root.querySelector('#prBackBtn');
     const importBtn = root.querySelector('#prImportBtn');
     const importFile = root.querySelector('#prImportFile');
     const searchInput = root.querySelector('#prSearchInput');
@@ -329,7 +328,6 @@
         if (tab === currentTab) return;
         currentTab = tab;
         root.querySelectorAll('.pr-tab-btn').forEach(b => b.classList.toggle('is-active', b === btn));
-        if (backBtn) backBtn.style.display = currentTab === 'online' ? '' : 'none';
         renderList();
       });
     });
