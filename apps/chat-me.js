@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 我的页（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片 + Tabler 图标）
    - 底栏英文同步（Chats / Contacts / Discover / Me）+ 未读红点角标
-   - 附带 iOS Safari 底栏按钮捕获级命中兜底
+   - 附带 iOS Safari 底栏按钮捕获级命中兜底（已加 app.contains 门禁防桌面 Dock 穿透）
    ========================================================= */
 (function () {
   var rendering = false, pageStack = [], overlayEl = null, modalBackdropEl = null, toastEl = null, toastTimer = null;
@@ -1006,14 +1006,20 @@
     rendering = false;
   }
 
-  /* ---------------- 底栏捕获级点击兜底 ---------------- */
+  /* ---------------- 底栏捕获级点击兜底（严格校验触摸起点在 #app-chat 内） ---------------- */
   function bindBottomBarTouchGuard() {
     if (window._ctmeTabGuardBound) return;
     window._ctmeTabGuardBound = true;
     var hitBtn = null, sx = 0, sy = 0, moved = false;
-    function hitTab(x, y) {
+    function isChatOpen() {
       var app = document.getElementById('app-chat');
-      if (!app || app.offsetWidth === 0 || app.offsetHeight === 0) return null;
+      if (!app || app.offsetWidth === 0 || app.offsetHeight === 0) return false;
+      var st = getComputedStyle(app);
+      return st.display !== 'none' && st.visibility !== 'hidden' && st.pointerEvents !== 'none' && parseFloat(st.opacity) > 0.5;
+    }
+    function hitTab(x, y, target) {
+      var app = document.getElementById('app-chat');
+      if (!isChatOpen() || (target && !app.contains(target))) return null;
       if (document.querySelector('#app-chat .ct-room.open, #app-chat .ctme-overlay.is-open, #app-chat .ct-modal-mask.open, .ctme-modal-backdrop.is-open')) return null;
       var btns = document.querySelectorAll('#app-chat .ct-bottom-bar .ct-tab-btn');
       for (var i = 0; i < btns.length; i++) {
@@ -1026,7 +1032,7 @@
       var t = e.touches && e.touches[0];
       if (!t) return;
       sx = t.clientX; sy = t.clientY; moved = false;
-      hitBtn = hitTab(sx, sy);
+      hitBtn = hitTab(sx, sy, e.target);
     }, { capture: true, passive: true });
     window.addEventListener('touchmove', function (e) {
       if (!hitBtn || !e.touches || !e.touches[0]) return;
@@ -1036,9 +1042,9 @@
       var btn = hitBtn; hitBtn = null;
       if (!btn || moved) return;
       var t = e.changedTouches && e.changedTouches[0];
-      if (!t || hitTab(t.clientX, t.clientY) !== btn) return;
+      if (!t || hitTab(t.clientX, t.clientY, null) !== btn) return;
       setTimeout(function () {
-        if (!btn.classList.contains('active')) btn.click();
+        if (isChatOpen() && !btn.classList.contains('active')) btn.click();
       }, 80);
     }, { capture: true, passive: true });
   }
@@ -1063,7 +1069,7 @@
     getStickerImage: function (k) {
       if (!k) return Promise.resolve('');
       if (stickerImgCache[k]) return Promise.resolve(stickerImgCache[k]);
-      return dbGet(k).then(function (u) { if (u) stickerImgCache[k] = u; return u || ''; });
+      return dbGet(k).then(function (u) { if (u) { stickerImgCache[k] = u; return u; } return ''; });
     },
     getPrefs: getPrefs,
     openSubpage: function (id) { if (id) pushPage({ id: id }); },
