@@ -1,5 +1,5 @@
 /* =========================================================
-   Chat 我的页（顶部左签名+ID / 右圆头像 + 圆角分组卡片）
+   Chat 我的页（顶部左名下沉大签名 / 右圆头像 + 圆角分组卡片）
    - 底栏英文同步（Chats / Contacts / Discover / Me）+ 未读红点角标
    - 完整 iOS visualViewport 二级页/弹窗键盘适配 + 防桌面 Dock 穿透
    ========================================================= */
@@ -1044,18 +1044,16 @@
     var acc = getActiveAccount(), prefs = getPrefs();
     var balText = prefs.showWalletBalance ? ('¥' + getWalletBalance().toFixed(2)) : '';
     var roleTagHtml = acc.type === 'char' ? '<span class="ctme-role-tag is-char">Char 视角</span>' : (acc.type === 'alt' ? '<span class="ctme-role-tag">小号</span>' : '');
-    var idText = acc.chatId || acc.id || 'default';
     var sigHtml = acc.signature
       ? '<div class="ctme-sub-sig">' + esc(acc.signature) + '</div>'
       : '<div class="ctme-sub-sig is-placeholder">点击添加个性签名...</div>';
-    var idHtml = '<div class="ctme-id-pill">ID: ' + esc(idText) + '</div>';
 
     scroll.innerHTML =
       '<div class="ctme-wrap">' +
         '<div class="ctme-profile" id="ctmeProfileEntry">' +
           '<div class="ctme-profile-info">' +
             '<div class="ctme-name-row"><div class="ctme-name">' + esc(acc.name || '我') + '</div>' + roleTagHtml + '</div>' +
-            sigHtml + idHtml +
+            sigHtml +
           '</div>' +
           '<div class="ctme-avatar" id="ctmeMainAvatar">' + SVG_USER + '</div>' +
         '</div>' +
