@@ -2,7 +2,7 @@
    Chat 联系人页 (apps/chat-contacts.js)
    - 与档案分组彻底解耦：独立存储微信联系人分组与归属
    - 分组栏：首个 Default + 自定义分组（选中态 ··· 原生 <select> 液态玻璃菜单 + 长按拖动排序）+ 右侧 + 新建
-   - 点击联系人进入个人主页（备注 / 原生分组切换 / 签名 / 朋友圈动态 / 发消息）
+   - 点击联系人进入个人主页（ID / 备注 / 原生分组切换 / 签名 / 朋友圈动态 / 同步底栏首图标发消息）
    ========================================================= */
 (function () {
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -46,6 +46,24 @@
       } catch (e) {}
     }
     return '#';
+  }
+
+  function getChatsTabIconHtml() {
+    var orig = document.querySelector('#app-chat .ct-tab-btn[data-tab="chats"] svg') ||
+               document.querySelector('#app-chat .ct-tab-btn svg');
+    if (!orig) return SVG_MSG;
+    var clone = orig.cloneNode(true);
+    clone.removeAttribute('class');
+    var cs = window.getComputedStyle ? window.getComputedStyle(orig) : null;
+    var fillVal = orig.getAttribute('fill') || (cs && cs.fill) || '';
+    var strokeVal = orig.getAttribute('stroke') || (cs && cs.stroke) || '';
+    var styleStr = 'width:18px;height:18px;flex-shrink:0;';
+    if (fillVal === 'none') styleStr += 'fill:none;';
+    else if (fillVal) styleStr += 'fill:currentColor;';
+    if (strokeVal === 'none') styleStr += 'stroke:none;';
+    else if (strokeVal) styleStr += 'stroke:currentColor;';
+    clone.setAttribute('style', styleStr);
+    return clone.outerHTML;
   }
 
   /* ---------------- 独立微信联系人分组 & 备注存储 ---------------- */
@@ -266,14 +284,10 @@
     if (!c) { closeContactProfile(); return; }
 
     var displayName = getDisplayName(c);
-    var origName = getOrigName(c);
     var remark = getRemarksMap()[cid] || '';
     var curGroup = getContactGroup(cid);
     var groups = getChatGroups();
-    var subParts = [];
-    if (remark && remark !== origName) subParts.push('昵称：' + origName);
-    if (c.handle) subParts.push('账号：' + c.handle);
-    if (c.gender || c.age) subParts.push([c.gender, c.age ? (c.age + '岁') : ''].filter(Boolean).join(' · '));
+    var idText = c.handle ? c.handle : '未设置';
 
     var moments = getCharMomentsPreview(cid);
     var momentsHtml = '';
@@ -297,7 +311,7 @@
           getAvatarHtml(c, 'ctc-prof-avatar') +
           '<div class="ctc-prof-meta">' +
             '<div class="ctc-prof-name">' + escapeHtml(displayName) + '</div>' +
-            (subParts.length ? '<div class="ctc-prof-sub">' + subParts.map(escapeHtml).join('<br>') + '</div>' : '') +
+            '<div class="ctc-prof-sub">ID：' + escapeHtml(idText) + '</div>' +
           '</div>' +
         '</div>' +
         (c.bio ? '<div class="ctc-prof-bio">' + escapeHtml(c.bio) + '</div>' : '') +
@@ -319,7 +333,7 @@
           momentsHtml +
         '</div>' +
       '</div>' +
-      '<button type="button" class="ctc-prof-msg-btn" id="ctcProfSendMsgBtn">' + SVG_MSG + '<span>发消息</span></button>';
+      '<button type="button" class="ctc-prof-msg-btn" id="ctcProfSendMsgBtn">' + getChatsTabIconHtml() + '<span>发消息</span></button>';
 
     document.getElementById('ctcProfRemarkRow').addEventListener('click', function () {
       openInputModal({ type: 'remark', charId: cid, title: '设置备注名', placeholder: '留空则恢复原名', value: remark });
