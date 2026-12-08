@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 联系人页 (apps/chat-contacts.css)
    - 与 Chats / Me 统一：浅灰底 #efefef + 白色圆角卡片 / 黑夜 #000000 + #1c1c1e
-   - 模仿 P2 顶部分组胶囊栏：首个 Default，后续分组自动接在后面
+   - 保留顶部搜索栏，下方无外框轻巧分组小胶囊（首个 Default，后续分组自动接在后面）
    - 日夜三态完整同步，全文字跟随 --app-font-size
    ========================================================= */
 
@@ -13,6 +13,8 @@
   --ctc-muted: #8e8e93;
   --ctc-accent: #111111;
   --ctc-accent-text: #ffffff;
+  --ctc-pill-active-bg: #ffffff;
+  --ctc-pill-active-text: #111111;
   --ctc-divider: rgba(0, 0, 0, 0.06);
   --ctc-press: #f5f5f7;
   --ctc-avatar-bg: #efefef;
@@ -119,9 +121,9 @@
   text-align: left;
 }
 
-/* 模仿 P2 的白色圆角分组胶囊横栏 */
+/* 无外框轻巧分组小胶囊 */
 .ctc-group-bar-wrap {
-  padding: 0 16px 12px;
+  padding: 0 16px 8px;
   flex-shrink: 0;
 }
 
@@ -129,9 +131,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px;
-  border-radius: 999px;
-  background: var(--ctc-card-bg);
+  padding: 2px 0;
+  background: transparent;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -146,9 +147,9 @@
   color: var(--ctc-muted);
   font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 2px);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -163,8 +164,10 @@
 }
 
 .ctc-group-pill.active {
-  background: var(--ctc-accent);
-  color: var(--ctc-accent-text);
+  background: var(--ctc-pill-active-bg);
+  color: var(--ctc-pill-active-text);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 /* 列表区 */
@@ -182,7 +185,7 @@
 }
 
 .ctc-sec-head {
-  padding: 8px 6px 5px;
+  padding: 6px 6px 5px;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
   color: var(--ctc-muted);
@@ -279,7 +282,7 @@
 .ctc-index-bar {
   position: absolute;
   right: 2px;
-  top: 108px;
+  top: 100px;
   bottom: 92px;
   z-index: 15;
   display: flex;
@@ -343,14 +346,20 @@ html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab {
   --ctc-muted: #8e8e93;
   --ctc-accent: #f2f2f7;
   --ctc-accent-text: #111111;
+  --ctc-pill-active-bg: #2c2c2e;
+  --ctc-pill-active-text: #f2f2f7;
   --ctc-divider: rgba(255, 255, 255, 0.08);
   --ctc-press: #2c2c2e;
   --ctc-avatar-bg: #2c2c2e;
 }
 
-html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-group-bar,
 html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-sec-group {
   border: 0.5px solid rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-group-pill.active {
+  box-shadow: none;
+  border: 0.5px solid rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -362,13 +371,19 @@ html[data-theme="dark"] #app-chat .ct-app.is-contacts-tab .ctc-sec-group {
     --ctc-muted: #8e8e93;
     --ctc-accent: #f2f2f7;
     --ctc-accent-text: #111111;
+    --ctc-pill-active-bg: #2c2c2e;
+    --ctc-pill-active-text: #f2f2f7;
     --ctc-divider: rgba(255, 255, 255, 0.08);
     --ctc-press: #2c2c2e;
     --ctc-avatar-bg: #2c2c2e;
   }
 
-  html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab .ctc-group-bar,
   html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab .ctc-sec-group {
     border: 0.5px solid rgba(255, 255, 255, 0.07);
+  }
+
+  html:not([data-theme="light"]) #app-chat .ct-app.is-contacts-tab .ctc-group-pill.active {
+    box-shadow: none;
+    border: 0.5px solid rgba(255, 255, 255, 0.08);
   }
 }
