@@ -2,7 +2,7 @@
    Chat 联系人页 (apps/chat-contacts.js)
    - 与档案分组彻底解耦：独立存储微信联系人分组与归属
    - 分组栏：首个 Default + 自定义分组（选中态 ··· 原生 <select> 液态玻璃菜单 + 长按拖动排序）+ 右侧 + 新建
-   - 点击联系人进入个人主页（ID / 备注 / 原生分组切换 / 签名 / 朋友圈动态 / 同步底栏首图标发消息）
+   - 点击联系人进入个人主页（ID 下方展示签名 / 备注 / 原生分组切换 / 朋友圈动态 / 同步底栏首图标发消息）
    ========================================================= */
 (function () {
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -312,9 +312,9 @@
           '<div class="ctc-prof-meta">' +
             '<div class="ctc-prof-name">' + escapeHtml(displayName) + '</div>' +
             '<div class="ctc-prof-sub">ID：' + escapeHtml(idText) + '</div>' +
+            (c.bio ? '<div class="ctc-prof-bio">' + escapeHtml(c.bio) + '</div>' : '') +
           '</div>' +
         '</div>' +
-        (c.bio ? '<div class="ctc-prof-bio">' + escapeHtml(c.bio) + '</div>' : '') +
       '</div>' +
       '<div class="ctc-prof-card">' +
         '<div class="ctc-prof-row" id="ctcProfRemarkRow">' +
