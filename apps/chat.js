@@ -1,8 +1,9 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
+   - 顶栏标题 Chats / Chats(未读数)，点标题直接回桌面；右上角 🔍 展开搜索 + 原生 <select>
+   - 会话左滑：置顶｜不显示｜删除（translate3d 跟随，横向锁防误触）
    - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
-   - 右上角 + 覆盖原生 <select>（iOS 26 原生液态玻璃菜单）
    - 长对话仅渲染最新 50 条钉在底部，上滑自动分批补加载防卡顿
    ========================================================= */
 
@@ -15,6 +16,7 @@
     const STORAGE_CHAR_THREADS_PREFIX = 'chat_char_threads_v1_';
     const STORAGE_CHAR_CONTACTS_PREFIX = 'chat_char_contacts_v1_';
     const BUILTIN_ID = 'assistant-shuixiaojiu';
+    const SWIPE_WIDTH = 196;
 
     const SVG_VOICE_CIRCLE = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11.5"/><path d="M9.6 14l2.1-1.7v3.4L9.6 14z" fill="currentColor" stroke="none"/><path d="M14.1 11.4a3.6 3.6 0 0 1 0 5.2"/><path d="M16.7 9.4a6.4 6.4 0 0 1 0 9.2"/></svg>';
     const SVG_KEYBOARD_CIRCLE = '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="11.5"/><rect x="8.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="11.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="14.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="17.5" y="10" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="8.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="11.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="14.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="17.5" y="13" width="2" height="2" rx="0.4" fill="currentColor" stroke="none"/><rect x="10.5" y="16.2" width="7" height="1.8" rx="0.6" fill="currentColor" stroke="none"/></svg>';
@@ -23,6 +25,7 @@
     const SVG_VOICE_WAVE_OTHER = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none"/><path class="ct-vw-arc1" d="M9.8 8.8a4.6 4.6 0 0 1 0 6.4"/><path class="ct-vw-arc2" d="M13.2 6a8.6 8.6 0 0 1 0 12"/></svg>';
 
     let activeTab = 'messages';
+    let searchOpen = false;
     let searchKeyword = '';
     let contactKeyword = '';
     let modalSearchKeyword = '';
@@ -37,6 +40,7 @@
     let userAvatarCache = {};
     let expandedCotIds = new Set();
     let typingThreads = new Set();
+    let openSwipeRow = null;
 
     let holdState = {
         active: false, mode: 'voice', zone: 'send', startTime: 0,
@@ -70,17 +74,59 @@
         const m = getThreadSettingsMap();
         return !!(m[tid] && m[tid].pinned);
     }
+    function isThreadHidden(tid) {
+        const m = getThreadSettingsMap();
+        return !!(m[tid] && m[tid].hidden);
+    }
     function getThreadPinnedAt(tid) {
         const m = getThreadSettingsMap();
         return (m[tid] && m[tid].pinnedAt) ? Number(m[tid].pinnedAt) : 0;
+    }
+    function unhideThread(tid) {
+        const m = getThreadSettingsMap();
+        if (m[tid] && m[tid].hidden) {
+            m[tid].hidden = false;
+            saveJSON(STORAGE_THREAD_SETTINGS_KEY, m);
+        }
     }
     function toggleThreadPin(tid) {
         const m = getThreadSettingsMap();
         if (!m[tid]) m[tid] = {};
         m[tid].pinned = !m[tid].pinned;
         m[tid].pinnedAt = m[tid].pinned ? Date.now() : 0;
+        if (m[tid].pinned) m[tid].hidden = false;
         saveJSON(STORAGE_THREAD_SETTINGS_KEY, m);
         showToast(m[tid].pinned ? '已置顶聊天' : '已取消置顶');
+        renderMessagesTab();
+    }
+    function hideThread(tid) {
+        const m = getThreadSettingsMap();
+        if (!m[tid]) m[tid] = {};
+        m[tid].hidden = true;
+        m[tid].pinned = false;
+        m[tid].pinnedAt = 0;
+        saveJSON(STORAGE_THREAD_SETTINGS_KEY, m);
+        showToast('已不显示该聊天（保留记录）');
+        renderMessagesTab();
+    }
+    function deleteThreadConfirmed(tid) {
+        try { localStorage.removeItem(STORAGE_MSGS_PREFIX + tid); } catch (e) {}
+        const m = getThreadSettingsMap();
+        if (tid === 'dm-' + BUILTIN_ID) {
+            saveThreadMessages(tid, []);
+            if (!m[tid]) m[tid] = {};
+            m[tid].hidden = true;
+            m[tid].pinned = false;
+            m[tid].pinnedAt = 0;
+            saveJSON(STORAGE_THREAD_SETTINGS_KEY, m);
+            const list = getThreads().map(t => t.id === tid ? Object.assign({}, t, { lastMsg: '', lastTime: '', unread: 0 }) : t);
+            saveJSON(STORAGE_THREADS_KEY, list);
+        } else {
+            const list = getThreads().filter(t => t.id !== tid);
+            saveJSON(STORAGE_THREADS_KEY, list);
+            if (m[tid]) { delete m[tid]; saveJSON(STORAGE_THREAD_SETTINGS_KEY, m); }
+        }
+        showToast('已删除聊天');
         renderMessagesTab();
     }
 
@@ -202,6 +248,41 @@
         return list;
     }
 
+    function getTotalUnreadCount() {
+        const pov = getActivePov();
+        if (pov.isChar) return 0;
+        return getThreads().reduce((sum, t) => {
+            if (isThreadHidden(t.id)) return sum;
+            return sum + Math.max(0, Number(t.unread) || 0);
+        }, 0);
+    }
+
+    function syncTopTitle() {
+        const titleEl = document.getElementById('ctTitle');
+        if (!titleEl) return;
+        if (activeTab === 'messages') {
+            const unread = getTotalUnreadCount();
+            titleEl.textContent = unread > 0 ? `Chats(${unread})` : 'Chats';
+        } else if (activeTab === 'contacts') {
+            titleEl.textContent = 'Contacts';
+        } else if (activeTab === 'moments') {
+            titleEl.textContent = 'Discover';
+        } else {
+            titleEl.textContent = 'Me';
+        }
+        const chatsTab = document.querySelector('#app-chat .ct-tab-btn[data-tab="messages"]');
+        if (chatsTab) {
+            const unread = getTotalUnreadCount();
+            let badge = chatsTab.querySelector('.ct-tab-badge');
+            if (unread > 0) {
+                if (!badge) { badge = document.createElement('span'); badge.className = 'ct-tab-badge'; chatsTab.appendChild(badge); }
+                badge.textContent = unread > 99 ? '99+' : String(unread);
+            } else if (badge) {
+                badge.remove();
+            }
+        }
+    }
+
     function getCharPovThreads(povCharId) {
         const userName = getCharRemarkForUser(povCharId), dmId = 'dm-' + povCharId;
         const baseDm = getThreads().find(t => t.id === dmId);
@@ -302,15 +383,17 @@
     }
     function syncTopButtonsVisibility() {
         const pov = getActivePov();
-        const backBtn = document.getElementById('ctBackBtn'), plusBtn = document.getElementById('ctPlusBtn');
-        if (backBtn) backBtn.classList.toggle('is-hidden', activeTab !== 'messages');
+        const searchBtn = document.getElementById('ctSearchToggleBtn');
+        const plusBtn = document.getElementById('ctPlusBtn');
+        if (searchBtn) searchBtn.classList.toggle('is-hidden', activeTab !== 'messages');
         if (plusBtn) plusBtn.classList.toggle('is-hidden', activeTab !== 'messages' || pov.isChar);
+        syncTopTitle();
     }
 
     function bindTactilePress(root) {
         if (!root || root.dataset.tactileBound === '1') return;
         root.dataset.tactileBound = '1';
-        const sel = '.ct-glass-circle, .ct-row, .ct-pin-hero, .ct-pin-item, .ct-tab-btn, .ct-room-icon-btn, .ct-pill-btn, .ct-primary-btn, .ct-modal-close, .ct-cot-pill, .ct-msg-bubble.ct-gift-bubble';
+        const sel = '.ct-title-btn, .ct-glass-circle, .ct-row, .ct-swipe-act, .ct-pin-hero, .ct-pin-item, .ct-tab-btn, .ct-room-icon-btn, .ct-pill-btn, .ct-primary-btn, .ct-modal-close, .ct-cot-pill, .ct-msg-bubble.ct-gift-bubble';
         let pressedEl = null, sx = 0, sy = 0;
         root.addEventListener('touchstart', (e) => {
             const target = e.target.closest(sel);
@@ -336,18 +419,20 @@
             <div class="ct-app">
                 <div class="ct-topbar">
                     <div class="ct-topbar-left">
-                        <button class="ct-glass-circle" id="ctBackBtn" data-close-app aria-label="返回桌面">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                        </button>
-                        <div class="ct-title" id="ctTitle">讯息</div>
+                        <button type="button" class="ct-title-btn" id="ctTitle" data-close-app aria-label="返回桌面">Chats</button>
                     </div>
-                    <div class="ct-glass-circle" id="ctPlusBtn" aria-label="更多操作">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        <select class="ct-native-select-cover" id="ctPlusNativeSelect" aria-label="更多操作">
-                            <option value="" selected disabled>选择操作</option>
-                            <option value="add">添加联系人</option>
-                            <option value="group">发起群聊</option>
-                        </select>
+                    <div class="ct-topbar-right">
+                        <button type="button" class="ct-glass-circle" id="ctSearchToggleBtn" aria-label="搜索聊天">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.1" y2="16.1"/></svg>
+                        </button>
+                        <div class="ct-glass-circle" id="ctPlusBtn" aria-label="更多操作">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <select class="ct-native-select-cover" id="ctPlusNativeSelect" aria-label="更多操作">
+                                <option value="" selected disabled>选择操作</option>
+                                <option value="add">添加联系人</option>
+                                <option value="group">发起群聊</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
                 <div class="ct-scroll" id="ctMainScroll"></div>
@@ -359,7 +444,7 @@
                 </div>
                 <div class="ct-room" id="ctRoomView">
                     <div class="ct-room-head">
-                        <button class="ct-glass-circle" id="ctRoomBackBtn" aria-label="返回讯息"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+                        <button class="ct-glass-circle" id="ctRoomBackBtn" aria-label="返回"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
                         <div class="ct-room-title" id="ctRoomTitle"></div>
                         <button class="ct-glass-circle" id="ctRoomMoreBtn" aria-label="聊天设置"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
                     </div>
@@ -553,12 +638,24 @@
         root.querySelectorAll('.ct-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 activeTab = btn.dataset.tab;
+                if (activeTab !== 'messages') { searchOpen = false; searchKeyword = ''; }
                 root.querySelectorAll('.ct-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-                const titles = { messages: '讯息', contacts: '联系人', moments: '朋友圈', me: '我的' };
-                document.getElementById('ctTitle').textContent = titles[activeTab] || 'Chat';
                 syncTopButtonsVisibility(); renderActiveTab();
             });
         });
+
+        const searchToggleBtn = document.getElementById('ctSearchToggleBtn');
+        if (searchToggleBtn) {
+            searchToggleBtn.addEventListener('click', () => {
+                searchOpen = !searchOpen;
+                if (!searchOpen) searchKeyword = '';
+                renderMessagesTab();
+                if (searchOpen) {
+                    const inp = document.getElementById('ctThreadSearch');
+                    if (inp) setTimeout(() => inp.focus(), 40);
+                }
+            });
+        }
 
         const plusSel = document.getElementById('ctPlusNativeSelect');
         if (plusSel) {
@@ -658,13 +755,36 @@
         if (!modal || !title || !body) return;
         const pinned = isThreadPinned(threadId);
         title.textContent = displayName || '聊天操作';
-        body.innerHTML = `<button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button><button type="button" class="ct-primary-btn" id="ctActOpenBtn" style="background:#f2f2f7;color:#111111;">进入聊天</button>`;
+        body.innerHTML = `<button type="button" class="ct-primary-btn" id="ctActPinBtn">${pinned ? '取消置顶' : '置顶聊天'}</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActHideBtn">不显示该聊天</button><button type="button" class="ct-primary-btn ct-btn-danger" id="ctActDelBtn">删除聊天</button>`;
         body.querySelector('#ctActPinBtn').addEventListener('click', () => { modal.classList.remove('open'); toggleThreadPin(threadId); });
-        body.querySelector('#ctActOpenBtn').addEventListener('click', () => { modal.classList.remove('open'); openChatRoom(threadId); });
+        body.querySelector('#ctActHideBtn').addEventListener('click', () => { modal.classList.remove('open'); hideThread(threadId); });
+        body.querySelector('#ctActDelBtn').addEventListener('click', () => { modal.classList.remove('open'); openDeleteConfirmModal(threadId, displayName); });
         modal.classList.add('open');
     }
 
-    function bindThreadCardInteractions(el, tid, name) {
+    function openDeleteConfirmModal(threadId, displayName) {
+        const modal = document.getElementById('ctThreadActionModal'), title = document.getElementById('ctThreadActionTitle'), body = document.getElementById('ctThreadActionBody');
+        if (!modal || !title || !body) return;
+        title.textContent = '删除聊天';
+        body.innerHTML = `<div class="ct-modal-desc">确定删除与「${escapeHtml(displayName || '对方')}」的聊天并清空记录吗？</div><button type="button" class="ct-primary-btn ct-btn-danger" id="ctActConfirmDelBtn">确认删除</button><button type="button" class="ct-primary-btn ct-btn-soft" id="ctActCancelDelBtn">取消</button>`;
+        body.querySelector('#ctActConfirmDelBtn').addEventListener('click', () => { modal.classList.remove('open'); deleteThreadConfirmed(threadId); });
+        body.querySelector('#ctActCancelDelBtn').addEventListener('click', () => modal.classList.remove('open'));
+        modal.classList.add('open');
+    }
+
+    function closeSwipeRow(row) {
+        const target = row || openSwipeRow;
+        if (!target) return;
+        const content = target.querySelector('.ct-swipe-content');
+        if (content) {
+            content.style.transition = 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)';
+            content.style.transform = 'translate3d(0, 0, 0)';
+        }
+        target.classList.remove('is-swiped');
+        if (openSwipeRow === target) openSwipeRow = null;
+    }
+
+    function bindPinnedCardInteractions(el, tid, name) {
         if (!el) return;
         let timer = null, longFired = false, sx = 0, sy = 0;
         el.addEventListener('touchstart', (e) => {
@@ -680,6 +800,71 @@
         el.addEventListener('click', () => { if (longFired) { longFired = false; return; } openChatRoom(tid); });
     }
 
+    function bindSwipeRowInteractions(row, tid, name) {
+        const content = row.querySelector('.ct-swipe-content');
+        if (!content) return;
+        let sx = 0, sy = 0, startX = 0, currentX = 0, lock = '', moved = false;
+
+        content.addEventListener('touchstart', (e) => {
+            if (!e.touches[0]) return;
+            if (openSwipeRow && openSwipeRow !== row) closeSwipeRow(openSwipeRow);
+            sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+            startX = row.classList.contains('is-swiped') ? -SWIPE_WIDTH : 0;
+            currentX = startX; lock = ''; moved = false;
+        }, { passive: true });
+
+        content.addEventListener('touchmove', (e) => {
+            if (!e.touches[0]) return;
+            const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+            if (!lock) {
+                if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { lock = 'y'; return; }
+                if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                    lock = 'x';
+                    content.style.transition = 'none';
+                } else return;
+            }
+            if (lock !== 'x') return;
+            if (e.cancelable) e.preventDefault();
+            moved = true;
+            currentX = Math.max(-SWIPE_WIDTH, Math.min(0, startX + dx));
+            content.style.transform = `translate3d(${currentX}px, 0, 0)`;
+        }, { passive: false });
+
+        const finishSwipe = () => {
+            if (lock !== 'x') return;
+            content.style.transition = 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)';
+            if (currentX < -64) {
+                content.style.transform = `translate3d(${-SWIPE_WIDTH}px, 0, 0)`;
+                row.classList.add('is-swiped');
+                openSwipeRow = row;
+            } else {
+                content.style.transform = 'translate3d(0, 0, 0)';
+                row.classList.remove('is-swiped');
+                if (openSwipeRow === row) openSwipeRow = null;
+            }
+            lock = '';
+        };
+        content.addEventListener('touchend', finishSwipe, { passive: true });
+        content.addEventListener('touchcancel', finishSwipe, { passive: true });
+
+        content.addEventListener('click', () => {
+            if (moved) { moved = false; return; }
+            if (openSwipeRow) { closeSwipeRow(openSwipeRow); return; }
+            openChatRoom(tid);
+        });
+
+        row.querySelectorAll('.ct-swipe-act').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeSwipeRow(row);
+                const act = btn.dataset.act;
+                if (act === 'pin') toggleThreadPin(tid);
+                else if (act === 'hide') hideThread(tid);
+                else if (act === 'delete') openDeleteConfirmModal(tid, name);
+            });
+        });
+    }
+
     function renderActiveTab() {
         syncTopButtonsVisibility();
         const scroll = document.getElementById('ctMainScroll');
@@ -690,9 +875,11 @@
         else renderMeTab();
     }
 
-    function renderMessagesTab() {
-        const scroll = document.getElementById('ctMainScroll'), pov = getActivePov(), chars = getArchiveChars();
-        let threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads();
+    function renderMessagesListBody(container) {
+        if (!container) return;
+        openSwipeRow = null;
+        const pov = getActivePov(), chars = getArchiveChars();
+        let threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads().filter(t => !isThreadHidden(t.id));
         const getMeta = (t) => {
             const isGroup = t.type === 'group', isUserTarget = t.type === 'dm-user';
             const charObj = (!isGroup && !isUserTarget) ? chars.find(c => c.id === t.charId) : null;
@@ -709,12 +896,12 @@
         if (pinnedList.length === 1) {
             const t = pinnedList[0], m = getMeta(t);
             const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-hero-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-hero-ava');
-            pinnedHtml = `<div class="ct-pin-hero" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${av}<div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div></div>`;
+            pinnedHtml = `<div class="ct-pin-hero" data-pinned-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${av}<div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div></div>`;
         } else if (pinnedList.length >= 2) {
             pinnedHtml = '<div class="ct-pin-strip">' + pinnedList.map(t => {
                 const m = getMeta(t);
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-item-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-item-ava');
-                return `<div class="ct-pin-item" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>${av}<div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div></div>`;
+                return `<div class="ct-pin-item" data-pinned-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>${av}<div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div></div>`;
             }).join('') + '</div>';
         }
 
@@ -725,24 +912,60 @@
             listHtml = '<div class="ct-flat-list">' + normalList.map(t => {
                 const m = getMeta(t);
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName) : renderAvatarHtml(m.charObj, m.isGroup);
-                return `<div class="ct-row ct-thread-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div></div></div>`;
+                const unread = Math.max(0, Number(t.unread) || 0);
+                const unreadHtml = unread > 0 ? `<span class="ct-row-unread">${unread > 99 ? '99+' : unread}</span>` : '';
+                return `<div class="ct-swipe-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-swipe-actions"><button type="button" class="ct-swipe-act is-pin" data-act="pin">置顶</button><button type="button" class="ct-swipe-act is-hide" data-act="hide">不显示</button><button type="button" class="ct-swipe-act is-del" data-act="delete">删除</button></div><div class="ct-row ct-thread-row ct-swipe-content">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-bottom"><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${unreadHtml}</div></div></div></div>`;
             }).join('') + '</div>';
         }
 
-        scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctThreadSearch" placeholder="搜索" value="${escapeHtml(searchKeyword)}" /></div></div>${pinnedHtml}${listHtml}`;
-        hydrateUserAvatars(scroll);
-        const input = document.getElementById('ctThreadSearch');
-        input.addEventListener('input', (e) => {
-            searchKeyword = e.target.value.trim().toLowerCase();
-            renderMessagesTab();
-            const again = document.getElementById('ctThreadSearch');
-            if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-        });
-        scroll.querySelectorAll('[data-thread-id]').forEach(el => bindThreadCardInteractions(el, el.dataset.threadId, el.dataset.threadName));
+        container.innerHTML = `${pinnedHtml}${listHtml}`;
+        hydrateUserAvatars(container);
+        container.querySelectorAll('[data-pinned-id]').forEach(el => bindPinnedCardInteractions(el, el.dataset.pinnedId, el.dataset.threadName));
+        container.querySelectorAll('.ct-swipe-row').forEach(row => bindSwipeRowInteractions(row, row.dataset.threadId, row.dataset.threadName));
+        syncTopTitle();
+    }
+
+    function renderMessagesTab() {
+        const scroll = document.getElementById('ctMainScroll');
+        if (!scroll) return;
+        const searchBarHtml = searchOpen
+            ? `<div class="ct-search-bar is-inline-open"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctThreadSearch" placeholder="搜索聊天" value="${escapeHtml(searchKeyword)}" /></div><button type="button" class="ct-search-cancel" id="ctSearchCancelBtn">取消</button></div>`
+            : '';
+        scroll.innerHTML = `${searchBarHtml}<div id="ctMsgListBody"></div>`;
+        const body = document.getElementById('ctMsgListBody');
+        renderMessagesListBody(body);
+
+        if (searchOpen) {
+            const input = document.getElementById('ctThreadSearch');
+            const cancelBtn = document.getElementById('ctSearchCancelBtn');
+            if (input) {
+                input.addEventListener('input', (e) => {
+                    searchKeyword = e.target.value.trim().toLowerCase();
+                    renderMessagesListBody(document.getElementById('ctMsgListBody'));
+                });
+            }
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', () => {
+                    searchOpen = false; searchKeyword = '';
+                    renderMessagesTab();
+                });
+            }
+        }
     }
 
     function openChatRoom(threadId) {
-        const pov = getActivePov(), threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads();
+        unhideThread(threadId);
+        const pov = getActivePov();
+        if (!pov.isChar) {
+            const list = getThreads();
+            const idx = list.findIndex(item => item.id === threadId);
+            if (idx !== -1 && list[idx].unread) {
+                list[idx].unread = 0;
+                saveJSON(STORAGE_THREADS_KEY, list);
+                syncTopTitle();
+            }
+        }
+        const threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads();
         const t = threads.find(item => item.id === threadId);
         if (!t) return;
         currentThreadId = threadId; visibleMsgLimit = 50; pendingQuote = null; expandedCotIds.clear(); userAvatarCache = {}; renderQuoteBar();
@@ -875,6 +1098,7 @@
 
     function sendTextMessage(text) {
         if (!currentThreadId || !text) return;
+        unhideThread(currentThreadId);
         const pov = getActivePov(), nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         const msgs = getThreadMessages(currentThreadId), msgObj = { id: 'm-' + Date.now(), sender: pov.isChar ? 'char' : 'me', charId: pov.isChar ? pov.charId : undefined, text: text, time: nowTime };
         if (pendingQuote) { msgObj.quote = Object.assign({}, pendingQuote); pendingQuote = null; renderQuoteBar(); }
@@ -886,6 +1110,7 @@
 
     function sendVoiceMessage(duration, audioData, transcript) {
         if (!currentThreadId) return;
+        unhideThread(currentThreadId);
         const pov = getActivePov(), nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
         const msgs = getThreadMessages(currentThreadId), msgObj = { id: 'm-' + Date.now(), sender: pov.isChar ? 'char' : 'me', charId: pov.isChar ? pov.charId : undefined, type: 'voice', duration: duration, audio: audioData || '', transcript: transcript || '', text: transcript || `[语音 ${duration}"]`, time: nowTime };
         if (pendingQuote) { msgObj.quote = Object.assign({}, pendingQuote); pendingQuote = null; renderQuoteBar(); }
@@ -941,6 +1166,7 @@
         document.getElementById('ctProfileContent').innerHTML = `<div class="ct-profile-head">${renderAvatarHtml(c, false)}<div class="ct-row-main"><div class="ct-row-name">${escapeHtml(getCharDisplayName(c))}</div><div class="ct-row-sub">${escapeHtml(c.handle || c.group || 'Default')}</div></div></div><div class="ct-profile-body">${escapeHtml(c.persona || c.bio || '暂无补充人设')}</div><button class="ct-primary-btn" id="ctProfileMsgBtn">发消息</button>`;
         document.getElementById('ctProfileMsgBtn').addEventListener('click', () => {
             const threads = getThreads(), tid = 'dm-' + c.id;
+            unhideThread(tid);
             if (!threads.some(t => t.id === tid)) { threads.unshift({ id: tid, type: 'dm', charId: c.id, name: getCharDisplayName(c), lastMsg: '', lastTime: '' }); saveJSON(STORAGE_THREADS_KEY, threads); }
             document.getElementById('ctProfileModal').classList.remove('open'); openChatRoom(tid);
         });
@@ -967,9 +1193,11 @@
             btn.addEventListener('click', () => {
                 const cid = btn.dataset.addChar, c = chars.find(item => item.id === cid); if (!c) return;
                 const ids = getContactIds(); if (!ids.includes(cid)) { ids.push(cid); saveJSON(STORAGE_CONTACTS_KEY, ids); }
+                const tid = 'dm-' + cid;
+                unhideThread(tid);
                 const threads = getThreads();
                 if (!threads.some(t => t.type === 'dm' && t.charId === cid)) {
-                    threads.unshift({ id: 'dm-' + cid, type: 'dm', charId: cid, name: getCharDisplayName(c), lastMsg: '已添加为联系人', lastTime: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+                    threads.unshift({ id: tid, type: 'dm', charId: cid, name: getCharDisplayName(c), lastMsg: '已添加为联系人', lastTime: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
                     saveJSON(STORAGE_THREADS_KEY, threads);
                 }
                 renderAddContactModal(); renderActiveTab(); showToast('已添加 ' + getCharDisplayName(c));
@@ -1010,7 +1238,8 @@
     window.PhoneChat = {
         getThreads: getThreads, getContactIds: getContactIds,
         getCurrentThreadId: () => currentThreadId,
-        setTyping: setThreadTyping, isTyping: isThreadTyping, refreshMessages: renderRoomMessages
+        setTyping: setThreadTyping, isTyping: isThreadTyping,
+        refreshMessages: renderRoomMessages, syncTitle: syncTopTitle
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
