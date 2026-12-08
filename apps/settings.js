@@ -1,7 +1,8 @@
 /* =========================================================
    设置 App (apps/settings.js)
    - 全自动双保险检查更新（index.html 全文 + 全站 JS/CSS 服务器指纹）
-   - 发现新版本居中弹窗，原地无损更新（强制刷新变动文件缓存，绝不清空数据）
+   - 发现新版本居中弹窗（一左一右饱满按钮），原地无损更新
+   - 后台保活（静音音频循环 + 前台防熄屏 Wake Lock）开关
    - 整机配置一键备份 / 恢复 (JSON) + 本地存储占用查看
    ========================================================= */
 (function () {
@@ -12,6 +13,7 @@
   var KEY_SNAP = 'phone_app_asset_snap_v2';
   var KEY_LAST_CHECK = 'phone_app_last_check_v1';
   var KEY_AUTO_CHECK = 'phone_app_auto_check_v1';
+  var KEY_KEEP_ALIVE = 'phone_app_keep_alive_v1';
 
   var remoteSnap = null;
   var changedUrls = [];
@@ -20,6 +22,108 @@
   var updating = false;
   var pendingRestoreObj = null;
 
+  /* ---------------- 后台保活（1 秒纯静音 WAV + 前台 Wake Lock） ---------------- */
+  var keepAliveAudio = null;
+  var keepAliveBlobUrl = '';
+  var wakeLockSentinel = null;
+  var keepAliveGestureArmed = false;
+
+  function isKeepAliveOn() { return localStorage.getItem(KEY_KEEP_ALIVE) === '1'; }
+
+  function createSilentWavUrl() {
+    if (keepAliveBlobUrl) return keepAliveBlobUrl;
+    var sampleRate = 8000;
+    var numSamples = sampleRate;
+    var buffer = new ArrayBuffer(44 + numSamples);
+    var view = new DataView(buffer);
+    function writeStr(off, s) {
+      for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    }
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples, true);
+    new Uint8Array(buffer, 44).fill(128);
+    keepAliveBlobUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    return keepAliveBlobUrl;
+  }
+
+  function requestWakeLock() {
+    if (!isKeepAliveOn() || document.hidden) return;
+    if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+      navigator.wakeLock.request('screen').then(function (sentinel) {
+        wakeLockSentinel = sentinel;
+        sentinel.addEventListener('release', function () { wakeLockSentinel = null; });
+      }).catch(function () {});
+    }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLockSentinel) {
+      try { wakeLockSentinel.release(); } catch (e) {}
+      wakeLockSentinel = null;
+    }
+  }
+
+  function startKeepAlive(fromGesture) {
+    try {
+      if (!keepAliveAudio) {
+        keepAliveAudio = document.createElement('audio');
+        keepAliveAudio.src = createSilentWavUrl();
+        keepAliveAudio.loop = true;
+        keepAliveAudio.playsInline = true;
+        keepAliveAudio.setAttribute('playsinline', '');
+        keepAliveAudio.setAttribute('webkit-playsinline', '');
+        keepAliveAudio.volume = 0.01;
+      }
+      var p = keepAliveAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () {
+          if (!fromGesture) armKeepAliveOnFirstTouch();
+        });
+      }
+    } catch (e) {}
+    requestWakeLock();
+  }
+
+  function stopKeepAlive() {
+    if (keepAliveAudio) {
+      try { keepAliveAudio.pause(); } catch (e) {}
+    }
+    releaseWakeLock();
+  }
+
+  function armKeepAliveOnFirstTouch() {
+    if (keepAliveGestureArmed) return;
+    keepAliveGestureArmed = true;
+    var resume = function () {
+      keepAliveGestureArmed = false;
+      document.removeEventListener('touchstart', resume, true);
+      document.removeEventListener('click', resume, true);
+      if (isKeepAliveOn()) startKeepAlive(true);
+    };
+    document.addEventListener('touchstart', resume, { capture: true, passive: true });
+    document.addEventListener('click', resume, { capture: true, passive: true });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!isKeepAliveOn()) return;
+    if (!document.hidden) {
+      requestWakeLock();
+      if (keepAliveAudio && keepAliveAudio.paused) startKeepAlive(false);
+    }
+  });
+
+  /* ---------------- 版本检测与原地更新 ---------------- */
   function hashStr(str) {
     var h = 2166136261;
     for (var i = 0; i < str.length; i++) {
@@ -189,8 +293,10 @@
       '<div class="st-update-box">' +
         '<div class="st-update-title">发现新版本</div>' +
         '<div class="st-update-desc" id="stUpdatePopupDesc">小手机有可用更新，更新不会清空本地聊天与数据。</div>' +
-        '<button type="button" class="st-btn" id="stPopupGoUpdate">更新</button>' +
-        '<button type="button" class="st-btn is-soft" id="stPopupLater">稍后再说</button>' +
+        '<div class="st-update-actions">' +
+          '<button type="button" class="st-btn is-soft" id="stPopupLater">稍后再说</button>' +
+          '<button type="button" class="st-btn" id="stPopupGoUpdate">更新</button>' +
+        '</div>' +
       '</div>';
     host.appendChild(mask);
     bindTactileOn(mask, '.st-btn');
@@ -330,6 +436,7 @@
     var verTxt = getDisplayVer();
     var lastCheck = formatCheckTime(localStorage.getItem(KEY_LAST_CHECK));
     var autoOn = isAutoCheckOn();
+    var keepOn = isKeepAliveOn();
     var stor = calcStorageSize();
     var modeTxt = isStandalonePwa() ? '主屏幕独立模式 (PWA)' : 'Safari 浏览器模式';
     var badgeCls = 'st-badge' + (hasUpdate ? ' has-update' : '');
@@ -369,6 +476,10 @@
           '</div>' +
           '<div class="st-sec-label">运行状态</div>' +
           '<div class="st-card">' +
+            '<div class="st-row" id="stKeepAliveRow">' +
+              '<div class="st-row-main"><div class="st-row-title">后台保活（静音音频）</div><div class="st-row-desc">切后台或等 AI 回复时减少断连，听歌时可关闭</div></div>' +
+              '<div class="st-switch' + (keepOn ? ' on' : '') + '"><div class="st-switch-thumb"></div></div>' +
+            '</div>' +
             '<div class="st-row" style="cursor:default;"><div class="st-row-main"><div class="st-row-title">当前运行环境</div></div><div class="st-row-right"><span>' + modeTxt + '</span></div></div>' +
           '</div>' +
         '</div>' +
@@ -391,6 +502,7 @@
     var checkBtn = document.getElementById('stCheckBtn');
     var updateBtn = document.getElementById('stUpdateBtn');
     var autoRow = document.getElementById('stAutoCheckRow');
+    var keepRow = document.getElementById('stKeepAliveRow');
     var exportBtn = document.getElementById('stExportBtn');
     var importBtn = document.getElementById('stImportBtn');
     var fileInput = document.getElementById('stBackupInput');
@@ -400,6 +512,18 @@
     if (updateBtn) updateBtn.addEventListener('click', function () { applySoftReload(remoteSnap, changedUrls); });
     if (autoRow) autoRow.addEventListener('click', function () {
       localStorage.setItem(KEY_AUTO_CHECK, isAutoCheckOn() ? '0' : '1');
+      render();
+    });
+    if (keepRow) keepRow.addEventListener('click', function () {
+      var nextOn = !isKeepAliveOn();
+      localStorage.setItem(KEY_KEEP_ALIVE, nextOn ? '1' : '0');
+      if (nextOn) {
+        startKeepAlive(true);
+        showToast('已开启后台保活');
+      } else {
+        stopKeepAlive();
+        showToast('已关闭后台保活');
+      }
       render();
     });
     if (exportBtn) exportBtn.addEventListener('click', exportAllBackup);
@@ -452,9 +576,18 @@
   }
 
   bindTactileOn(root, '.st-btn, .st-row, .st-switch');
-  window.PhoneSettings = { checkForUpdates: checkForUpdates, forceReload: applySoftReload };
+  window.PhoneSettings = {
+    checkForUpdates: checkForUpdates,
+    forceReload: applySoftReload,
+    isKeepAliveOn: isKeepAliveOn,
+    startKeepAlive: function () { startKeepAlive(true); },
+    stopKeepAlive: stopKeepAlive
+  };
 
   render();
+  if (isKeepAliveOn()) {
+    armKeepAliveOnFirstTouch();
+  }
   if (isAutoCheckOn()) {
     setTimeout(function () { checkForUpdates(true); }, 1800);
   }
