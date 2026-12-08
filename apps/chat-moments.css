@@ -1,6 +1,6 @@
 /* =========================================================
    Chat 朋友圈页 (apps/chat-moments.css)
-   - 全宽封面 + #efefef 灰底白卡动态流 + 微信小圆角方形无白框头像
+   - 全宽封面 + #efefef 灰底白卡动态流 + 统一圆形无白框头像
    - 右上角纯相机图标（无外圈），日夜三态完整同步，全文字跟随 --app-font-size
    - 隐藏弹窗使用 display: none 不占合成层，输入框 max(16px, ...) 防缩放
    ========================================================= */
@@ -124,11 +124,11 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.48);
 }
 
-/* 微信方形小圆角，无外圈白框 */
+/* 统一正圆形头像，无外圈白框 */
 .ctm-me-avatar {
   width: 66px;
   height: 66px;
-  border-radius: 7px;
+  border-radius: 50%;
   background: var(--ctm-card-bg);
   border: none;
   color: var(--ctm-text);
@@ -175,7 +175,7 @@
 .ctm-post-avatar {
   width: 42px;
   height: 42px;
-  border-radius: 6px;
+  border-radius: 50%;
   background: var(--ctm-soft-bg);
   color: var(--ctm-text);
   display: flex;
@@ -688,7 +688,7 @@
 .ctm-pick-av {
   width: 36px;
   height: 36px;
-  border-radius: 6px;
+  border-radius: 50%;
   background: var(--ctm-soft-bg);
   color: var(--ctm-text);
   display: flex;
