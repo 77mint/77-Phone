@@ -1,7 +1,7 @@
 /* =========================================================
    设置 App (apps/settings.css)
    - 与 Chat 统一：浅色 #efefef 灰底白卡 / 黑夜 #000000 + #1c1c1e（三态同步）
-   - 零毛玻璃、零常驻 will-change，全文字跟随 --app-font-size
+   - 全局居中更新弹窗，零毛玻璃、零常驻 will-change，全文字跟随 --app-font-size
    ========================================================= */
 
 #app-settings {
@@ -194,14 +194,6 @@
 .st-switch-thumb { width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); transition: transform 0.2s ease; }
 .st-switch.on .st-switch-thumb { transform: translateX(18px); }
 
-.st-note {
-  text-align: center;
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
-  line-height: 1.5;
-  padding: 4px 12px 12px;
-}
-
 .st-modal {
   position: absolute;
   inset: 0;
@@ -226,6 +218,47 @@
 
 .st-sheet-title { font-size: calc(var(--app-font-size, 15px) + 2px); font-weight: 700; color: #111111; }
 .st-sheet-desc { font-size: calc(var(--app-font-size, 15px) - 1px); color: #636366; line-height: 1.5; }
+
+/* 全局居中更新弹窗（桌面/设置内通用，关闭时 display: none） */
+.st-update-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.42);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+}
+
+.st-update-mask.open { display: flex; }
+
+.st-update-box {
+  width: 100%;
+  max-width: 296px;
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 22px 18px 18px;
+  text-align: center;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-update-title {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  color: #111111;
+}
+
+.st-update-desc {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: #636366;
+  line-height: 1.55;
+  margin-bottom: 6px;
+}
 
 .st-toast {
   position: absolute;
@@ -256,20 +289,26 @@ html[data-theme="dark"] #app-settings .st-header { background: #000000 !importan
 html[data-theme="dark"] #app-settings .st-title,
 html[data-theme="dark"] #app-settings .st-ver-title,
 html[data-theme="dark"] #app-settings .st-row-title,
-html[data-theme="dark"] #app-settings .st-sheet-title { color: #f2f2f7; }
+html[data-theme="dark"] #app-settings .st-sheet-title,
+html[data-theme="dark"] .st-update-title { color: #f2f2f7; }
 
 html[data-theme="dark"] #app-settings .st-card,
 html[data-theme="dark"] #app-settings .st-row,
-html[data-theme="dark"] #app-settings .st-sheet { background: #1c1c1e !important; color: #f2f2f7; }
+html[data-theme="dark"] #app-settings .st-sheet,
+html[data-theme="dark"] .st-update-box { background: #1c1c1e !important; color: #f2f2f7; }
 
-html[data-theme="dark"] #app-settings .st-card { border: 0.5px solid rgba(255, 255, 255, 0.07); }
+html[data-theme="dark"] #app-settings .st-card,
+html[data-theme="dark"] .st-update-box { border: 0.5px solid rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] #app-settings .st-row::after { background: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] #app-settings .st-row:active,
 html[data-theme="dark"] #app-settings .st-row.is-pressed { background: #2c2c2e !important; }
-html[data-theme="dark"] #app-settings .st-sheet-desc { color: #a1a1a6; }
+html[data-theme="dark"] #app-settings .st-sheet-desc,
+html[data-theme="dark"] .st-update-desc { color: #a1a1a6; }
 
-html[data-theme="dark"] #app-settings .st-btn { background: #f2f2f7; color: #111111; }
+html[data-theme="dark"] #app-settings .st-btn,
+html[data-theme="dark"] .st-update-box .st-btn { background: #f2f2f7; color: #111111; }
 html[data-theme="dark"] #app-settings .st-btn.is-soft,
+html[data-theme="dark"] .st-update-box .st-btn.is-soft,
 html[data-theme="dark"] #app-settings .st-badge { background: #2c2c2e; color: #e5e5ea; }
 html[data-theme="dark"] #app-settings .st-badge.has-update { background: #f2f2f7; color: #111111; }
 html[data-theme="dark"] #app-settings .st-switch { background: #3a3a3c; }
@@ -284,23 +323,323 @@ html[data-theme="dark"] #app-settings .st-switch.on .st-switch-thumb { backgroun
   html:not([data-theme="light"]) #app-settings .st-title,
   html:not([data-theme="light"]) #app-settings .st-ver-title,
   html:not([data-theme="light"]) #app-settings .st-row-title,
-  html:not([data-theme="light"]) #app-settings .st-sheet-title { color: #f2f2f7; }
+  html:not([data-theme="light"]) #app-settings .st-sheet-title,
+  html:not([data-theme="light"]) .st-update-title { color: #f2f2f7; }
 
   html:not([data-theme="light"]) #app-settings .st-card,
   html:not([data-theme="light"]) #app-settings .st-row,
-  html:not([data-theme="light"]) #app-settings .st-sheet { background: #1c1c1e !important; color: #f2f2f7; }
+  html:not([data-theme="light"]) #app-settings .st-sheet,
+  html:not([data-theme="light"]) .st-update-box { background: #1c1c1e !important; color: #f2f2f7; }
 
-  html:not([data-theme="light"]) #app-settings .st-card { border: 0.5px solid rgba(255, 255, 255, 0.07); }
+  html:not([data-theme="light"]) #app-settings .st-card,
+  html:not([data-theme="light"]) .st-update-box { border: 0.5px solid rgba(255, 255, 255, 0.08); }
   html:not([data-theme="light"]) #app-settings .st-row::after { background: rgba(255, 255, 255, 0.08); }
   html:not([data-theme="light"]) #app-settings .st-row:active,
   html:not([data-theme="light"]) #app-settings .st-row.is-pressed { background: #2c2c2e !important; }
-  html:not([data-theme="light"]) #app-settings .st-sheet-desc { color: #a1a1a6; }
+  html:not([data-theme="light"]) #app-settings .st-sheet-desc,
+  html:not([data-theme="light"]) .st-update-desc { color: #a1a1a6; }
 
-  html:not([data-theme="light"]) #app-settings .st-btn { background: #f2f2f7; color: #111111; }
+  html:not([data-theme="light"]) #app-settings .st-btn,
+  html:not([data-theme="light"]) .st-update-box .st-btn { background: #f2f2f7; color: #111111; }
   html:not([data-theme="light"]) #app-settings .st-btn.is-soft,
+  html:not([data-theme="light"]) .st-update-box .st-btn.is-soft,
   html:not([data-theme="light"]) #app-settings .st-badge { background: #2c2c2e; color: #e5e5ea; }
-  html:not([data-theme="light"]) #app-settings .st-badge.has-update { background: #f2f2f7; color: #111111; }
-  html:not([data-theme="light"]) #app-settings .st-switch { background: #3a3a3c; }
-  html:not([data-theme="light"]) #app-settings .st-switch.on { background: #f2f2f7; }
-  html:not([data-theme="light"]) #app-settings .st-switch.on .st-switch-thumb { background: #111111; }
+  html:not([data-theme="light"]) #app-settings .st-badge.has-
+
+**本回合完整自省**
+1. **卡顿自省**：全局居中更新弹窗关闭时用 `display: none` 不占合成层，遮罩关闭 `backdrop-filter`，零常驻 `will-change`；启动自动检查纯异步不阻塞开屏。
+2. **日夜切换（三态）**：用 CSS 变量精简重写，浅色（`#efefef`/`#ffffff`）、手动深色（`html[data-theme="dark"]` `#000000`/`#1c1c1e`）、跟随系统深色三态同步覆盖设置页与更新弹窗。
+3. **字体大小 & 触控按压 & UI 统一**：按钮已精简为 **`更新`**、底部说明小字已去掉；全文字跟随 `var(--app-font-size, 15px)` 与 `var(--app-font, ...)`；弹窗与页面按钮显式绑 `.is-pressed`（滑动 >10px 取消）。
+4. **数据安全**：点击弹窗或设置页「更新」依旧只清代码缓存原地重载，绝不碰 `localStorage` 与 `PhoneDB`。
+
+---
+
+### 1. `apps/settings.css`（完整覆盖）
+
+```css
+/* =========================================================
+   设置 App (apps/settings.css)
+   - 与 Chat 统一：浅色 #efefef 灰底白卡 / 黑夜 #000000 + #1c1c1e（三态同步）
+   - 全局居中更新弹窗，零毛玻璃、零常驻 will-change，全文字跟随 --app-font-size
+   ========================================================= */
+
+#app-settings,
+.st-update-mask {
+  --st-bg: #efefef;
+  --st-card: #ffffff;
+  --st-text: #111111;
+  --st-muted: #8e8e93;
+  --st-desc: #636366;
+  --st-soft: #f2f2f7;
+  --st-press: #f5f5f7;
+  --st-div: rgba(0, 0, 0, 0.06);
+  --st-border: transparent;
+  --st-btn-bg: #111111;
+  --st-btn-fg: #ffffff;
+  --st-sw-off: #d1d1d6;
+  --st-sw-thumb: #ffffff;
+  --st-sw-on-thumb: #ffffff;
 }
+
+html[data-theme="dark"] #app-settings,
+html[data-theme="dark"] .st-update-mask {
+  --st-bg: #000000;
+  --st-card: #1c1c1e;
+  --st-text: #f2f2f7;
+  --st-muted: #8e8e93;
+  --st-desc: #a1a1a6;
+  --st-soft: #2c2c2e;
+  --st-press: #2c2c2e;
+  --st-div: rgba(255, 255, 255, 0.08);
+  --st-border: rgba(255, 255, 255, 0.07);
+  --st-btn-bg: #f2f2f7;
+  --st-btn-fg: #111111;
+  --st-sw-off: #3a3a3c;
+  --st-sw-thumb: #ffffff;
+  --st-sw-on-thumb: #111111;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-settings,
+  html:not([data-theme="light"]) .st-update-mask {
+    --st-bg: #000000;
+    --st-card: #1c1c1e;
+    --st-text: #f2f2f7;
+    --st-muted: #8e8e93;
+    --st-desc: #a1a1a6;
+    --st-soft: #2c2c2e;
+    --st-press: #2c2c2e;
+    --st-div: rgba(255, 255, 255, 0.08);
+    --st-border: rgba(255, 255, 255, 0.07);
+    --st-btn-bg: #f2f2f7;
+    --st-btn-fg: #111111;
+    --st-sw-off: #3a3a3c;
+    --st-sw-thumb: #ffffff;
+    --st-sw-on-thumb: #111111;
+  }
+}
+
+#app-settings {
+  background: var(--st-bg);
+  color: var(--st-text);
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  font-size: var(--app-font-size, 15px);
+}
+
+.st-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--st-bg);
+}
+
+.st-header {
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  background: var(--st-bg);
+}
+
+.st-header-left { display: flex; align-items: center; gap: 10px; }
+
+.st-title {
+  font-size: calc(var(--app-font-size, 15px) + 9px);
+  font-weight: 700;
+  letter-spacing: -0.45px;
+  color: var(--st-text);
+  line-height: 1.15;
+}
+
+.st-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px calc(env(safe-area-inset-bottom) + 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.st-body::-webkit-scrollbar { display: none; }
+
+.st-sec-label {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  font-weight: 600;
+  color: var(--st-muted);
+  padding: 2px 6px 0;
+  margin-bottom: -6px;
+}
+
+.st-card {
+  background: var(--st-card);
+  border-radius: 20px;
+  border: 0.5px solid var(--st-border);
+  overflow: hidden;
+}
+
+.st-card-pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.st-ver-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.st-ver-title { font-size: calc(var(--app-font-size, 15px) + 1px); font-weight: 700; color: var(--st-text); }
+.st-ver-sub { font-size: calc(var(--app-font-size, 15px) - 3px); color: var(--st-muted); margin-top: 3px; }
+
+.st-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--st-soft);
+  color: var(--st-muted);
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.st-badge.has-update { background: var(--st-btn-bg); color: var(--st-btn-fg); }
+.st-btn-row { display: flex; gap: 8px; }
+
+.st-btn {
+  flex: 1;
+  height: 42px;
+  border: none;
+  border-radius: 999px;
+  background: var(--st-btn-bg);
+  color: var(--st-btn-fg);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease;
+}
+
+.st-btn.is-soft { background: var(--st-soft); color: var(--st-text); }
+.st-btn:active, .st-btn.is-pressed { transform: scale(0.95); opacity: 0.8; }
+
+.st-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--st-card);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.st-row::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--st-div);
+}
+
+.st-row:last-child::after { display: none; }
+.st-row:active, .st-row.is-pressed { background: var(--st-press); }
+.st-row-main { flex: 1; min-width: 0; }
+.st-row-title { font-size: var(--app-font-size, 15px); font-weight: 500; color: var(--st-text); }
+.st-row-desc { font-size: calc(var(--app-font-size, 15px) - 3px); color: var(--st-muted); margin-top: 2px; line-height: 1.35; }
+.st-row-right { display: flex; align-items: center; gap: 6px; font-size: calc(var(--app-font-size, 15px) - 2px); color: var(--st-muted); flex-shrink: 0; }
+
+.st-switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--st-sw-off);
+  padding: 2px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.st-switch.on { background: var(--st-btn-bg); }
+.st-switch-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--st-sw-thumb); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); transition: transform 0.2s ease; }
+.st-switch.on .st-switch-thumb { transform: translateX(18px); background: var(--st-sw-on-thumb); }
+
+.st-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.38);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.st-modal.open { display: flex; }
+
+.st-sheet {
+  width: 100%;
+  background: var(--st-card);
+  border-radius: 26px 26px 0 0;
+  padding: 20px 18px calc(env(safe-area-inset-bottom) + 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-sheet-title { font-size: calc(var(--app-font-size, 15px) + 2px); font-weight: 700; color: var(--st-text); }
+.st-sheet-desc { font-size: calc(var(--app-font-size, 15px) - 1px); color: var(--st-desc); line-height: 1.5; }
+
+/* 全局居中更新弹窗（关闭时 display: none 不占合成层） */
+.st-update-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.42);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+}
+
+.st-update-mask.open { display: flex; }
+
+.st-update-box {
+  width: 100%;
+  max-width: 288px;
+  background: var(--st-card);
+  border: 0.5px solid var(--st-border);
+  border-radius: 24px;
+  padding: 22px 18px 18px;
+  text-align: center;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-update-title { font-size: calc(var(--app-font-size, 15px) + 2px); font-weight: 700; color: var(--st-text); }
+.st-update-desc { font-size: calc(var(--app-font-size, 15px) - 2px); color: var(--st-desc); line-height: 1.5; margin-bottom: 6px; }
+
+.st-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 32px);
+  transform: translateX(-50%) translateY(10px);
+  background: rgba(17, 17, 17, 0.88);
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 80;
+  white-space: nowrap;
+}
+
+.st-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
