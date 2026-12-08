@@ -1,7 +1,7 @@
 /* =========================================================
-   Chat 我的页（P2 顶部左 ID 签名 + 右圆头像 / P3 圆角分组卡片 + Tabler 图标）
+   Chat 我的页（顶部左签名+ID / 右圆头像 + 圆角分组卡片）
    - 底栏英文同步（Chats / Contacts / Discover / Me）+ 未读红点角标
-   - 附带 iOS Safari 底栏按钮捕获级命中兜底（已加 app.contains 门禁防桌面 Dock 穿透）
+   - 完整 iOS visualViewport 二级页/弹窗键盘适配 + 防桌面 Dock 穿透
    ========================================================= */
 (function () {
   var rendering = false, pageStack = [], overlayEl = null, modalBackdropEl = null, toastEl = null, toastTimer = null;
@@ -31,6 +31,7 @@
   var SVG_SEARCH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
   var SVG_LOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   var SVG_EYE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var NO_AUTO = ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
 
   function readJSON(k, fb) { try { var r = localStorage.getItem(k); if (!r) return fb; var p = JSON.parse(r); return p == null ? fb : p; } catch (e) { return fb; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -255,13 +256,19 @@
   function bindPressFeedback(root) {
     if (!root || root._ctmePressDelegated) return;
     root._ctmePressDelegated = true;
-    var active = null;
+    var active = null, sx = 0, sy = 0;
     function clear() { if (active) { active.classList.remove('is-pressed'); active = null; } }
     root.addEventListener('touchstart', function (e) {
       var t = e.target && e.target.closest ? e.target.closest(PRESS_SELECTOR) : null;
-      if (t) { clear(); active = t; active.classList.add('is-pressed'); }
+      if (t) {
+        clear(); active = t; active.classList.add('is-pressed');
+        if (e.touches && e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+      }
     }, { passive: true });
-    root.addEventListener('touchmove', clear, { passive: true });
+    root.addEventListener('touchmove', function (e) {
+      if (!active || !e.touches || !e.touches[0]) return;
+      if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) clear();
+    }, { passive: true });
     root.addEventListener('touchend', clear, { passive: true });
     root.addEventListener('touchcancel', clear, { passive: true });
   }
@@ -271,30 +278,73 @@
     toastEl.textContent = msg; toastEl.classList.add('is-show');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.classList.remove('is-show'); }, 1900);
   }
-  function syncViewportHeight() {
+
+  /* ---------------- iOS visualViewport 键盘适配（二级页 + 弹窗全覆盖） ---------------- */
+  function scrollFieldIntoSafeArea(inp) {
+    if (!inp) return;
+    var sc = inp.closest('.ctme-sheet-body, .ctme-sub-scroll');
+    if (!sc) return;
     var vv = window.visualViewport;
-    if (vv && modalBackdropEl && modalBackdropEl.classList.contains('is-open')) {
-      modalBackdropEl.style.height = vv.height + 'px'; modalBackdropEl.style.top = '0px'; window.scrollTo(0, 0);
+    var sr = sc.getBoundingClientRect();
+    var ir = inp.getBoundingClientRect();
+    var viewBottom = vv ? (vv.offsetTop + vv.height) : window.innerHeight;
+    var safeBottom = Math.min(sr.bottom, viewBottom - 72);
+    var safeTop = sr.top + 16;
+    if (ir.bottom > safeBottom) {
+      sc.scrollTop += (ir.bottom - safeBottom + 16);
+    } else if (ir.top < safeTop) {
+      sc.scrollTop -= (safeTop - ir.top);
     }
   }
+
+  function syncViewportHeight() {
+    var vv = window.visualViewport;
+    var vh = vv ? vv.height : window.innerHeight;
+    var vt = vv ? (vv.offsetTop || 0) : 0;
+    var kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
+
+    if (overlayEl && overlayEl.classList.contains('is-open')) {
+      if (kbOpen) {
+        overlayEl.style.height = vh + 'px';
+        overlayEl.style.bottom = 'auto';
+        overlayEl.classList.add('is-kb-open');
+      } else {
+        overlayEl.style.height = '';
+        overlayEl.style.bottom = '';
+        overlayEl.classList.remove('is-kb-open');
+      }
+    }
+    if (modalBackdropEl && modalBackdropEl.classList.contains('is-open')) {
+      modalBackdropEl.style.height = vh + 'px';
+      modalBackdropEl.style.top = vt + 'px';
+      modalBackdropEl.classList.toggle('is-kb-open', kbOpen);
+    }
+    if (kbOpen) {
+      window.scrollTo(0, 0);
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') &&
+          ((overlayEl && overlayEl.contains(ae)) || (modalBackdropEl && modalBackdropEl.contains(ae)))) {
+        scrollFieldIntoSafeArea(ae);
+      }
+    }
+  }
+
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncViewportHeight);
     window.visualViewport.addEventListener('scroll', syncViewportHeight);
   }
+
   function keepInputVisible(container) {
     if (!container) return;
     container.querySelectorAll('input, textarea').forEach(function (inp) {
       if (inp._ctmeFocusBound) return;
       inp._ctmeFocusBound = true;
       inp.addEventListener('focus', function () {
-        setTimeout(function () {
-          syncViewportHeight();
-          var sc = inp.closest('.ctme-sheet-body, .ctme-sub-scroll');
-          if (!sc) return;
-          var sr = sc.getBoundingClientRect(), ir = inp.getBoundingClientRect();
-          if (ir.bottom > sr.bottom - 18) sc.scrollTop += (ir.bottom - sr.bottom + 28);
-          else if (ir.top < sr.top + 12) sc.scrollTop -= (sr.top - ir.top + 20);
-        }, 260);
+        setTimeout(function () { syncViewportHeight(); scrollFieldIntoSafeArea(inp); }, 120);
+        setTimeout(function () { syncViewportHeight(); scrollFieldIntoSafeArea(inp); }, 340);
+      });
+      inp.addEventListener('blur', function () {
+        setTimeout(syncViewportHeight, 120);
       });
     });
   }
@@ -315,14 +365,19 @@
     bd.querySelector('#ctmeSheetTitle').textContent = title || '';
     body.innerHTML = bodyHtml || ''; body.scrollTop = 0;
     bd.style.height = (window.visualViewport ? window.visualViewport.height + 'px' : '100%'); bd.style.top = '0px';
-    requestAnimationFrame(function () { bd.classList.add('is-open'); });
+    bd.classList.add('is-mounted');
+    requestAnimationFrame(function () { bd.classList.add('is-open'); syncViewportHeight(); });
     keepInputVisible(body);
     if (typeof onReady === 'function') onReady(body);
   }
-  function closeSheet() { if (modalBackdropEl) modalBackdropEl.classList.remove('is-open'); }
+  function closeSheet() {
+    if (!modalBackdropEl) return;
+    modalBackdropEl.classList.remove('is-open', 'is-kb-open');
+    setTimeout(function () { if (modalBackdropEl && !modalBackdropEl.classList.contains('is-open')) modalBackdropEl.classList.remove('is-mounted'); }, 260);
+  }
   function openConfirm(title, message, label, onYes) {
     openSheet(title,
-      '<div style="font-size:var(--app-font-size,15px);color:#3a3a3c;line-height:1.5;padding:4px 2px 6px;">' + esc(message) + '</div>' +
+      '<div style="font-size:var(--app-font-size,15px);color:var(--ctme-sub-muted);line-height:1.5;padding:4px 2px 6px;">' + esc(message) + '</div>' +
       '<button type="button" class="ctme-action-btn is-danger" id="ctmeConfirmYes">' + esc(label || '确认') + '</button>' +
       '<button type="button" class="ctme-action-btn" id="ctmeConfirmNo">取消</button>',
       function (body) {
@@ -339,18 +394,26 @@
     appEl.appendChild(overlayEl); bindPressFeedback(overlayEl);
     return overlayEl;
   }
+  function hideOverlayClean() {
+    if (!overlayEl) return;
+    overlayEl.classList.remove('is-open', 'is-kb-open');
+    overlayEl.style.height = '';
+    overlayEl.style.bottom = '';
+    setTimeout(function () { if (overlayEl && !overlayEl.classList.contains('is-open')) overlayEl.classList.remove('is-mounted'); }, 310);
+  }
   function pushPage(p) { pageStack.push(p); renderTopPage(); }
   function popPage() {
     pageStack.pop();
-    if (!pageStack.length) { if (overlayEl) overlayEl.classList.remove('is-open'); renderMePage(); return; }
+    if (!pageStack.length) { hideOverlayClean(); renderMePage(); return; }
     renderTopPage();
   }
-  function closeAllPages() { pageStack = []; if (overlayEl) overlayEl.classList.remove('is-open'); }
+  function closeAllPages() { pageStack = []; hideOverlayClean(); }
   function renderSubShell(title, rightHtml, bodyHtml) {
     var ov = ensureOverlay(); if (!ov) return null;
     ov.innerHTML = '<div class="ctme-sub-header"><div class="ctme-sub-header-left"><button type="button" class="ctme-back-btn" id="ctmeSubBack" aria-label="返回">' + SVG_BACK + '</button><div class="ctme-sub-title">' + esc(title) + '</div></div><div class="ctme-sub-header-right">' + (rightHtml || '') + '</div></div><div class="ctme-sub-scroll" id="ctmeSubScroll">' + (bodyHtml || '') + '</div>';
     ov.querySelector('#ctmeSubBack').addEventListener('click', popPage);
-    requestAnimationFrame(function () { ov.classList.add('is-open'); });
+    ov.classList.add('is-mounted');
+    requestAnimationFrame(function () { ov.classList.add('is-open'); syncViewportHeight(); });
     keepInputVisible(ov); return ov;
   }
   function renderTopPage() {
@@ -400,9 +463,9 @@
       '<button type="button" class="ctme-pill-btn is-primary" id="ctmeProfileSave">保存</button>',
       '<div class="ctme-card"><div class="ctme-profile-edit-head"><div class="ctme-avatar-lg" id="ctmeProfileAvaPreview">' + SVG_USER + '</div><div class="ctme-avatar-actions"><button type="button" class="ctme-mini-pill" id="ctmeProfileUploadAva">更换头像</button><button type="button" class="ctme-mini-pill is-danger" id="ctmeProfileClearAva">清除头像</button></div><input type="file" id="ctmeProfileAvaInput" accept="image/*" style="display:none;"></div></div>' +
       '<div class="ctme-card ctme-card-pad">' + maskSelectHtml +
-      '<div class="ctme-field"><label class="ctme-field-label">网名</label><input type="text" class="ctme-input" id="ctmeProfName" value="' + esc(acc.name) + '" placeholder="输入网名"></div>' +
-      '<div class="ctme-field"><label class="ctme-field-label">Chat ID</label><input type="text" class="ctme-input" id="ctmeProfChatId" value="' + esc(acc.chatId) + '" placeholder="例如：mint_77"></div>' +
-      '<div class="ctme-field"><label class="ctme-field-label">个性签名</label><input type="text" class="ctme-input" id="ctmeProfSig" value="' + esc(acc.signature) + '" placeholder="写一句简短的签名"></div></div>'
+      '<div class="ctme-field"><label class="ctme-field-label">网名</label><input type="text" class="ctme-input" id="ctmeProfName" value="' + esc(acc.name) + '" placeholder="输入网名"' + NO_AUTO + '></div>' +
+      '<div class="ctme-field"><label class="ctme-field-label">Chat ID</label><input type="text" class="ctme-input" id="ctmeProfChatId" value="' + esc(acc.chatId) + '" placeholder="例如：mint_77"' + NO_AUTO + '></div>' +
+      '<div class="ctme-field"><label class="ctme-field-label">个性签名</label><input type="text" class="ctme-input" id="ctmeProfSig" value="' + esc(acc.signature) + '" placeholder="写一句简短的签名"' + NO_AUTO + '></div></div>'
     );
     if (!ov) return;
     var preview = ov.querySelector('#ctmeProfileAvaPreview');
@@ -457,8 +520,8 @@
     ov.querySelector('#ctmeWalletTopup').addEventListener('click', function () {
       openSheet('零钱充值',
         '<div class="ctme-quick-grid"><button type="button" class="ctme-quick-amt" data-amt="50">¥50</button><button type="button" class="ctme-quick-amt" data-amt="100">¥100</button><button type="button" class="ctme-quick-amt" data-amt="500">¥500</button><button type="button" class="ctme-quick-amt" data-amt="1000">¥1000</button></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">充值金额（元）</label><input type="number" step="0.01" min="0.01" class="ctme-input" id="ctmeTopupAmt" placeholder="输入金额"></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">备注（可选）</label><input type="text" class="ctme-input" id="ctmeTopupNote" placeholder="默认：零钱充值"></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">充值金额（元）</label><input type="number" step="0.01" min="0.01" class="ctme-input" id="ctmeTopupAmt" placeholder="输入金额"' + NO_AUTO + '></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">备注（可选）</label><input type="text" class="ctme-input" id="ctmeTopupNote" placeholder="默认：零钱充值"' + NO_AUTO + '></div>' +
         '<button type="button" class="ctme-action-btn is-primary" id="ctmeTopupConfirm">确认充值</button>',
         function (body) {
           var ai = body.querySelector('#ctmeTopupAmt');
@@ -472,7 +535,7 @@
     });
     ov.querySelector('#ctmeWalletWithdraw').addEventListener('click', function () {
       openSheet('零钱提现',
-        '<div class="ctme-field"><label class="ctme-field-label">提现金额（当前可用 ¥' + getWalletBalance().toFixed(2) + '）</label><input type="number" step="0.01" min="0.01" class="ctme-input" id="ctmeWdAmt" placeholder="输入提现金额"></div><button type="button" class="ctme-action-btn is-primary" id="ctmeWdConfirm">确认提现</button>',
+        '<div class="ctme-field"><label class="ctme-field-label">提现金额（当前可用 ¥' + getWalletBalance().toFixed(2) + '）</label><input type="number" step="0.01" min="0.01" class="ctme-input" id="ctmeWdAmt" placeholder="输入提现金额"' + NO_AUTO + '></div><button type="button" class="ctme-action-btn is-primary" id="ctmeWdConfirm">确认提现</button>',
         function (body) {
           body.querySelector('#ctmeWdConfirm').addEventListener('click', function () {
             var val = parseFloat(body.querySelector('#ctmeWdAmt').value), cur = getWalletBalance();
@@ -486,24 +549,50 @@
   }
 
   function renderFavoritesPage(query) {
-    var q = (query || '').trim().toLowerCase(), filtered = getFavorites().filter(function (it) {
-      return !q || (it.title || '').toLowerCase().indexOf(q) !== -1 || (it.content || '').toLowerCase().indexOf(q) !== -1 || (it.tag || '').toLowerCase().indexOf(q) !== -1;
-    });
-    var cardsHtml = filtered.length ? filtered.map(function (it) {
-      return '<div class="ctme-fav-card" data-fav-id="' + esc(it.id) + '">' + (it.title ? '<div class="ctme-fav-title">' + esc(it.title) + '</div>' : '') + '<div class="ctme-fav-body">' + esc(it.content) + '</div><div class="ctme-fav-foot"><span>' + esc(it.source || it.tag || '笔记') + '</span><span>' + esc(formatTime(it.createdAt)) + '</span></div></div>';
-    }).join('') : '<div class="ctme-card"><div class="ctme-empty">' + (q ? '没有匹配的收藏内容' : '暂无收藏内容，点右上角可新建笔记') + '</div></div>';
-    var ov = renderSubShell('收藏', '<button type="button" class="ctme-pill-btn is-primary" id="ctmeFavAdd">新建</button>', '<div class="ctme-search-box">' + SVG_SEARCH + '<input type="search" class="ctme-search-input" id="ctmeFavSearch" value="' + esc(query) + '" placeholder="搜索收藏内容或标签"></div>' + cardsHtml);
+    function buildCards(qStr) {
+      var q = (qStr || '').trim().toLowerCase(), filtered = getFavorites().filter(function (it) {
+        return !q || (it.title || '').toLowerCase().indexOf(q) !== -1 || (it.content || '').toLowerCase().indexOf(q) !== -1 || (it.tag || '').toLowerCase().indexOf(q) !== -1;
+      });
+      return filtered.length ? filtered.map(function (it) {
+        return '<div class="ctme-fav-card" data-fav-id="' + esc(it.id) + '">' + (it.title ? '<div class="ctme-fav-title">' + esc(it.title) + '</div>' : '') + '<div class="ctme-fav-body">' + esc(it.content) + '</div><div class="ctme-fav-foot"><span>' + esc(it.source || it.tag || '笔记') + '</span><span>' + esc(formatTime(it.createdAt)) + '</span></div></div>';
+      }).join('') : '<div class="ctme-card"><div class="ctme-empty">' + (q ? '没有匹配的收藏内容' : '暂无收藏内容，点右上角可新建笔记') + '</div></div>';
+    }
+    var ov = renderSubShell('收藏', '<button type="button" class="ctme-pill-btn is-primary" id="ctmeFavAdd">新建</button>',
+      '<div class="ctme-search-box">' + SVG_SEARCH + '<input type="search" class="ctme-search-input" id="ctmeFavSearch" value="' + esc(query) + '" placeholder="搜索收藏内容或标签"' + NO_AUTO + '></div>' +
+      '<div id="ctmeFavListWrap" style="display:flex;flex-direction:column;gap:12px;">' + buildCards(query) + '</div>');
     if (!ov) return;
-    var si = ov.querySelector('#ctmeFavSearch');
+    function bindFavCards() {
+      ov.querySelectorAll('.ctme-fav-card[data-fav-id]').forEach(function (card) {
+        card.addEventListener('click', function () {
+          var id = card.getAttribute('data-fav-id'), item = getFavorites().find(function (x) { return x.id === id; }); if (!item) return;
+          openSheet(item.title || '收藏详情',
+            '<div style="font-size:var(--app-font-size,15px);color:var(--ctme-sub-text);line-height:1.55;white-space:pre-wrap;word-break:break-word;background:var(--ctme-sub-input);padding:14px;border-radius:14px;">' + esc(item.content) + '</div>' +
+            '<div style="font-size:calc(var(--app-font-size,15px) - 3px);color:var(--ctme-sub-muted);">来源：' + esc(item.source || '笔记') + ' · ' + esc(formatTime(item.createdAt)) + '</div>' +
+            '<button type="button" class="ctme-action-btn" id="ctmeFavCopy">复制全文</button><button type="button" class="ctme-action-btn is-danger" id="ctmeFavDel">删除此收藏</button>',
+            function (body) {
+              body.querySelector('#ctmeFavCopy').addEventListener('click', function () {
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(item.content).then(function () { showToast('已复制到剪贴板'); }).catch(function () { showToast('复制失败'); });
+                else showToast('当前环境不支持自动复制');
+                closeSheet();
+              });
+              body.querySelector('#ctmeFavDel').addEventListener('click', function () {
+                saveFavorites(getFavorites().filter(function (x) { return x.id !== id; })); closeSheet(); showToast('已删除'); renderTopPage();
+              });
+            });
+        });
+      });
+    }
+    bindFavCards();
+    var si = ov.querySelector('#ctmeFavSearch'), listWrap = ov.querySelector('#ctmeFavListWrap');
     si.addEventListener('input', function () {
-      pageStack[pageStack.length - 1].query = si.value; var pos = si.selectionStart; renderTopPage();
-      var ni = overlayEl && overlayEl.querySelector('#ctmeFavSearch'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (e) {} }
+      pageStack[pageStack.length - 1].query = si.value;
+      if (listWrap) { listWrap.innerHTML = buildCards(si.value); bindFavCards(); }
     });
     ov.querySelector('#ctmeFavAdd').addEventListener('click', function () {
       openSheet('新建收藏笔记',
-        '<div class="ctme-field"><label class="ctme-field-label">标题（可选）</label><input type="text" class="ctme-input" id="ctmeFavNewTitle" placeholder="给这条收藏起个标题"></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">内容</label><textarea class="ctme-textarea" id="ctmeFavNewBody" placeholder="写下你想保存的句子、灵感或摘录"></textarea></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">标签（可选）</label><input type="text" class="ctme-input" id="ctmeFavNewTag" placeholder="例如：语录 / 备忘"></div><button type="button" class="ctme-action-btn is-primary" id="ctmeFavNewSave">保存到收藏</button>',
+        '<div class="ctme-field"><label class="ctme-field-label">标题（可选）</label><input type="text" class="ctme-input" id="ctmeFavNewTitle" placeholder="给这条收藏起个标题"' + NO_AUTO + '></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">内容</label><textarea class="ctme-textarea" id="ctmeFavNewBody" placeholder="写下你想保存的句子、灵感或摘录"' + NO_AUTO + '></textarea></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">标签（可选）</label><input type="text" class="ctme-input" id="ctmeFavNewTag" placeholder="例如：语录 / 备忘"' + NO_AUTO + '></div><button type="button" class="ctme-action-btn is-primary" id="ctmeFavNewSave">保存到收藏</button>',
         function (body) {
           body.querySelector('#ctmeFavNewSave').addEventListener('click', function () {
             var content = (body.querySelector('#ctmeFavNewBody').value || '').trim(); if (!content) return showToast('请输入收藏内容');
@@ -511,25 +600,6 @@
             saveFavorites(cur); closeSheet(); showToast('已添加到收藏'); renderTopPage();
           });
         });
-    });
-    ov.querySelectorAll('.ctme-fav-card[data-fav-id]').forEach(function (card) {
-      card.addEventListener('click', function () {
-        var id = card.getAttribute('data-fav-id'), item = getFavorites().find(function (x) { return x.id === id; }); if (!item) return;
-        openSheet(item.title || '收藏详情',
-          '<div style="font-size:var(--app-font-size,15px);color:#111;line-height:1.55;white-space:pre-wrap;word-break:break-word;background:#f7f7fa;padding:14px;border-radius:14px;">' + esc(item.content) + '</div>' +
-          '<div style="font-size:calc(var(--app-font-size,15px) - 3px);color:#8e8e93;">来源：' + esc(item.source || '笔记') + ' · ' + esc(formatTime(item.createdAt)) + '</div>' +
-          '<button type="button" class="ctme-action-btn" id="ctmeFavCopy">复制全文</button><button type="button" class="ctme-action-btn is-danger" id="ctmeFavDel">删除此收藏</button>',
-          function (body) {
-            body.querySelector('#ctmeFavCopy').addEventListener('click', function () {
-              if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(item.content).then(function () { showToast('已复制到剪贴板'); }).catch(function () { showToast('复制失败'); });
-              else showToast('当前环境不支持自动复制');
-              closeSheet();
-            });
-            body.querySelector('#ctmeFavDel').addEventListener('click', function () {
-              saveFavorites(getFavorites().filter(function (x) { return x.id !== id; })); closeSheet(); showToast('已删除'); renderTopPage();
-            });
-          });
-      });
     });
   }
 
@@ -558,7 +628,7 @@
       var curPacks = getStickerPacks(), opts = curPacks.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '（' + (p.items ? p.items.length : 0) + ' 张）</option>'; }).join('');
       openSheet('导入表情包',
         '<div class="ctme-field"><label class="ctme-field-label">导入到分组</label><select class="ctme-select" id="ctmeImportTargetPack"><option value="__new__">+ 新建分组</option>' + opts + '</select></div>' +
-        '<div class="ctme-field" id="ctmeNewPackNameWrap"><label class="ctme-field-label">新分组名称</label><input type="text" class="ctme-input" id="ctmeNewPackNameInput" placeholder="例如：猫猫日常（留空默认「我的表情包」）"></div>' +
+        '<div class="ctme-field" id="ctmeNewPackNameWrap"><label class="ctme-field-label">新分组名称</label><input type="text" class="ctme-input" id="ctmeNewPackNameInput" placeholder="例如：猫猫日常（留空默认「我的表情包」）"' + NO_AUTO + '></div>' +
         '<button type="button" class="ctme-action-btn is-primary" id="ctmeDoBatchImg">批量选择图片导入（PNG / JPG / GIF / WebP）</button>' +
         '<button type="button" class="ctme-action-btn" id="ctmeDoImportDocx">导入 Word 文档 (.docx)</button><button type="button" class="ctme-action-btn" id="ctmeDoImportJson">导入表情包 JSON 文件</button><button type="button" class="ctme-action-btn" id="ctmeDoCreateEmptyPack">仅新建空白分组</button>',
         function (body) {
@@ -685,7 +755,7 @@
     ov.querySelector('#ctmePackImportHere').addEventListener('click', function () { df.click(); });
     df.addEventListener('change', function () { var fs = Array.prototype.slice.call(df.files || []); df.value = ''; if (fs.length) importImageFilesToPack(fs, { createNew: false, packId: pack.id }); });
     ov.querySelector('#ctmePackRename').addEventListener('click', function () {
-      openSheet('重命名分组', '<div class="ctme-field"><label class="ctme-field-label">分组名称</label><input type="text" class="ctme-input" id="ctmeRenameVal" value="' + esc(pack.name) + '"></div><button type="button" class="ctme-action-btn is-primary" id="ctmeRenameOk">保存</button>', function (body) {
+      openSheet('重命名分组', '<div class="ctme-field"><label class="ctme-field-label">分组名称</label><input type="text" class="ctme-input" id="ctmeRenameVal" value="' + esc(pack.name) + '"' + NO_AUTO + '></div><button type="button" class="ctme-action-btn is-primary" id="ctmeRenameOk">保存</button>', function (body) {
         body.querySelector('#ctmeRenameOk').addEventListener('click', function () {
           var n = (body.querySelector('#ctmeRenameVal').value || '').trim(); if (!n) return;
           var all = getStickerPacks(), t = all.find(function (p) { return p.id === pack.id; }); if (t) t.name = n;
@@ -710,7 +780,7 @@
       cell.addEventListener('click', function () {
         var sid = cell.getAttribute('data-stk-id'), st = items.find(function (x) { return x.id === sid; }); if (!st) return;
         openSheet('编辑表情',
-          '<div class="ctme-sticker-preview-box"><img id="ctmeStkEditImg" alt=""></div><div class="ctme-field"><label class="ctme-field-label">表情名称 / 含义标注（供角色读取与联想搜图）</label><input type="text" class="ctme-input" id="ctmeStkNameInp" value="' + esc(st.name || '') + '" placeholder="例如：无语 / 贴贴 / 晚安"></div>' +
+          '<div class="ctme-sticker-preview-box"><img id="ctmeStkEditImg" alt=""></div><div class="ctme-field"><label class="ctme-field-label">表情名称 / 含义标注（供角色读取与联想搜图）</label><input type="text" class="ctme-input" id="ctmeStkNameInp" value="' + esc(st.name || '') + '" placeholder="例如：无语 / 贴贴 / 晚安"' + NO_AUTO + '></div>' +
           '<button type="button" class="ctme-action-btn is-primary" id="ctmeStkSave">保存标注</button><button type="button" class="ctme-action-btn is-danger" id="ctmeStkDel">删除这张表情</button>',
           function (body) {
             loadStickerImage(st.dbKey, body.querySelector('#ctmeStkEditImg'));
@@ -793,7 +863,7 @@
     openSheet('登录「' + (ch.name || 'Char') + '」的账号',
       '<div class="ctme-hint-box">登录 TA 的账号需要输入专属密码，密码只有 TA 自己知道——去聊天里问问 TA 吧。</div>' +
       '<div class="ctme-field"><label class="ctme-field-label">登录方式</label><select class="ctme-select" id="ctmeCharLoginMode"><option value="stealth" ' + (lastMode === 'stealth' ? 'selected' : '') + '>悄悄偷看（隐身登录，不留通知痕迹）</option><option value="normal" ' + (lastMode === 'normal' ? 'selected' : '') + '>正常登录（会给 TA 发登录提醒，可能会顶号）</option></select></div>' +
-      '<div class="ctme-field"><label class="ctme-field-label">账号密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeCharPwdInput" placeholder="输入从 TA 那里问到的密码" autocomplete="off"><button type="button" class="ctme-pwd-eye" id="ctmeCharPwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeCharPwdErr"></div></div>' +
+      '<div class="ctme-field"><label class="ctme-field-label">账号密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeCharPwdInput" placeholder="输入从 TA 那里问到的密码"' + NO_AUTO + '><button type="button" class="ctme-pwd-eye" id="ctmeCharPwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeCharPwdErr"></div></div>' +
       '<button type="button" class="ctme-action-btn is-primary" id="ctmeCharPwdSubmit">验证并登录</button>',
       function (body) {
         var inp = body.querySelector('#ctmeCharPwdInput'), ms = body.querySelector('#ctmeCharLoginMode'), errEl = body.querySelector('#ctmeCharPwdErr');
@@ -817,7 +887,7 @@
       return openSheet('强制改密码', '<div class="ctme-hint-box">「' + esc(ch.name || '对方') + '」还没有允许你修改 TA 的账号密码。<br>去聊天里和 TA 商量，让 TA 在对话中给你授权后才能强制改密。</div><button type="button" class="ctme-action-btn is-primary" id="ctmeForceDeniedOk">知道了</button>', function (b) { b.querySelector('#ctmeForceDeniedOk').addEventListener('click', closeSheet); });
     }
     openSheet('强制修改「' + (ch.name || 'Char') + '」密码',
-      '<div class="ctme-hint-box">已获得「' + esc(ch.name || 'TA') + '」的改密授权，你可以为 TA 设置一个新密码并直接解锁。</div><div class="ctme-field"><label class="ctme-field-label">新密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeForceNewPwd" placeholder="输入新的账号密码" autocomplete="off"><button type="button" class="ctme-pwd-eye" id="ctmeForcePwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeForcePwdErr"></div></div><button type="button" class="ctme-action-btn is-primary" id="ctmeForceSave">确认修改密码</button>',
+      '<div class="ctme-hint-box">已获得「' + esc(ch.name || 'TA') + '」的改密授权，你可以为 TA 设置一个新密码并直接解锁。</div><div class="ctme-field"><label class="ctme-field-label">新密码</label><div class="ctme-pwd-wrap"><input type="password" class="ctme-input" id="ctmeForceNewPwd" placeholder="输入新的账号密码"' + NO_AUTO + '><button type="button" class="ctme-pwd-eye" id="ctmeForcePwdEye" aria-label="显示密码">' + SVG_EYE + '</button></div><div class="ctme-pwd-err" id="ctmeForcePwdErr"></div></div><button type="button" class="ctme-action-btn is-primary" id="ctmeForceSave">确认修改密码</button>',
       function (body) {
         var inp = body.querySelector('#ctmeForceNewPwd'), errEl = body.querySelector('#ctmeForcePwdErr');
         body.querySelector('#ctmeForcePwdEye').addEventListener('click', function () { inp.type = inp.type === 'password' ? 'text' : 'password'; });
@@ -882,8 +952,8 @@
       openSheet('新建社媒账号',
         '<div class="ctme-field"><label class="ctme-field-label">账号类型</label><select class="ctme-select" id="ctmeNewAccType"><option value="alt">小号（马甲账号）</option><option value="main">主号</option></select></div>' +
         '<div class="ctme-field"><label class="ctme-field-label">所属「面具」角色卡（可选）</label><select class="ctme-select" id="ctmeNewAccMaskId"><option value="">不绑定面具</option>' + mOpts + '</select></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">网名</label><input type="text" class="ctme-input" id="ctmeNewAccName" placeholder="输入账号网名"></div>' +
-        '<div class="ctme-field"><label class="ctme-field-label">Chat ID（可选）</label><input type="text" class="ctme-input" id="ctmeNewAccId" placeholder="例如：alt_account"></div><button type="button" class="ctme-action-btn is-primary" id="ctmeNewAccSave">创建并切换</button>',
+        '<div class="ctme-field"><label class="ctme-field-label">网名</label><input type="text" class="ctme-input" id="ctmeNewAccName" placeholder="输入账号网名"' + NO_AUTO + '></div>' +
+        '<div class="ctme-field"><label class="ctme-field-label">Chat ID（可选）</label><input type="text" class="ctme-input" id="ctmeNewAccId" placeholder="例如：alt_account"' + NO_AUTO + '></div><button type="button" class="ctme-action-btn is-primary" id="ctmeNewAccSave">创建并切换</button>',
         function (body) {
           var ts = body.querySelector('#ctmeNewAccType'), ms = body.querySelector('#ctmeNewAccMaskId'), ni = body.querySelector('#ctmeNewAccName');
           if (ms) ms.addEventListener('change', function () { var m = cm.find(function (x) { return x.id === ms.value; }); if (m && !ni.value.trim()) ni.value = m.name || ''; });
@@ -975,17 +1045,17 @@
     var balText = prefs.showWalletBalance ? ('¥' + getWalletBalance().toFixed(2)) : '';
     var roleTagHtml = acc.type === 'char' ? '<span class="ctme-role-tag is-char">Char 视角</span>' : (acc.type === 'alt' ? '<span class="ctme-role-tag">小号</span>' : '');
     var idText = acc.chatId || acc.id || 'default';
-    var idHtml = '<div class="ctme-id-pill">ID: ' + esc(idText) + '</div>';
     var sigHtml = acc.signature
       ? '<div class="ctme-sub-sig">' + esc(acc.signature) + '</div>'
       : '<div class="ctme-sub-sig is-placeholder">点击添加个性签名...</div>';
+    var idHtml = '<div class="ctme-id-pill">ID: ' + esc(idText) + '</div>';
 
     scroll.innerHTML =
       '<div class="ctme-wrap">' +
         '<div class="ctme-profile" id="ctmeProfileEntry">' +
           '<div class="ctme-profile-info">' +
             '<div class="ctme-name-row"><div class="ctme-name">' + esc(acc.name || '我') + '</div>' + roleTagHtml + '</div>' +
-            idHtml + sigHtml +
+            sigHtml + idHtml +
           '</div>' +
           '<div class="ctme-avatar" id="ctmeMainAvatar">' + SVG_USER + '</div>' +
         '</div>' +
