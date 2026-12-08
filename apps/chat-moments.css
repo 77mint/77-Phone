@@ -1,6 +1,6 @@
 /* =========================================================
    Chat 朋友圈页 (apps/chat-moments.css)
-   - 全宽封面 + #efefef 灰底白卡动态流 + 统一圆形无白框头像
+   - 全宽封面 + #efefef 灰底白卡动态流 + 左侧统一圆形无白框头像
    - 右上角纯相机图标（无外圈），日夜三态完整同步，全文字跟随 --app-font-size
    - 隐藏弹窗使用 display: none 不占合成层，输入框 max(16px, ...) 防缩放
    ========================================================= */
@@ -99,11 +99,12 @@
   transform: scale(0.9);
 }
 
+/* 左侧圆形头像 + 右侧昵称 */
 .ctm-me-corner {
   position: relative;
   display: flex;
   align-items: flex-end;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 12px;
   padding: 0 16px;
   margin-top: -46px;
@@ -113,6 +114,7 @@
 }
 
 .ctm-me-name {
+  order: 0;
   font-size: calc(var(--app-font-size, 15px) + 2px);
   font-weight: 700;
   color: #111111;
@@ -126,6 +128,7 @@
 
 /* 统一正圆形头像，无外圈白框 */
 .ctm-me-avatar {
+  order: -1;
   width: 66px;
   height: 66px;
   border-radius: 50%;
