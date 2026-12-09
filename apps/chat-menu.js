@@ -1,5 +1,7 @@
 /* =========================================================
-   Chat 聊天室长按消息菜单 & 微信同款多选 / 逐条合并转发 / 删除确认 / 重roll弹窗
+   Chat 聊天室长按消息菜单 & 多选 / 转发 / 删除确认 / 重roll弹窗 (apps/chat-menu.js)
+   - 修复：优先读取 PhoneChat.getCurrentThreadId() 并支持消息ID反查，解决单条消息删不掉的问题
+   - 图标全面改为 currentColor，同时适配「微信」深灰菜单与「默认」浅白配套菜单
    ========================================================= */
 (function () {
   var STORAGE_THREADS_KEY = 'chat_threads_v1';
@@ -29,47 +31,47 @@
     {
       id: 'copy',
       label: '复制',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="11" height="13" rx="2" fill="#ffffff"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
     },
     {
       id: 'forward',
       label: '转发',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><path d="M14 5v4.2C7.8 9.8 4.4 13.6 3.5 19c2.2-3 5.5-4.4 10.5-4.4V19l7-7-7-7Z" fill="#ffffff"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>'
     },
     {
       id: 'favorite',
       label: '收藏',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2.4 20.5 7.2v9.6L12 21.6l-8.5-4.8V7.2L12 2.4Z" fill="#ffffff"/><path d="M3.5 7.2 12 12l8.5-4.8M12 12v9.6" stroke="#4c4c4c" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>'
     },
     {
       id: 'delete',
       label: '删除',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><path d="M9 3.5h6l.8 1.5H20v2H4V5h4.2L9 3.5ZM6 8.5h12l-1 11.2a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 19.7L6 8.5Z" fill="#ffffff"/><path d="M10 11.5v6M14 11.5v6" stroke="#4c4c4c" stroke-width="1.6" stroke-linecap="round"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>'
     },
     {
       id: 'multiselect',
       label: '多选',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="14" y2="18"/><circle cx="4" cy="6" r="1" fill="#ffffff"/><circle cx="4" cy="12" r="1" fill="#ffffff"/><polyline points="16 17 18 19 21 15"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="14" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><polyline points="16 17 18 19 21 15"/></svg>'
     },
     {
       id: 'quote',
       label: '引用',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#ffffff"/><path d="M8.4 13.8c0-2 .9-3.4 2.4-4l.6 1.1c-.9.5-1.3 1.2-1.3 2h1.2v2.4H8.4v-1.5Zm4.8 0c0-2 .9-3.4 2.4-4l.6 1.1c-.9.5-1.3 1.2-1.3 2h1.2v2.4h-2.9v-1.5Z" fill="#4c4c4c"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.667-1.333 4.333-4 5"/><path d="M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.667-1.333 4.333-4 5"/></svg>'
     },
     {
       id: 'edit',
       label: '编辑',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><path d="M16.9 3.6a2.1 2.1 0 0 1 3 3l-.9.9-3-3 .9-.9Zm-2 2-10 10L4 20l4.4-.9 10-10-3.5-3.5Z" fill="#ffffff"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
     },
     {
       id: 'reroll',
       label: '重roll',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v5h-5"/><path d="M19.8 14.5A8.2 8.2 0 1 1 17.5 6.8L21 9"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v5h-5"/><path d="M19.8 14.5A8.2 8.2 0 1 1 17.5 6.8L21 9"/></svg>'
     },
     {
       id: 'hide',
       label: '隐藏',
-      icon: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 5.5c5.2 0 9.4 3.4 10.7 6.5-.5 1.3-1.5 2.7-2.9 3.9l-2.3-2.3a4.2 4.2 0 0 0-5.1-5.1L10 6.1c.6-.4 1.3-.6 2-.6Zm-8.2-1.8 16.5 16.5-1.4 1.4-2.8-2.8a11.3 11.3 0 0 1-4.1.7C6.8 19.5 2.6 16.1 1.3 13c.7-1.6 2-3.4 3.9-4.7L2.4 5.1l1.4-1.4Zm5 6.4 5.1 5.1a2.6 2.6 0 0 1-5.1-5.1Z" fill="#ffffff"/></svg>'
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
     }
   ];
 
@@ -94,6 +96,26 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function bindPressFeedback(container, selector) {
+    if (!container) return;
+    var activeEl = null, sx = 0, sy = 0;
+    function clear() { if (activeEl) { activeEl.classList.remove('is-pressed'); activeEl = null; } }
+    container.addEventListener('touchstart', function (e) {
+      var el = e.target.closest(selector);
+      clear();
+      if (el && e.touches[0]) {
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        activeEl = el; el.classList.add('is-pressed');
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', function (e) {
+      if (!activeEl || !e.touches[0]) return;
+      if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) clear();
+    }, { passive: true });
+    container.addEventListener('touchend', clear, { passive: true });
+    container.addEventListener('touchcancel', clear, { passive: true });
   }
 
   function showToast(msg) {
@@ -131,19 +153,6 @@
     showToast('已复制');
   }
 
-  function resolveCurrentThreadId() {
-    if (activeThreadId) return activeThreadId;
-    var titleEl = document.getElementById('ctRoomTitle');
-    var title = titleEl ? titleEl.textContent.trim() : '';
-    var threads = loadJSON(STORAGE_THREADS_KEY, []);
-    var found = threads.find(function (t) { return (t.name || '').trim() === title; });
-    if (found) {
-      activeThreadId = found.id;
-      return found.id;
-    }
-    return '';
-  }
-
   function getThreadMsgs(tid) {
     if (!tid) return [];
     var arr = loadJSON(STORAGE_MSGS_PREFIX + tid, []);
@@ -155,10 +164,51 @@
     saveJSON(STORAGE_MSGS_PREFIX + tid, msgs);
   }
 
+  function resolveCurrentThreadId(forceMsgId) {
+    if (window.PhoneChat && typeof window.PhoneChat.getCurrentThreadId === 'function') {
+      var cid = window.PhoneChat.getCurrentThreadId();
+      if (cid) {
+        activeThreadId = cid;
+        return cid;
+      }
+    }
+    if (activeThreadId && (!forceMsgId || getThreadMsgs(activeThreadId).some(function (m) { return m.id === forceMsgId; }))) {
+      return activeThreadId;
+    }
+    var box = document.getElementById('ctRoomMessages');
+    var fg = box && box.querySelector('.ct-msg-group[data-msg-id]');
+    var lookupId = forceMsgId || (fg ? fg.getAttribute('data-msg-id') : '');
+    var threads = loadJSON(STORAGE_THREADS_KEY, []);
+    if (lookupId) {
+      for (var i = 0; i < threads.length; i++) {
+        if (getThreadMsgs(threads[i].id).some(function (m) { return m.id === lookupId; })) {
+          activeThreadId = threads[i].id;
+          return activeThreadId;
+        }
+      }
+    }
+    var titleEl = document.getElementById('ctRoomTitle');
+    var title = '';
+    if (titleEl && !titleEl.classList.contains('is-typing')) {
+      var clone = titleEl.cloneNode(true);
+      var bell = clone.querySelector('#ctRoomMuteBell');
+      if (bell) bell.remove();
+      title = clone.textContent.trim();
+    }
+    if (title) {
+      var found = threads.find(function (t) { return (t.name || '').trim() === title; });
+      if (found) {
+        activeThreadId = found.id;
+        return found.id;
+      }
+    }
+    return activeThreadId || '';
+  }
+
   function getMsgPlainText(msg) {
     if (!msg) return '';
     return msg.type === 'voice'
-      ? (msg.transcript || '[语音 ' + (msg.duration || 1) + '"]')
+      ? (msg.transcript || '[语音 ' + (msg.duration || 1) + ']')
       : (msg.text || '');
   }
 
@@ -229,7 +279,7 @@
     if (!room || document.getElementById('ctmuBackdrop')) return;
 
     var gridHtml = ITEMS.map(function (it) {
-      return '<button class="ctmu-item" data-ctmu-act="' + it.id + '">' +
+      return '<button class="ctmu-item" type="button" data-ctmu-act="' + it.id + '">' +
         it.icon +
         '<span>' + it.label + '</span>' +
       '</button>';
@@ -246,7 +296,7 @@
 
       '<div class="ctmu-multi-head" id="ctmuMultiHead">' +
         '<div class="ctmu-multi-top">' +
-          '<button class="ctmu-multi-cancel" id="ctmuMultiCancel">取消</button>' +
+          '<button class="ctmu-multi-cancel" type="button" id="ctmuMultiCancel">取消</button>' +
           '<div class="ctmu-multi-count" id="ctmuMultiCount">已选择 0 条消息</div>' +
         '</div>' +
         '<div class="ctmu-multi-search">' +
@@ -255,47 +305,47 @@
               '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
               '<span>搜索</span>' +
             '</div>' +
-            '<input id="ctmuMultiSearchInput">' +
+            '<input id="ctmuMultiSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="ctmu-multi-bar" id="ctmuMultiBar">' +
-        '<button class="ctmu-multi-icon-btn" id="ctmuMultiFwd" aria-label="转发">' +
+        '<button class="ctmu-multi-icon-btn" type="button" id="ctmuMultiFwd" aria-label="转发">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>' +
         '</button>' +
-        '<button class="ctmu-multi-icon-btn" id="ctmuMultiCopy" aria-label="复制">' +
+        '<button class="ctmu-multi-icon-btn" type="button" id="ctmuMultiCopy" aria-label="复制">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
         '</button>' +
-        '<button class="ctmu-multi-icon-btn" id="ctmuMultiFav" aria-label="收藏">' +
+        '<button class="ctmu-multi-icon-btn" type="button" id="ctmuMultiFav" aria-label="收藏">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 20.5 7.3v9.4L12 21.5 3.5 16.7V7.3Z"/><path d="M3.5 7.3 12 12l8.5-4.7"/><path d="M12 12v9.5"/></svg>' +
         '</button>' +
-        '<button class="ctmu-multi-icon-btn" id="ctmuMultiDel" aria-label="删除">' +
+        '<button class="ctmu-multi-icon-btn" type="button" id="ctmuMultiDel" aria-label="删除">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>' +
         '</button>' +
       '</div>' +
 
       '<div class="ctmu-sheet-mask" id="ctmuFwdModeMask">' +
         '<div class="ctmu-sheet">' +
-          '<button class="ctmu-sheet-btn" id="ctmuSheetSingleFwd">逐条转发</button>' +
-          '<button class="ctmu-sheet-btn" id="ctmuSheetMergedFwd">合并转发</button>' +
+          '<button class="ctmu-sheet-btn" type="button" id="ctmuSheetSingleFwd">逐条转发</button>' +
+          '<button class="ctmu-sheet-btn" type="button" id="ctmuSheetMergedFwd">合并转发</button>' +
           '<div class="ctmu-sheet-gap"></div>' +
-          '<button class="ctmu-sheet-btn" id="ctmuSheetFwdCancel">取消</button>' +
+          '<button class="ctmu-sheet-btn" type="button" id="ctmuSheetFwdCancel">取消</button>' +
         '</div>' +
       '</div>' +
 
       '<div class="ctmu-sheet-mask" id="ctmuDelConfirmMask">' +
         '<div class="ctmu-sheet">' +
-          '<button class="ctmu-sheet-btn danger" id="ctmuSheetDelConfirm">删除</button>' +
+          '<button class="ctmu-sheet-btn danger" type="button" id="ctmuSheetDelConfirm">删除</button>' +
           '<div class="ctmu-sheet-gap"></div>' +
-          '<button class="ctmu-sheet-btn" id="ctmuSheetDelCancel">取消</button>' +
+          '<button class="ctmu-sheet-btn" type="button" id="ctmuSheetDelCancel">取消</button>' +
         '</div>' +
       '</div>' +
 
       '<div class="ctmu-fwd-page" id="ctmuFwdPage">' +
         '<div class="ctmu-fwd-head">' +
-          '<button class="ctmu-fwd-head-btn left" id="ctmuFwdClose">关闭</button>' +
+          '<button class="ctmu-fwd-head-btn left" type="button" id="ctmuFwdClose">关闭</button>' +
           '<div class="ctmu-fwd-head-title">选择聊天</div>' +
-          '<button class="ctmu-fwd-head-btn right" id="ctmuFwdToggleMulti">多选</button>' +
+          '<button class="ctmu-fwd-head-btn right" type="button" id="ctmuFwdToggleMulti">多选</button>' +
         '</div>' +
         '<div class="ctmu-fwd-search">' +
           '<div class="ctmu-fwd-search-box" id="ctmuFwdSearchBox">' +
@@ -303,7 +353,7 @@
               '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
               '<span>搜索</span>' +
             '</div>' +
-            '<input id="ctmuFwdSearchInput">' +
+            '<input id="ctmuFwdSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">' +
           '</div>' +
         '</div>' +
         '<div class="ctmu-fwd-scroll" id="ctmuFwdScroll"></div>' +
@@ -313,11 +363,11 @@
         '<div class="ctmu-modal">' +
           '<div class="ctmu-modal-body">' +
             '<div class="ctmu-modal-title">编辑消息</div>' +
-            '<textarea class="ctmu-edit-area" id="ctmuEditArea"></textarea>' +
+            '<textarea class="ctmu-edit-area" id="ctmuEditArea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>' +
           '</div>' +
           '<div class="ctmu-modal-actions">' +
-            '<button class="ctmu-modal-act-btn" data-ctmu-close="ctmuEditMask">取消</button>' +
-            '<button class="ctmu-modal-act-btn primary" id="ctmuEditSave">保存</button>' +
+            '<button class="ctmu-modal-act-btn" type="button" data-ctmu-close="ctmuEditMask">取消</button>' +
+            '<button class="ctmu-modal-act-btn primary" type="button" id="ctmuEditSave">保存</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -326,11 +376,11 @@
         '<div class="ctmu-modal">' +
           '<div class="ctmu-modal-body">' +
             '<div class="ctmu-modal-title">重新生成</div>' +
-            '<textarea class="ctmu-edit-area" id="ctmuRerollArea" placeholder="希望怎么重新生成？（可不填）"></textarea>' +
+            '<textarea class="ctmu-edit-area" id="ctmuRerollArea" placeholder="希望怎么重新生成？（可不填）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>' +
           '</div>' +
           '<div class="ctmu-modal-actions">' +
-            '<button class="ctmu-modal-act-btn" data-ctmu-close="ctmuRerollMask">取消</button>' +
-            '<button class="ctmu-modal-act-btn primary" id="ctmuRerollConfirm">重新生成</button>' +
+            '<button class="ctmu-modal-act-btn" type="button" data-ctmu-close="ctmuRerollMask">取消</button>' +
+            '<button class="ctmu-modal-act-btn primary" type="button" id="ctmuRerollConfirm">重新生成</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -445,7 +495,8 @@
   }
 
   function executePendingDelete() {
-    var tid = resolveCurrentThreadId();
+    var firstId = pendingDeleteIds[0] || targetMsgId;
+    var tid = resolveCurrentThreadId(firstId);
     var msgs = getThreadMsgs(tid).filter(function (m) {
       return pendingDeleteIds.indexOf(m.id) === -1;
     });
@@ -593,7 +644,7 @@
       recentHtml +
       '<div class="ctmu-fwd-list-head">' +
         '<div class="ctmu-fwd-list-title">最近聊天</div>' +
-        '<button class="ctmu-fwd-new-btn" id="ctmuFwdCreateBtn">创建聊天</button>' +
+        '<button class="ctmu-fwd-new-btn" type="button" id="ctmuFwdCreateBtn">创建聊天</button>' +
       '</div>' +
       listRowsHtml;
 
@@ -622,7 +673,7 @@
   }
 
   function handleAction(act) {
-    var tid = resolveCurrentThreadId();
+    var tid = resolveCurrentThreadId(targetMsgId);
     var msgs = getThreadMsgs(tid);
     var idx = msgs.findIndex(function (m) { return m.id === targetMsgId; });
     var msg = idx !== -1 ? msgs[idx] : null;
@@ -635,6 +686,11 @@
 
     if (act === 'multiselect') {
       setMultiSelect(true, targetMsgId);
+      return;
+    }
+
+    if (act === 'delete') {
+      if (targetMsgId) confirmDeleteIds([targetMsgId]);
       return;
     }
 
@@ -681,15 +737,13 @@
       saveThreadMsgs(tid, msgs);
       if (targetGroupEl) targetGroupEl.classList.add('ctmu-is-hidden');
       showToast('已隐藏（仍计入上下文）');
-      return;
-    }
-
-    if (act === 'delete') {
-      confirmDeleteIds([msg.id]);
     }
   }
 
   function bindMenuEvents() {
+    var room = document.getElementById('ctRoomView');
+    bindPressFeedback(room, '.ctmu-item, .ctmu-sheet-btn, .ctmu-modal-act-btn, .ctmu-multi-cancel, .ctmu-multi-icon-btn');
+
     var bd = document.getElementById('ctmuBackdrop');
     bd.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-ctmu-act]');
@@ -707,7 +761,7 @@
     });
 
     document.getElementById('ctmuEditSave').addEventListener('click', function () {
-      var tid = resolveCurrentThreadId();
+      var tid = resolveCurrentThreadId(targetMsgId);
       var msgs = getThreadMsgs(tid);
       var idx = msgs.findIndex(function (m) { return m.id === targetMsgId; });
       if (idx === -1) return;
@@ -734,7 +788,7 @@
     });
 
     document.getElementById('ctmuRerollConfirm').addEventListener('click', function () {
-      var tid = resolveCurrentThreadId();
+      var tid = resolveCurrentThreadId(targetMsgId);
       var promptText = (document.getElementById('ctmuRerollArea').value || '').trim();
       document.getElementById('ctmuRerollMask').classList.remove('open');
       var ev = new CustomEvent('phone-chat-reroll', {
@@ -772,14 +826,14 @@
 
     document.getElementById('ctmuMultiFwd').addEventListener('click', function () {
       if (!selectedIds.length) { showToast('请先选择消息'); return; }
-      var tid = resolveCurrentThreadId();
+      var tid = resolveCurrentThreadId(selectedIds[0]);
       pendingForwardMsgs = getThreadMsgs(tid).filter(function (m) { return selectedIds.indexOf(m.id) !== -1; });
       document.getElementById('ctmuFwdModeMask').classList.add('open');
     });
 
     document.getElementById('ctmuMultiCopy').addEventListener('click', function () {
       if (!selectedIds.length) { showToast('请先选择消息'); return; }
-      var tid = resolveCurrentThreadId();
+      var tid = resolveCurrentThreadId(selectedIds[0]);
       var msgs = getThreadMsgs(tid).filter(function (m) { return selectedIds.indexOf(m.id) !== -1; });
       copyText(msgs.map(getMsgPlainText).join('\n'));
       setMultiSelect(false);
@@ -787,7 +841,7 @@
 
     document.getElementById('ctmuMultiFav').addEventListener('click', function () {
       if (!selectedIds.length) { showToast('请先选择消息'); return; }
-      var tid = resolveCurrentThreadId();
+      var tid = resolveCurrentThreadId(selectedIds[0]);
       var msgs = getThreadMsgs(tid).filter(function (m) { return selectedIds.indexOf(m.id) !== -1; });
       addFavorites(tid, msgs);
       setMultiSelect(false);
@@ -933,6 +987,7 @@
       roomBack.addEventListener('click', function () {
         if (multiSelectMode) setMultiSelect(false);
         closeMenu();
+        activeThreadId = '';
       });
     }
 
