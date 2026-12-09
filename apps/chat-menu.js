@@ -1,7 +1,7 @@
 /* =========================================================
    Chat 聊天室长按消息菜单 & 多选 / 转发 / 删除确认 / 重roll弹窗 (apps/chat-menu.js)
-   - 修复：优先读取 PhoneChat.getCurrentThreadId() 并支持消息ID反查，解决单条消息删不掉的问题
-   - 图标全面改为 currentColor，同时适配「微信」深灰菜单与「默认」浅白配套菜单
+   - 修复：优先读取 PhoneChat.getCurrentThreadId() 并支持消息ID反查，解决单条消息删不掉
+   - 补齐所有按钮与列表行的 .is-pressed 触控按压反馈
    ========================================================= */
 (function () {
   var STORAGE_THREADS_KEY = 'chat_threads_v1';
@@ -742,7 +742,10 @@
 
   function bindMenuEvents() {
     var room = document.getElementById('ctRoomView');
-    bindPressFeedback(room, '.ctmu-item, .ctmu-sheet-btn, .ctmu-modal-act-btn, .ctmu-multi-cancel, .ctmu-multi-icon-btn');
+    bindPressFeedback(
+      room,
+      '.ctmu-item, .ctmu-sheet-btn, .ctmu-modal-act-btn, .ctmu-multi-cancel, .ctmu-multi-icon-btn, .ctmu-fwd-row, .ctmu-fwd-recent-item, .ctmu-fwd-head-btn, .ctmu-fwd-new-btn'
+    );
 
     var bd = document.getElementById('ctmuBackdrop');
     bd.addEventListener('click', function (e) {
