@@ -1,8 +1,8 @@
 /* =========================================================
    Chat 聊天详情页 (apps/chat-details.js)
-   - 拦截 #ctRoomMoreBtn，不改动 apps/chat.js
-   - 两列主题卡片（默认 / 微信 / 已保存主题），顶部预览与色盘/头像实时联动当前皮肤
-   - 修复：默认皮肤头像形状同步为圆形 + 预览框接入 PhoneChatMe 真人头像
+   - 每个 Char 严格按 threadId 独立隔离，绝不串台或互相跟随
+   - 修复：直连 PhoneChat.getCurrentThreadId()，解决点置顶/联系人进房错显上一个 Char 标题与设置
+   - 修复：同步主页 .ct-row-name 备注、置顶时间戳刷新、资料页圆形头像
    ========================================================= */
 (function () {
     const SETTINGS_KEY = 'chat_thread_settings_v1';
@@ -89,7 +89,7 @@
         { id: 'custom', label: '第三方', defaultUrl: '', defaultModel: '', fallbackModels: [], needGroupId: false, voicePlaceholder: '音色 ID / 名称' }
     ];
 
-    let currentThreadId = null, overlayEl = null, rootPageEl = null, subPages = {}, pageStack = [];
+    let currentThreadId = null, lastAppliedRoomTid = null, overlayEl = null, rootPageEl = null, subPages = {}, pageStack = [];
     let toastEl = null, toastTimer = null, activeInputEl = null, blurResetTimer = null;
     const customAvatarCache = new Map(), avatarFrameCache = new Map(), bubbleImgCache = new Map(), loadedFontFamilies = new Set();
     let mainSearchQuery = '', searchKeyword = '', selectedDateStr = '';
@@ -104,7 +104,6 @@
     const SVG_GROUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
     const SVG_MUTE_BELL = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.4 5.2a1.6 1.6 0 0 1 3.2 0"/><path d="M8.9 6.3A5.6 5.6 0 0 1 17.6 11v2.9c0 1.4.6 2.6 1.6 3.4H4.8c1-.8 1.6-2 1.6-3.4v-2.6"/><path d="M10.2 17.5a1.8 1.8 0 0 0 3.6 0"/><line x1="4.2" y1="4.2" x2="19.8" y2="19.8"/></svg>`;
 
-    /* iOS Safari 安全文件选择器 */
     function openNativeFilePicker(accept, onFile) {
         const input = document.createElement('input');
         input.type = 'file';
@@ -133,7 +132,6 @@
         return (domImg && domImg.getAttribute('src')) || '';
     }
 
-    /* ---------------- iOS Safari 键盘防遮挡与防卡死 ---------------- */
     function isCtdInput(el) {
         if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
         if (el.type === 'color' || el.type === 'range' || el.type === 'file') return false;
@@ -185,15 +183,15 @@
         }
     }
 
-    /* ---------------- 基础工具 ---------------- */
     function loadJSON(key, fallback) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; } }
     function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
     function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function bindPressed(el) {
         if (!el || el.dataset.ctdPressedBound) return;
         el.dataset.ctdPressedBound = '1';
-        el.addEventListener('touchstart', () => el.classList.add('is-pressed'), { passive: true });
-        el.addEventListener('touchmove', () => el.classList.remove('is-pressed'), { passive: true });
+        let sx = 0, sy = 0;
+        el.addEventListener('touchstart', (e) => { if (e.touches && e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } el.classList.add('is-pressed'); }, { passive: true });
+        el.addEventListener('touchmove', (e) => { if (e.touches && e.touches[0] && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) el.classList.remove('is-pressed'); }, { passive: true });
         el.addEventListener('touchend', () => el.classList.remove('is-pressed'), { passive: true });
         el.addEventListener('touchcancel', () => el.classList.remove('is-pressed'), { passive: true });
     }
@@ -215,7 +213,7 @@
         const skin = raw.uiThemeSkin === 'wechat' ? 'wechat' : 'default';
         const defaultShape = skin === 'wechat' ? 'squircle' : 'circle';
         return Object.assign({
-            remark: '', hasCustomAvatar: false, pinned: false, muted: false,
+            remark: '', hasCustomAvatar: false, pinned: false, pinnedAt: 0, muted: false,
             realTime: false, realWeather: false, realLocation: false, apiBundleId: '',
             cotShow: false, cotCustom: '', presetId: '', loreOverride: false, loreIds: [],
             autoTranslate: false, translateMode: 'bundled', charOutputLang: '跟随预设', charSecondLang: '无', translateLang: '简体中文',
@@ -259,7 +257,7 @@
     function isRoomCurrentlyOpen() {
         const rv = document.getElementById('ctRoomView');
         if (!rv) return false;
-        return rv.classList.contains('open') || rv.classList.contains('active') || rv.style.display === 'flex' || rv.style.display === 'block' || getComputedStyle(rv).pointerEvents !== 'none';
+        return rv.classList.contains('open') || rv.classList.contains('active') || rv.style.display === 'flex' || rv.style.display === 'block';
     }
     function clearRoomSkinClass() {
         document.body.classList.remove('ct-skin-default', 'ct-skin-wechat');
@@ -306,7 +304,6 @@
     }
     function getThreadMessages(threadId) { const msgs = loadJSON(MSGS_PREFIX + threadId, []); return Array.isArray(msgs) ? msgs : []; }
 
-    /* ---------------- 主题库（默认 / 微信 / 已保存） ---------------- */
     function getSavedThemes() { const list = loadJSON(SAVED_THEMES_KEY, []); return Array.isArray(list) ? list : []; }
     function saveThemesList(list) { saveJSON(SAVED_THEMES_KEY, list); }
     function buildThemeSummary(t) {
@@ -400,7 +397,6 @@
         showToast('已导出主题配置');
     }
 
-    /* ---------------- 持久化自定义字体 ---------------- */
     function getUploadedFonts() { const list = loadJSON(UPLOADED_FONTS_KEY, []); return Array.isArray(list) ? list : []; }
     function getAppearanceFonts() {
         const result = [], seen = new Set(), uploadedSet = new Set(getUploadedFonts().map(f => f.family));
@@ -479,7 +475,6 @@
         return candidates.filter(p => p && (p.id || p.name) && !seen.has(p.id || p.name) && seen.add(p.id || p.name));
     }
 
-    /* ---------------- 实时应用聊天界面皮肤与微调样式 ---------------- */
     async function applyRoomThemeStyle(threadId) {
         const tid = threadId || resolveActiveThreadId();
         let styleEl = document.getElementById('ctdRoomThemeStyle');
@@ -543,7 +538,6 @@
         styleEl.textContent = css;
     }
 
-    /* ---------------- 语音模型拉取 ---------------- */
     async function fetchVoiceModelsList(providerId, apiUrl, apiKey) {
         const meta = getProviderMeta(providerId);
         let modelsEndpoint = '';
@@ -575,7 +569,6 @@
         return (meta.fallbackModels && meta.fallbackModels.length) ? { models: meta.fallbackModels.slice(), source: 'preset' } : { models: [], source: 'empty' };
     }
 
-    /* ---------------- 日期与数据读取 ---------------- */
     function toDateStr(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
     function extractMsgTimestamp(msg) {
         if (!msg) return null;
@@ -687,7 +680,6 @@
         if (Array.isArray(raw) && charId) saveJSON('phone_memories_v1', raw.filter(m => m.charId !== charId && m.targetId !== charId));
     }
 
-    /* ---------------- 真实天气与地点感知 ---------------- */
     function weatherCodeToText(code) {
         const map = { 0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴', 45: '雾', 48: '冻雾', 51: '小毛毛雨', 53: '毛毛雨', 55: '浓毛毛雨', 61: '小雨', 63: '中雨', 65: '大雨', 71: '小雪', 73: '中雪', 75: '大雪', 80: '阵雨', 81: '强阵雨', 82: '暴雨', 95: '雷阵雨', 96: '雷阵雨伴冰雹' };
         return map[code] || '多云';
@@ -732,15 +724,12 @@
         return nextCache;
     }
 
-    /* ---------------- 聊天界面同步 ---------------- */
     function sortThreadsByPin() {
-        const allSettings = getAllSettings(), threads = loadJSON(THREADS_KEY, []);
-        if (!Array.isArray(threads) || !threads.length) return;
-        const pinned = [], normal = [];
-        threads.forEach(t => (allSettings[t.id] && allSettings[t.id].pinned) ? pinned.push(t) : normal.push(t));
-        const sorted = pinned.concat(normal);
-        if (sorted.some((t, i) => threads[i] && threads[i].id !== t.id)) saveJSON(THREADS_KEY, sorted);
-        syncHomeListUI(sorted, allSettings);
+        if (window.PhoneChat && typeof window.PhoneChat.refreshHome === 'function') {
+            window.PhoneChat.refreshHome();
+            return;
+        }
+        syncHomeListUI();
     }
     async function syncHomeListUI(sortedThreads, allSettings) {
         const listEl = document.querySelector('#app-chat .ct-flat-list');
@@ -749,12 +738,12 @@
         if (!rows.length) return;
         for (let i = 0; i < rows.length; i++) {
             const row = rows[i];
-            const tid = row.dataset.threadId || row.dataset.id || (threads[i] && threads[i].id) || '';
-            const t = threads.find(item => item.id === tid) || threads[i];
+            const tid = row.dataset.threadId || row.dataset.id || '';
+            if (!tid) continue;
+            const t = threads.find(item => item.id === tid);
             const st = t ? (settings[t.id] || {}) : {};
-            row.classList.toggle('ctd-pinned-row', Boolean(st.pinned));
             if (t && st.remark) {
-                const nameEl = row.querySelector('.ct-chat-name, .ct-name');
+                const nameEl = row.querySelector('.ct-row-name, .ct-chat-name, .ct-name');
                 if (nameEl && nameEl.textContent.trim() !== st.remark) nameEl.textContent = st.remark;
             }
             if (t && st.hasCustomAvatar) {
@@ -767,12 +756,10 @@
                 }
             }
         }
-        const reordered = rows.filter(r => r.classList.contains('ctd-pinned-row')).concat(rows.filter(r => !r.classList.contains('ctd-pinned-row')));
-        if (reordered.some((el, idx) => rows[idx] !== el)) reordered.forEach(el => listEl.appendChild(el));
     }
     function syncRoomTitleAndBellUI() {
         const titleEl = document.getElementById('ctRoomTitle');
-        if (!titleEl || titleEl.classList.contains('is-typing')) return;
+        if (!titleEl || titleEl.classList.contains('is-typing') || !isRoomCurrentlyOpen()) return;
         const tid = resolveActiveThreadId();
         if (!tid) return;
         const thread = getThreadById(tid), settings = getThreadSettings(tid), targetName = getDisplayName(thread, settings);
@@ -785,7 +772,7 @@
     }
     async function syncRoomCustomAvatarsUI() {
         const msgBox = document.getElementById('ctRoomMessages');
-        if (!msgBox) return;
+        if (!msgBox || !isRoomCurrentlyOpen()) return;
         const tid = resolveActiveThreadId();
         if (!tid) return;
         const settings = getThreadSettings(tid);
@@ -810,6 +797,14 @@
         } catch (e) { msgBox.style.backgroundImage = ''; msgBox.classList.remove('ctd-has-bg'); }
     }
     function resolveActiveThreadId() {
+        try {
+            if (window.PhoneChat && typeof window.PhoneChat.getCurrentThreadId === 'function') {
+                const liveTid = window.PhoneChat.getCurrentThreadId();
+                if (liveTid) { currentThreadId = liveTid; return liveTid; }
+                if (!isRoomCurrentlyOpen()) { currentThreadId = null; return null; }
+            }
+        } catch (e) {}
+        if (!isRoomCurrentlyOpen()) return null;
         if (currentThreadId) return currentThreadId;
         const titleEl = document.getElementById('ctRoomTitle');
         if (!titleEl || titleEl.classList.contains('is-typing')) return null;
@@ -843,13 +838,12 @@
         }, 260);
     }
 
-    /* ---------------- 弹窗与动作菜单 ---------------- */
     function openActionSheet({ title, desc, checkboxLabel, searchable, searchPlaceholder, allowCustomInput, onCustomSelect, actions }) {
         const backdrop = document.createElement('div');
         backdrop.className = 'ctd-sheet-backdrop';
         let isChecked = false, longPressFired = false;
         const checkHtml = checkboxLabel ? `<div class="ctd-sheet-check-row" id="ctdSheetCheckRow"><div class="ctd-sheet-check-box">${SVG_CHECK}</div><span class="ctd-sheet-check-text">${escapeHtml(checkboxLabel)}</span></div>` : '';
-        const searchHtml = searchable ? `<div class="ctd-sheet-search-wrap"><input type="text" class="ctd-sheet-search-input" id="ctdSheetSearchInput" placeholder="${escapeHtml(searchPlaceholder || '搜索...')}"></div>` : '';
+        const searchHtml = searchable ? `<div class="ctd-sheet-search-wrap"><input type="text" class="ctd-sheet-search-input" id="ctdSheetSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHtml(searchPlaceholder || '搜索...')}"></div>` : '';
         backdrop.innerHTML = `<div class="ctd-sheet-box"><div class="ctd-sheet-group ctd-sheet-main">${title ? `<div class="ctd-sheet-header"><div class="ctd-sheet-title">${escapeHtml(title)}</div>${desc ? `<div class="ctd-sheet-desc">${escapeHtml(desc)}</div>` : ''}${checkHtml}</div>` : ''}${searchHtml}<div class="ctd-sheet-list" id="ctdSheetList"></div></div><div class="ctd-sheet-group ctd-sheet-cancel"><button type="button" class="ctd-sheet-btn cancel" data-cancel="1">取消</button></div></div>`;
 
         function close() {
@@ -934,7 +928,7 @@
     function openInputModal({ title, value, placeholder, onConfirm }) {
         const backdrop = document.createElement('div');
         backdrop.className = 'ctd-modal-backdrop';
-        backdrop.innerHTML = `<div class="ctd-modal-card"><div class="ctd-modal-body"><div class="ctd-modal-title">${escapeHtml(title)}</div><input type="text" class="ctd-modal-input" value="${escapeHtml(value || '')}" placeholder="${escapeHtml(placeholder || '')}" maxlength="32"></div><div class="ctd-modal-actions"><button type="button" class="ctd-modal-btn" data-act="cancel">取消</button><button type="button" class="ctd-modal-btn" data-act="ok">确定</button></div></div>`;
+        backdrop.innerHTML = `<div class="ctd-modal-card"><div class="ctd-modal-body"><div class="ctd-modal-title">${escapeHtml(title)}</div><input type="text" class="ctd-modal-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(value || '')}" placeholder="${escapeHtml(placeholder || '')}" maxlength="32"></div><div class="ctd-modal-actions"><button type="button" class="ctd-modal-btn" data-act="cancel">取消</button><button type="button" class="ctd-modal-btn" data-act="ok">确定</button></div></div>`;
         document.body.appendChild(backdrop);
         bindAllPressed(backdrop);
         const input = backdrop.querySelector('.ctd-modal-input');
@@ -954,7 +948,6 @@
         });
     }
 
-    /* ---------------- DOM 构建与多级页面栈 ---------------- */
     function buildSubPage(id, title, scrollId, rightActionHtml) {
         return `<div class="ctd-page" id="${id}"><div class="ctd-topbar"><button type="button" class="ctd-back-btn" data-sub-back="${id}">${SVG_BACK}</button><div class="ctd-title">${title}</div>${rightActionHtml || ''}</div><div class="ctd-scroll" id="${scrollId}"></div></div>`;
     }
@@ -1031,11 +1024,10 @@
         rootPageEl.classList.remove('is-behind');
     }
 
-    /* ---------------- 主详情页渲染 ---------------- */
     function buildSearchableIndex(thread, settings) {
         return [
             { title: '资料设置（修改备注 / 修改头像）', kw: '备注 头像 资料 群名', action: () => { renderProfileSubView(); pushSubPage(subPages.ctDetailsProfileView); } },
-            { title: '置顶聊天', kw: '置顶 排序', action: () => { const n = updateThreadSettings(currentThreadId, { pinned: !settings.pinned }); sortThreadsByPin(); showToast(n.pinned ? '已置顶该聊天' : '已取消置顶'); renderMainBody(); } },
+            { title: '置顶聊天', kw: '置顶 排序', action: () => { const pinned = !settings.pinned; updateThreadSettings(currentThreadId, { pinned, pinnedAt: pinned ? Date.now() : 0 }); sortThreadsByPin(); showToast(pinned ? '已置顶该聊天' : '已取消置顶'); renderMainBody(); } },
             { title: '消息免打扰', kw: '免打扰 静音 铃铛', action: () => { const n = updateThreadSettings(currentThreadId, { muted: !settings.muted }); syncRoomTitleAndBellUI(); showToast(n.muted ? '已开启消息免打扰' : '已关闭消息免打扰'); renderMainBody(); } },
             { title: '聊天背景', kw: '背景 壁纸 图片', action: () => pickChatBackground() },
             { title: '查找聊天记录 / 感知真实时间', kw: '查找 搜索 记录 历史 日历 真实时间', action: () => { searchKeyword = ''; selectedDateStr = ''; renderSearchView(); pushSubPage(subPages.ctDetailsSearchView); } },
@@ -1060,7 +1052,7 @@
     async function renderMainView() {
         const scrollEl = document.getElementById('ctdMainScroll');
         if (!scrollEl || !currentThreadId) return;
-        scrollEl.innerHTML = `<div class="ctd-search-box"><span class="ctd-search-icon">${SVG_SEARCH}</span><input type="text" class="ctd-search-input" id="ctdMainSearchInput" placeholder="搜索详情设置项..." value="${escapeHtml(mainSearchQuery)}"><button type="button" class="ctd-search-clear ${mainSearchQuery ? 'visible' : ''}" id="ctdMainSearchClear">${SVG_CLEAR}</button></div><div id="ctdMainBodySlot" style="display:flex;flex-direction:column;gap:16px;"></div>`;
+        scrollEl.innerHTML = `<div class="ctd-search-box"><span class="ctd-search-icon">${SVG_SEARCH}</span><input type="text" class="ctd-search-input" id="ctdMainSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索详情设置项..." value="${escapeHtml(mainSearchQuery)}"><button type="button" class="ctd-search-clear ${mainSearchQuery ? 'visible' : ''}" id="ctdMainSearchClear">${SVG_CLEAR}</button></div><div id="ctdMainBodySlot" style="display:flex;flex-direction:column;gap:16px;"></div>`;
         const inputEl = document.getElementById('ctdMainSearchInput'), clearBtn = document.getElementById('ctdMainSearchClear');
         inputEl.addEventListener('input', () => { mainSearchQuery = inputEl.value.trim(); clearBtn.classList.toggle('visible', Boolean(mainSearchQuery)); renderMainBody(); });
         clearBtn.addEventListener('click', () => { mainSearchQuery = ''; inputEl.value = ''; clearBtn.classList.remove('visible'); renderMainBody(); });
@@ -1172,7 +1164,8 @@
         document.getElementById('ctdProfileCardEntry').addEventListener('click', () => { renderProfileSubView(); pushSubPage(subPages.ctDetailsProfileView); });
         document.getElementById('ctdPinSwitch').addEventListener('click', (e) => {
             e.stopPropagation();
-            const next = updateThreadSettings(currentThreadId, { pinned: !getThreadSettings(currentThreadId).pinned });
+            const nextPinned = !getThreadSettings(currentThreadId).pinned;
+            const next = updateThreadSettings(currentThreadId, { pinned: nextPinned, pinnedAt: nextPinned ? Date.now() : 0 });
             e.currentTarget.classList.toggle('on', next.pinned);
             sortThreadsByPin(); showToast(next.pinned ? '已置顶该聊天' : '已取消置顶');
         });
@@ -1244,7 +1237,6 @@
         document.getElementById('ctdClearChatRow').addEventListener('click', () => triggerClearSheet(thread));
     }
 
-    /* ---------------- 二级页：记忆宫殿 / 表情包 ---------------- */
     function renderMemorySubView() {
         const scrollEl = document.getElementById('ctdMemoryScroll');
         if (!scrollEl || !currentThreadId) return;
@@ -1312,7 +1304,6 @@
         }));
     }
 
-    /* ---------------- 二级页：聊天界面设定 ---------------- */
     function openThemeImportMenu() {
         openActionSheet({
             title: '导入界面素材', desc: '支持 PNG / WebP / JPG 素材或 JSON 主题包',
@@ -1533,7 +1524,6 @@
         }));
     }
 
-    /* ---------------- 其余二级页 ---------------- */
     async function renderProfileSubView() {
         const scrollEl = document.getElementById('ctdProfileScroll');
         if (!scrollEl || !currentThreadId) return;
@@ -1543,7 +1533,7 @@
         const av = customAv || getArchiveCharAvatar(c), displayName = getDisplayName(thread, settings);
         scrollEl.innerHTML = `<div class="ctd-card">
             <div class="ctd-row" id="ctdSubRemarkRow"><div class="ctd-row-left"><div class="ctd-row-title">${isGroup ? '群聊备注' : '修改备注'}</div></div><div class="ctd-row-right"><span class="ctd-row-value">${escapeHtml(settings.remark || displayName)}</span><span class="ctd-chevron">${SVG_CHEVRON}</span></div></div>
-            <div class="ctd-row" id="ctdSubAvatarRow"><div class="ctd-row-left"><div class="ctd-row-title">修改头像</div></div><div class="ctd-row-right"><div class="ctd-member-av" style="width:34px;height:34px;border-radius:6px;">${av ? `<img src="${escapeHtml(av)}" alt="">` : escapeHtml(displayName.slice(0, 1))}</div><span class="ctd-chevron">${SVG_CHEVRON}</span></div></div>
+            <div class="ctd-row" id="ctdSubAvatarRow"><div class="ctd-row-left"><div class="ctd-row-title">修改头像</div></div><div class="ctd-row-right"><div class="ctd-member-av" style="width:34px;height:34px;border-radius:50%;overflow:hidden;">${av ? `<img src="${escapeHtml(av)}" alt="">` : escapeHtml(displayName.slice(0, 1))}</div><span class="ctd-chevron">${SVG_CHEVRON}</span></div></div>
         </div>`;
         bindAllPressed(scrollEl);
         document.getElementById('ctdSubRemarkRow').addEventListener('click', () => openInputModal({ title: '修改聊天备注', value: settings.remark || '', placeholder: '留空则恢复默认名称', onConfirm: (val) => { updateThreadSettings(currentThreadId, { remark: val }); syncRoomTitleAndBellUI(); syncHomeListUI(); renderProfileSubView(); showToast(val ? '备注已更新' : '已恢复默认名称'); } }));
@@ -1587,7 +1577,7 @@
         const scrollEl = document.getElementById('ctdCotScroll');
         if (!scrollEl || !currentThreadId) return;
         const settings = getThreadSettings(currentThreadId);
-        scrollEl.innerHTML = `<div class="ctd-card"><div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">显示思维链</div></div><div class="ctd-row-right"><button type="button" class="ctd-switch ${settings.cotShow ? 'on' : ''}" id="ctdCotShowSwitch" aria-label="显示思维链"></button></div></div></div><div class="ctd-card ctd-field-card"><div class="ctd-field-label">自定义思维链</div><textarea class="ctd-textarea" id="ctdCotTextarea" placeholder="输入自定义思维链内容...">${escapeHtml(settings.cotCustom || '')}</textarea></div><button type="button" class="ctd-primary-btn" id="ctdCotSaveBtn">保存</button>`;
+        scrollEl.innerHTML = `<div class="ctd-card"><div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">显示思维链</div></div><div class="ctd-row-right"><button type="button" class="ctd-switch ${settings.cotShow ? 'on' : ''}" id="ctdCotShowSwitch" aria-label="显示思维链"></button></div></div></div><div class="ctd-card ctd-field-card"><div class="ctd-field-label">自定义思维链</div><textarea class="ctd-textarea" id="ctdCotTextarea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入自定义思维链内容...">${escapeHtml(settings.cotCustom || '')}</textarea></div><button type="button" class="ctd-primary-btn" id="ctdCotSaveBtn">保存</button>`;
         bindAllPressed(scrollEl);
         document.getElementById('ctdCotShowSwitch').addEventListener('click', (e) => { e.stopPropagation(); const next = updateThreadSettings(currentThreadId, { cotShow: !getThreadSettings(currentThreadId).cotShow }); e.currentTarget.classList.toggle('on', next.cotShow); showToast(next.cotShow ? '已开启显示思维链' : '已关闭显示思维链'); });
         document.getElementById('ctdCotSaveBtn').addEventListener('click', () => { const ta = document.getElementById('ctdCotTextarea'); ta.blur(); updateThreadSettings(currentThreadId, { cotCustom: ta.value.trim() }); showToast('已保存思维链设置'); });
@@ -1599,7 +1589,7 @@
         const settings = getThreadSettings(currentThreadId), provider = getProviderMeta(settings.voiceProvider), region = settings.voiceMinimaxRegion || 'cn';
         const providerGridHtml = VOICE_PROVIDERS.map(p => `<button type="button" class="ctd-provider-pill ${p.id === provider.id ? 'active' : ''}" data-provider="${p.id}">${escapeHtml(p.label)}</button>`).join('');
         const regionHtml = provider.id === 'minimax' ? `<div class="ctd-region-bar"><button type="button" class="ctd-region-btn ${region === 'cn' ? 'active' : ''}" data-mm-region="cn">国内站</button><button type="button" class="ctd-region-btn ${region === 'intl' ? 'active' : ''}" data-mm-region="intl">国际站</button></div>` : '';
-        const groupIdHtml = provider.needGroupId ? `<div class="ctd-input-label">Group ID</div><input type="text" class="ctd-input-clean" id="ctdVoiceGroupInput" placeholder="输入 MiniMax Group ID" value="${escapeHtml(settings.voiceGroupId || '')}">` : '';
+        const groupIdHtml = provider.needGroupId ? `<div class="ctd-input-label">Group ID</div><input type="text" class="ctd-input-clean" id="ctdVoiceGroupInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入 MiniMax Group ID" value="${escapeHtml(settings.voiceGroupId || '')}">` : '';
         scrollEl.innerHTML = `
             <div class="ctd-card">
                 <div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">允许发送语音</div></div><div class="ctd-row-right"><button type="button" class="ctd-switch ${settings.voiceEnabled ? 'on' : ''}" id="ctdVoiceEnableSw" aria-label="允许发送语音"></button></div></div>
@@ -1611,16 +1601,16 @@
                 <div class="ctd-provider-grid">${providerGridHtml}</div>
                 ${regionHtml}
                 <div class="ctd-input-label">接口地址（支持修改为第三方中转）</div>
-                <input type="text" class="ctd-input-clean" id="ctdVoiceUrlInput" placeholder="https://..." value="${escapeHtml(settings.voiceApiUrl || '')}">
+                <input type="text" class="ctd-input-clean" id="ctdVoiceUrlInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="https://..." value="${escapeHtml(settings.voiceApiUrl || '')}">
                 <div class="ctd-input-label">API Key</div>
-                <input type="password" class="ctd-input-clean" id="ctdVoiceKeyInput" placeholder="输入 API Key" value="${escapeHtml(settings.voiceApiKey || '')}">
+                <input type="password" class="ctd-input-clean" id="ctdVoiceKeyInput" autocomplete="off" placeholder="输入 API Key" value="${escapeHtml(settings.voiceApiKey || '')}">
                 ${groupIdHtml}
                 <div class="ctd-input-label">模型名称</div>
-                <div class="ctd-inline-input-row"><input type="text" class="ctd-input-clean" id="ctdVoiceModelInput" placeholder="输入或拉取模型名" value="${escapeHtml(settings.voiceModel || '')}"><button type="button" class="ctd-fetch-btn" id="ctdVoiceFetchBtn">拉取</button></div>
+                <div class="ctd-inline-input-row"><input type="text" class="ctd-input-clean" id="ctdVoiceModelInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入或拉取模型名" value="${escapeHtml(settings.voiceModel || '')}"><button type="button" class="ctd-fetch-btn" id="ctdVoiceFetchBtn">拉取</button></div>
                 <div class="ctd-input-label">音色 ID</div>
-                <input type="text" class="ctd-input-clean" id="ctdVoiceIdInput" placeholder="${escapeHtml(provider.voicePlaceholder)}" value="${escapeHtml(settings.voiceVoiceId || '')}">
+                <input type="text" class="ctd-input-clean" id="ctdVoiceIdInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${escapeHtml(provider.voicePlaceholder)}" value="${escapeHtml(settings.voiceVoiceId || '')}">
                 <div class="ctd-input-label">语速</div>
-                <input type="text" class="ctd-input-clean" id="ctdVoiceSpeedInput" placeholder="1.0" value="${escapeHtml(settings.voiceSpeed || '1.0')}">
+                <input type="text" class="ctd-input-clean" id="ctdVoiceSpeedInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="1.0" value="${escapeHtml(settings.voiceSpeed || '1.0')}">
             </div>
             <button type="button" class="ctd-primary-btn" id="ctdVoiceSaveBtn">保存配置</button>
         `;
@@ -1690,7 +1680,7 @@
         const scrollEl = document.getElementById('ctdSearchScroll');
         if (!scrollEl || !currentThreadId) return;
         const realTimeOn = Boolean(getThreadSettings(currentThreadId).realTime);
-        scrollEl.innerHTML = `<div class="ctd-search-box"><span class="ctd-search-icon">${SVG_SEARCH}</span><input type="text" class="ctd-search-input" id="ctdSearchInput" placeholder="搜索聊天内容" value="${escapeHtml(searchKeyword)}"><button type="button" class="ctd-search-clear ${searchKeyword ? 'visible' : ''}" id="ctdSearchClear">${SVG_CLEAR}</button></div><div class="ctd-card"><div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">感知真实时间</div></div><div class="ctd-row-right"><button type="button" class="ctd-switch ${realTimeOn ? 'on' : ''}" id="ctdRealTimeSwitch" aria-label="感知真实时间"></button></div></div></div><div class="ctd-calendar-wrap" id="ctdCalendarSlot"></div><div id="ctdSearchResultSlot"></div>`;
+        scrollEl.innerHTML = `<div class="ctd-search-box"><span class="ctd-search-icon">${SVG_SEARCH}</span><input type="text" class="ctd-search-input" id="ctdSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索聊天内容" value="${escapeHtml(searchKeyword)}"><button type="button" class="ctd-search-clear ${searchKeyword ? 'visible' : ''}" id="ctdSearchClear">${SVG_CLEAR}</button></div><div class="ctd-card"><div class="ctd-row ctd-row-static"><div class="ctd-row-left"><div class="ctd-row-title">感知真实时间</div></div><div class="ctd-row-right"><button type="button" class="ctd-switch ${realTimeOn ? 'on' : ''}" id="ctdRealTimeSwitch" aria-label="感知真实时间"></button></div></div></div><div class="ctd-calendar-wrap" id="ctdCalendarSlot"></div><div id="ctdSearchResultSlot"></div>`;
         bindAllPressed(scrollEl);
         const inputEl = document.getElementById('ctdSearchInput'), clearBtn = document.getElementById('ctdSearchClear');
         inputEl.addEventListener('input', () => { searchKeyword = inputEl.value.trim(); clearBtn.classList.toggle('visible', Boolean(searchKeyword)); renderSearchBody(); });
@@ -1779,7 +1769,6 @@
         }));
     }
 
-    /* ---------------- 背景 / 导入 / 导出 / 清空 ---------------- */
     function pickChatBackground() {
         openNativeFilePicker('image/*', (file) => {
             const reader = new FileReader();
@@ -1837,7 +1826,30 @@
         if (msgBox) msgBox.innerHTML = '';
     }
 
-    /* ---------------- 事件拦截与观察器 ---------------- */
+    function syncActiveRoomIfChanged() {
+        if (!isRoomCurrentlyOpen()) {
+            if (lastAppliedRoomTid !== null) {
+                lastAppliedRoomTid = null;
+                currentThreadId = null;
+                clearRoomSkinClass();
+            }
+            return;
+        }
+        const liveTid = resolveActiveThreadId();
+        if (!liveTid) return;
+        if (liveTid !== lastAppliedRoomTid) {
+            lastAppliedRoomTid = liveTid;
+            syncRoomTitleAndBellUI();
+            syncRoomBackgroundUI();
+            syncRoomCustomAvatarsUI();
+            applyRoomThemeStyle(liveTid);
+        } else {
+            syncRoomTitleAndBellUI();
+            syncRoomCustomAvatarsUI();
+            syncRoomSkinClass(liveTid);
+        }
+    }
+
     function setupObserversAndHooks() {
         document.addEventListener('click', (e) => {
             if (e.target.closest('#ctRoomMoreBtn')) { e.preventDefault(); e.stopImmediatePropagation(); openDetails(resolveActiveThreadId()); return; }
@@ -1845,18 +1857,24 @@
                 const tid = resolveActiveThreadId();
                 if (tid && getThreadSettings(tid).blocked) { e.preventDefault(); e.stopImmediatePropagation(); showToast('已拉黑该联系人，请先解除拉黑'); return; }
             }
-            const row = e.target.closest('#app-chat .ct-flat-list > *');
-            if (row) {
-                const tid = row.dataset.threadId || row.dataset.id || '';
+            const entry = e.target.closest('#app-chat [data-thread-id], #app-chat [data-pinned-id]');
+            if (entry) {
+                const tid = entry.dataset.threadId || entry.dataset.pinnedId || '';
                 if (tid) currentThreadId = tid;
-                else {
-                    const nameEl = row.querySelector('.ct-chat-name, .ct-name'), rowName = nameEl ? nameEl.textContent.trim() : '', allSettings = getAllSettings();
-                    const found = getThreads().find(t => { const st = allSettings[t.id] || {}; return (t.name || '').trim() === rowName || (st.remark || '').trim() === rowName; });
-                    if (found) currentThreadId = found.id;
-                }
-                setTimeout(() => { syncRoomTitleAndBellUI(); syncRoomBackgroundUI(); syncRoomCustomAvatarsUI(); applyRoomThemeStyle(currentThreadId); }, 40);
+                setTimeout(syncActiveRoomIfChanged, 40);
             }
         }, true);
+
+        window.addEventListener('phone:chat-room-opened', (e) => {
+            const tid = (e && e.detail && e.detail.threadId) || resolveActiveThreadId();
+            if (tid) { currentThreadId = tid; lastAppliedRoomTid = null; syncActiveRoomIfChanged(); }
+        });
+        window.addEventListener('phone:chat-room-closed', () => {
+            currentThreadId = null;
+            lastAppliedRoomTid = null;
+            clearRoomSkinClass();
+            setTimeout(() => syncHomeListUI(), 60);
+        });
 
         const appChat = document.getElementById('app-chat');
         if (appChat) {
@@ -1864,14 +1882,18 @@
             new MutationObserver(() => {
                 if (syncQueued) return;
                 syncQueued = true;
-                requestAnimationFrame(() => { syncQueued = false; syncHomeListUI(); syncRoomTitleAndBellUI(); syncRoomCustomAvatarsUI(); syncRoomSkinClass(currentThreadId); });
+                requestAnimationFrame(() => { syncQueued = false; syncHomeListUI(); syncActiveRoomIfChanged(); });
             }).observe(appChat, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
         }
         const roomBackBtn = document.getElementById('ctRoomBackBtn');
-        if (roomBackBtn) roomBackBtn.addEventListener('click', () => { clearRoomSkinClass(); setTimeout(() => syncHomeListUI(), 60); });
+        if (roomBackBtn) roomBackBtn.addEventListener('click', () => {
+            currentThreadId = null;
+            lastAppliedRoomTid = null;
+            clearRoomSkinClass();
+            setTimeout(() => syncHomeListUI(), 60);
+        });
     }
 
-    /* ---------------- 对外接口 ---------------- */
     window.PhoneChatDetails = {
         open: openDetails,
         close: closeDetails,
@@ -1892,7 +1914,7 @@
         }
     };
 
-    function init() { setupKeyboardViewportFix(); setupObserversAndHooks(); loadAllUploadedFonts(); sortThreadsByPin(); syncRoomTitleAndBellUI(); syncRoomSkinClass(currentThreadId); }
+    function init() { setupKeyboardViewportFix(); setupObserversAndHooks(); loadAllUploadedFonts(); syncHomeListUI(); syncActiveRoomIfChanged(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 })();
