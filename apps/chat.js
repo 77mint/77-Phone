@@ -1,11 +1,8 @@
 /* =========================================================
    Chat 主页 & 聊天窗口 (apps/chat.js)
    - 100% 同步「档案」：所有联系人与群聊成员均严格来自 PhoneArchive
-   - 三重防穿透 + 每次从桌面打开自动回到 Chats（彻底修复误跳 Discover）
-   - 顶栏标题 Chats / Chats(未读数)，点标题直接回桌面；右上角 🔍 展开搜索 + 原生 <select>
-   - 会话左滑：置顶｜未读/已读｜不显示｜删除（黑白灰极简，translate3d 防卡顿）
-   - 置顶视图：1 人居中圆头像+气泡 (P1) / 2+ 人顶部横滑条 (P2) / 其余收成单张大白卡
-   - 长对话仅渲染最新 50 条钉在底部，上滑自动分批补加载防卡顿
+   - 修复：置顶卡片与会话行补齐 data-thread-id，进退房派发标准事件避免跨 Char 串台
+   - 暴露 PhoneChat.refreshHome 供详情页置顶/备注即时同步
    ========================================================= */
 
 (function () {
@@ -500,7 +497,7 @@
                     <div class="ct-room-footer" id="ctRoomFooter">
                         <div class="ct-room-input-bar">
                             <button class="ct-room-icon-btn" id="ctRoomPlusBtn" aria-label="更多"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="14" cy="14" r="11.5"/><line x1="14" y1="9" x2="14" y2="19"/><line x1="9" y1="14" x2="19" y2="14"/></svg></button>
-                            <input class="ct-room-input" id="ctRoomInput" placeholder="可按住 转文字" />
+                            <input class="ct-room-input" id="ctRoomInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="可按住 转文字" />
                             <button class="ct-hold-talk-btn" id="ctHoldTalkBtn">按住 说话</button>
                             <button class="ct-room-icon-btn" id="ctRoomVoiceBtn" aria-label="切换语音">${SVG_VOICE_CIRCLE}</button>
                             <button class="ct-room-icon-btn" id="ctRoomEmojiBtn" aria-label="表情">${SVG_EMOJI_CIRCLE}</button>
@@ -513,8 +510,8 @@
                         <div class="ct-vo-bottom"><div class="ct-vo-actions"><div class="ct-vo-pill left" id="ctVoCancelBtn">取消</div><div class="ct-vo-pill right" id="ctVoAltBtn"></div></div><div class="ct-vo-dome"></div></div>
                     </div>
                 </div>
-                <div class="ct-modal-mask" id="ctAddContactModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title">添加联系人</div><button class="ct-modal-close" data-close-modal="ctAddContactModal">×</button></div><input class="ct-modal-input" id="ctAddSearchInput" placeholder="搜索档案里的角色名字..." /><div class="ct-modal-list" id="ctAddContactList"></div></div></div>
-                <div class="ct-modal-mask" id="ctGroupModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title">发起群聊</div><button class="ct-modal-close" data-close-modal="ctGroupModal">×</button></div><input class="ct-modal-input" id="ctGroupNameInput" placeholder="群聊名称（选填）" /><input class="ct-modal-input" id="ctGroupSearchInput" placeholder="搜索要拉进群的角色..." /><div class="ct-modal-list" id="ctGroupPickList"></div><button class="ct-primary-btn" id="ctCreateGroupBtn">发起群聊</button></div></div>
+                <div class="ct-modal-mask" id="ctAddContactModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title">添加联系人</div><button class="ct-modal-close" data-close-modal="ctAddContactModal">×</button></div><input class="ct-modal-input" id="ctAddSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索档案里的角色名字..." /><div class="ct-modal-list" id="ctAddContactList"></div></div></div>
+                <div class="ct-modal-mask" id="ctGroupModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title">发起群聊</div><button class="ct-modal-close" data-close-modal="ctGroupModal">×</button></div><input class="ct-modal-input" id="ctGroupNameInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="群聊名称（选填）" /><input class="ct-modal-input" id="ctGroupSearchInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索要拉进群的角色..." /><div class="ct-modal-list" id="ctGroupPickList"></div><button class="ct-primary-btn" id="ctCreateGroupBtn">发起群聊</button></div></div>
                 <div class="ct-modal-mask" id="ctProfileModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title">详细资料</div><button class="ct-modal-close" data-close-modal="ctProfileModal">×</button></div><div id="ctProfileContent"></div></div></div>
                 <div class="ct-modal-mask" id="ctThreadActionModal"><div class="ct-modal"><div class="ct-modal-head"><div class="ct-modal-title" id="ctThreadActionTitle">聊天操作</div><button class="ct-modal-close" data-close-modal="ctThreadActionModal">×</button></div><div id="ctThreadActionBody"></div></div></div>
                 <div class="ct-toast" id="ctToast"></div>
@@ -745,7 +742,9 @@
             const inp = document.getElementById('ctRoomInput'); if (inp) inp.blur();
             stopPlayingVoiceUI(); resetRoomViewport(); pendingQuote = null; expandedCotIds.clear(); renderQuoteBar();
             document.getElementById('ctRoomView').classList.remove('open');
-            currentThreadId = null; currentRoomBaseTitle = ''; renderMessagesTab();
+            currentThreadId = null; currentRoomBaseTitle = '';
+            window.dispatchEvent(new CustomEvent('phone:chat-room-closed'));
+            renderMessagesTab();
         });
 
         const roomMsgs = document.getElementById('ctRoomMessages');
@@ -807,7 +806,10 @@
         window.addEventListener('phone:chat-account-changed', () => {
             userAvatarCache = {}; expandedCotIds.clear();
             const room = document.getElementById('ctRoomView');
-            if (room && room.classList.contains('open')) { room.classList.remove('open'); currentThreadId = null; currentRoomBaseTitle = ''; }
+            if (room && room.classList.contains('open')) {
+                room.classList.remove('open'); currentThreadId = null; currentRoomBaseTitle = '';
+                window.dispatchEvent(new CustomEvent('phone:chat-room-closed'));
+            }
             syncTopButtonsVisibility(); if (activeTab !== 'me') renderActiveTab();
         });
     }
@@ -944,12 +946,14 @@
     function renderMessagesListBody(container) {
         if (!container) return;
         openSwipeRow = null;
-        const pov = getActivePov(), chars = getArchiveChars();
+        const pov = getActivePov(), chars = getArchiveChars(), settingsMap = getThreadSettingsMap();
         let threads = pov.isChar ? getCharPovThreads(pov.charId) : getThreads().filter(t => !isThreadHidden(t.id));
         const getMeta = (t) => {
             const isGroup = t.type === 'group', isUserTarget = t.type === 'dm-user';
             const charObj = (!isGroup && !isUserTarget) ? chars.find(c => c.id === t.charId) : null;
-            const displayName = isUserTarget ? (t.name || '我') : (charObj ? getCharDisplayName(charObj) : (t.name || '未命名聊天'));
+            const remark = !pov.isChar && settingsMap[t.id] && settingsMap[t.id].remark ? settingsMap[t.id].remark : '';
+            const baseName = isUserTarget ? (t.name || '我') : (charObj ? getCharDisplayName(charObj) : (t.name || '未命名聊天'));
+            const displayName = remark || baseName;
             return { isGroup, isUserTarget, charObj, displayName };
         };
 
@@ -962,12 +966,12 @@
         if (pinnedList.length === 1) {
             const t = pinnedList[0], m = getMeta(t);
             const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-hero-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-hero-ava');
-            pinnedHtml = `<div class="ct-pin-hero" data-pinned-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${av}<div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div></div>`;
+            pinnedHtml = `<div class="ct-pin-hero" data-pinned-id="${escapeHtml(t.id)}" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-bubble">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${av}<div class="ct-pin-hero-name">${escapeHtml(m.displayName)}</div></div>`;
         } else if (pinnedList.length >= 2) {
             pinnedHtml = '<div class="ct-pin-strip">' + pinnedList.map(t => {
                 const m = getMeta(t);
                 const av = m.isUserTarget ? renderUserAvatarHtml(m.displayName, 'ct-pin-item-ava') : renderAvatarHtml(m.charObj, m.isGroup, 'ct-pin-item-ava');
-                return `<div class="ct-pin-item" data-pinned-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>${av}<div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div></div>`;
+                return `<div class="ct-pin-item" data-pinned-id="${escapeHtml(t.id)}" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-pin-mini-bubble">${escapeHtml(t.lastMsg || '...')}</div>${av}<div class="ct-pin-item-name">${escapeHtml(m.displayName)}</div></div>`;
             }).join('') + '</div>';
         }
 
@@ -981,7 +985,7 @@
                 const unread = Math.max(0, Number(t.unread) || 0);
                 const unreadHtml = unread > 0 ? `<span class="ct-row-unread">${unread > 99 ? '99+' : unread}</span>` : '';
                 const unreadLabel = unread > 0 ? '已读' : '未读';
-                return `<div class="ct-swipe-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-swipe-actions"><button type="button" class="ct-swipe-act is-pin" data-act="pin">置顶</button><button type="button" class="ct-swipe-act is-unread" data-act="unread">${unreadLabel}</button><button type="button" class="ct-swipe-act is-hide" data-act="hide">不显示</button><button type="button" class="ct-swipe-act is-del" data-act="delete">删除</button></div><div class="ct-row ct-thread-row ct-swipe-content">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-bottom"><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${unreadHtml}</div></div></div></div>`;
+                return `<div class="ct-swipe-row" data-thread-id="${escapeHtml(t.id)}" data-thread-name="${escapeHtml(m.displayName)}"><div class="ct-swipe-actions"><button type="button" class="ct-swipe-act is-pin" data-act="pin">置顶</button><button type="button" class="ct-swipe-act is-unread" data-act="unread">${unreadLabel}</button><button type="button" class="ct-swipe-act is-hide" data-act="hide">不显示</button><button type="button" class="ct-swipe-act is-del" data-act="delete">删除</button></div><div class="ct-row ct-thread-row ct-swipe-content" data-thread-id="${escapeHtml(t.id)}">${av}<div class="ct-row-main"><div class="ct-row-top"><div class="ct-row-name">${escapeHtml(m.displayName)}</div><div class="ct-row-time">${escapeHtml(t.lastTime || '')}</div></div><div class="ct-row-bottom"><div class="ct-row-sub">${escapeHtml(t.lastMsg || '点击开始聊天')}</div>${unreadHtml}</div></div></div></div>`;
             }).join('') + '</div>';
         }
 
@@ -996,7 +1000,7 @@
         const scroll = document.getElementById('ctMainScroll');
         if (!scroll) return;
         const searchBarHtml = searchOpen
-            ? `<div class="ct-search-bar is-inline-open"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctThreadSearch" placeholder="搜索聊天" value="${escapeHtml(searchKeyword)}" /></div><button type="button" class="ct-search-cancel" id="ctSearchCancelBtn">取消</button></div>`
+            ? `<div class="ct-search-bar is-inline-open"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctThreadSearch" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索聊天" value="${escapeHtml(searchKeyword)}" /></div><button type="button" class="ct-search-cancel" id="ctSearchCancelBtn">取消</button></div>`
             : '';
         scroll.innerHTML = `${searchBarHtml}<div id="ctMsgListBody"></div>`;
         const body = document.getElementById('ctMsgListBody');
@@ -1043,6 +1047,7 @@
         if (moreBtn) moreBtn.style.visibility = pov.isChar ? 'hidden' : '';
         resetRoomViewport(); document.getElementById('ctRoomView').classList.add('open');
         renderRoomMessages(); syncRoomViewport(); scrollRoomToBottom(true);
+        window.dispatchEvent(new CustomEvent('phone:chat-room-opened', { detail: { threadId } }));
     }
 
     function stopPlayingVoiceUI() {
@@ -1213,7 +1218,7 @@
                     rows.push(`<div class="ct-row"><div class="ct-avatar">${escapeHtml(nm.slice(0, 1))}</div><div class="ct-row-main"><div class="ct-row-name">${escapeHtml(nm)}</div></div></div>`);
                 }
             });
-            scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctContactSearch" placeholder="搜索联系人" value="${escapeHtml(contactKeyword)}" /></div></div>${rows.length ? '<div class="ct-flat-list">' + rows.join('') + '</div>' : '<div class="ct-empty">暂无匹配的联系人</div>'}`;
+            scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctContactSearch" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索联系人" value="${escapeHtml(contactKeyword)}" /></div></div>${rows.length ? '<div class="ct-flat-list">' + rows.join('') + '</div>' : '<div class="ct-empty">暂无匹配的联系人</div>'}`;
             hydrateUserAvatars(scroll);
             const input = document.getElementById('ctContactSearch');
             input.addEventListener('input', (e) => { contactKeyword = e.target.value.trim().toLowerCase(); renderContactsTab(); const a = document.getElementById('ctContactSearch'); if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } });
@@ -1223,7 +1228,7 @@
         const chars = getArchiveChars(), addedIds = getContactIds();
         const list = chars.filter(c => addedIds.includes(c.id)).filter(c => !contactKeyword || getCharDisplayName(c).toLowerCase().includes(contactKeyword));
         const bodyHtml = list.length === 0 ? '<div class="ct-empty">暂无匹配的联系人</div>' : '<div class="ct-flat-list">' + list.map(c => `<div class="ct-row" data-contact-id="${escapeHtml(c.id)}">${renderAvatarHtml(c, false)}<div class="ct-row-main"><div class="ct-row-name">${escapeHtml(getCharDisplayName(c))}</div></div></div>`).join('') + '</div>';
-        scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctContactSearch" placeholder="搜索联系人" value="${escapeHtml(contactKeyword)}" /></div></div>${bodyHtml}`;
+        scroll.innerHTML = `<div class="ct-search-bar"><div class="ct-search-wrap"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input class="ct-search-input" id="ctContactSearch" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="搜索联系人" value="${escapeHtml(contactKeyword)}" /></div></div>${bodyHtml}`;
         const input = document.getElementById('ctContactSearch');
         input.addEventListener('input', (e) => { contactKeyword = e.target.value.trim().toLowerCase(); renderContactsTab(); const a = document.getElementById('ctContactSearch'); if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } });
         scroll.querySelectorAll('.ct-row[data-contact-id]').forEach(row => row.addEventListener('click', () => { const c = chars.find(item => item.id === row.dataset.contactId); if (c) openProfileModal(c); }));
@@ -1306,7 +1311,7 @@
         getThreads: getThreads, getContactIds: getContactIds,
         getCurrentThreadId: () => currentThreadId,
         setTyping: setThreadTyping, isTyping: isThreadTyping,
-        refreshMessages: renderRoomMessages, syncTitle: syncTopTitle
+        refreshMessages: renderRoomMessages, refreshHome: renderMessagesTab, syncTitle: syncTopTitle
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
