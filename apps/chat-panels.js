@@ -84,6 +84,21 @@
       ' .ctp-map-road-sm{stroke:#2b2f3a}.ctp-map-road-lg{stroke:#14161b}.ctp-map-road-main{stroke:#393e4c}.ctp-map-halo{background:rgba(255,69,58,.28)}' +
       ' .ctp-gift-modal{background:#18181b;color:#f5f5f7}.ctp-gift-inp{background:#242429;color:#f5f5f7}' +
       ' .ctp-gift-btn.is-cancel{background:#25252b;color:#f5f5f7}.ctp-gift-detail-item{color:#f5f5f7}';
+    var defaultSkinShield =
+      'body.ct-skin-default #ctpCardMask{background:rgba(0,0,0,.22)!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-sheet-panel{background:#ffffff!important;color:#1c1c1e!important;border-top:none!important;box-shadow:0 -10px 32px rgba(0,0,0,.10)!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-sheet-grabber{background:rgba(0,0,0,.14)!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-sheet-title,body.ct-skin-default #ctpCardMask .ctp-pick-title,body.ct-skin-default #ctpCardMask .ctp-pick-av{color:#1c1c1e!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-sheet-close{background:#f2f2f7!important;color:#3a3a3c!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-pick-row{background:#fafafa!important;color:#1c1c1e!important;border-color:rgba(0,0,0,.04)!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-pick-av{background:#ebebed!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-pick-sub,body.ct-skin-default #ctpCardMask .ctp-empty-card{color:#8e8e93!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-empty-card{background:#fafafa!important}' +
+      'body.ct-skin-default #ctpCardMask .ctp-pick-pill{background:#1c1c1e!important;color:#ffffff!important}' +
+      'body.ct-skin-default .ctp-gift-modal{background:#ffffff!important;color:#1c1c1e!important}' +
+      'body.ct-skin-default .ctp-gift-inp{background:#f2f2f7!important;color:#1c1c1e!important}' +
+      'body.ct-skin-default .ctp-gift-btn.is-cancel{background:#f2f2f7!important;color:#1c1c1e!important}' +
+      'body.ct-skin-default .ctp-gift-detail-item{color:#1c1c1e!important}';
     var st = document.createElement('style');
     st.id = 'ctpGiftExtraStyle';
     st.textContent =
@@ -100,7 +115,7 @@
       '#ctpCardMask .ctp-sheet-body{display:flex;flex-direction:column;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 2px 4px}' +
       '#ctpCardMask .ctp-pick-row{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:18px;border:1px solid rgba(0,0,0,.05);background:#f5f5f7;color:#111;box-sizing:border-box;transition:transform .18s cubic-bezier(.32,.72,0,1),opacity .16s ease}' +
       '#ctpCardMask .ctp-pick-row.is-pressed{transform:scale(.97);opacity:.84}' +
-      '#ctpCardMask .ctp-pick-av{width:44px;height:44px;border-radius:13px;overflow:hidden;flex-shrink:0;background:#e5e5ea;color:#111;display:flex;align-items:center;justify-content:center;font-size:calc(var(--app-font-size,15px) + 1px);font-weight:700}' +
+      '#ctpCardMask .ctp-pick-av{width:44px;height:44px;border-radius:50%;overflow:hidden;flex-shrink:0;background:#e5e5ea;color:#111;display:flex;align-items:center;justify-content:center;font-size:calc(var(--app-font-size,15px) + 1px);font-weight:700}' +
       '#ctpCardMask .ctp-pick-av img{width:100%;height:100%;object-fit:cover;display:block}' +
       '#ctpCardMask .ctp-pick-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}' +
       '#ctpCardMask .ctp-pick-title{font-size:var(--app-font-size,15px);font-weight:600;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -117,10 +132,9 @@
       '.ctp-map-halo{position:absolute;bottom:-5px;width:34px;height:16px;border-radius:50%;background:rgba(255,59,48,.22)}' +
       '.ctp-map-shadow{position:absolute;bottom:-1px;width:12px;height:5px;border-radius:50%;background:rgba(0,0,0,.24);filter:blur(1.5px)}' +
       '.ctp-map-pin-drop{position:relative;z-index:2;display:flex;filter:drop-shadow(0 3px 6px rgba(255,59,48,.34))}' +
-      '.ctp-gift-mask{position:absolute;inset:0;z-index:66;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .24s cubic-bezier(.32,.72,0,1)}' +
-      '.ctp-gift-mask.open{opacity:1;pointer-events:auto}' +
-      '.ctp-gift-modal{width:100%;max-width:312px;border-radius:24px;overflow:hidden;background:#fff;color:#111;box-shadow:0 22px 48px rgba(0,0,0,.24);font-family:var(--app-font,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif);transform:translateY(14px) scale(.92);transition:transform .3s cubic-bezier(.34,1.38,.64,1)}' +
-      '.ctp-gift-mask.open .ctp-gift-modal{transform:translateY(0) scale(1)}' +
+      '.ctp-gift-mask{display:none;position:absolute;inset:0;z-index:66;background:rgba(0,0,0,.38);align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 72px) 20px 20px;box-sizing:border-box}' +
+      '.ctp-gift-mask.open{display:flex;pointer-events:auto}' +
+      '.ctp-gift-modal{width:100%;max-width:312px;border-radius:24px;overflow:hidden;background:#fff;color:#111;box-shadow:0 22px 48px rgba(0,0,0,.24);font-family:var(--app-font,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif)}' +
       '.ctp-gift-banner{position:relative;padding:22px 18px 16px;background-color:#16468a;background-image:radial-gradient(1.4px 1.4px at 14% 24%,rgba(255,255,255,.85) 0,transparent 100%),linear-gradient(160deg,#1b4f99 0%,#144080 58%,#10366e 100%);color:#f4dfb4;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}' +
       '.ctp-gift-banner-bow{color:#ebd3a3;display:flex;align-items:center;justify-content:center}' +
       '.ctp-gift-banner-title{font-size:calc(var(--app-font-size,15px) + 2px);font-weight:700;color:#f4dfb4;line-height:1.3;word-break:break-word}' +
@@ -136,11 +150,13 @@
       '.ctp-gift-detail-meta{font-size:calc(var(--app-font-size,15px) - 3px);color:#8e8e93}' +
       darkRules.replace(/(^|\s)([.#])/g, '$1html[data-theme="dark"] $2') +
       '@media (prefers-color-scheme: dark){' +
-      darkRules.replace(/(^|\s)([.#])/g, '$1html:not([data-theme="light"]) $2') + '}';
+      darkRules.replace(/(^|\s)([.#])/g, '$1html:not([data-theme="light"]) $2') + '}' +
+      defaultSkinShield;
     document.head.appendChild(st);
   }
 
   function applyWechatSmileIcon() {
+    if (document.body && document.body.classList.contains('ct-skin-default')) return;
     var voiceBtn = document.getElementById('ctRoomVoiceBtn'), sendBtn = document.getElementById('ctRoomSendBtn'), plusBtn = document.getElementById('ctRoomPlusBtn');
     var emojiBtn = document.getElementById('ctRoomEmojiBtn') ||
       (voiceBtn && voiceBtn.nextElementSibling && voiceBtn.nextElementSibling.classList && voiceBtn.nextElementSibling.classList.contains('ct-room-icon-btn') ? voiceBtn.nextElementSibling : null) ||
@@ -194,10 +210,18 @@
 
   function bindPressFeedback(container, selector) {
     if (!container) return;
-    var activeEl = null;
+    var activeEl = null, sx = 0, sy = 0;
     function clear() { if (activeEl) { activeEl.classList.remove('is-pressed'); activeEl = null; } }
-    container.addEventListener('touchstart', function (e) { var el = e.target.closest(selector); clear(); if (el) { activeEl = el; el.classList.add('is-pressed'); } }, { passive: true });
-    container.addEventListener('touchmove', clear, { passive: true });
+    container.addEventListener('touchstart', function (e) {
+      var el = e.target.closest(selector); clear();
+      var t = e.touches && e.touches[0];
+      if (el && t) { activeEl = el; sx = t.clientX; sy = t.clientY; el.classList.add('is-pressed'); }
+    }, { passive: true });
+    container.addEventListener('touchmove', function (e) {
+      if (!activeEl) return;
+      var t = e.touches && e.touches[0];
+      if (t && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) clear();
+    }, { passive: true });
     container.addEventListener('touchend', clear, { passive: true });
     container.addEventListener('touchcancel', clear, { passive: true });
     container.addEventListener('mousedown', function (e) { var el = e.target.closest(selector); clear(); if (el) { activeEl = el; el.classList.add('is-pressed'); } });
@@ -221,11 +245,11 @@
   }
 
   function resolveCurrentThreadId() {
-    if (activeThreadId) return activeThreadId;
     if (window.PhoneChat && typeof window.PhoneChat.getCurrentThreadId === 'function') {
       var cid = window.PhoneChat.getCurrentThreadId();
       if (cid) { activeThreadId = cid; return cid; }
     }
+    if (activeThreadId) return activeThreadId;
     var box = document.getElementById('ctRoomMessages'), fg = box && box.querySelector('.ct-msg-group[data-msg-id]'), mid = fg ? fg.getAttribute('data-msg-id') : '';
     var threads = loadJSON(STORAGE_THREADS_KEY, []);
     if (mid) {
@@ -272,7 +296,11 @@
       msgObj.sender = msgObj.sender || 'me'; msgObj.time = msgObj.time || nowTime;
       var msgs = loadJSON(STORAGE_MSGS_PREFIX + tid, []); msgs.push(msgObj); saveJSON(STORAGE_MSGS_PREFIX + tid, msgs);
       var threads = loadJSON(STORAGE_THREADS_KEY, []), idx = threads.findIndex(function (t) { return t.id === tid; });
-      if (idx !== -1) { threads[idx].lastMsg = previewText || msgObj.text || ''; threads[idx].lastTime = nowTime; saveJSON(STORAGE_THREADS_KEY, threads); }
+      if (idx !== -1) {
+        threads[idx].lastMsg = previewText || msgObj.text || ''; threads[idx].lastTime = nowTime;
+        saveJSON(STORAGE_THREADS_KEY, threads);
+        if (window.PhoneChat && typeof window.PhoneChat.refreshHome === 'function') window.PhoneChat.refreshHome();
+      }
       var box = document.getElementById('ctRoomMessages'); if (!box) return;
       var empty = box.querySelector('.ct-empty'); if (empty) empty.remove();
       var myAvInner = cachedMyAvatar ? ('<img src="' + escapeHtml(cachedMyAvatar) + '" alt="">') : '我';
@@ -653,13 +681,14 @@
       '<div class="ctp-drawer-dots"><span class="ctp-drawer-dot active" id="ctpDot0"></span><span class="ctp-drawer-dot" id="ctpDot1"></span></div>';
     room.appendChild(drawer);
 
+    var inpAttrs = ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
     var extra = document.createElement('div');
     extra.innerHTML =
       '<input type="file" id="ctpPhotoInput" accept="image/*" multiple style="display:none;"><input type="file" id="ctpFileInput" style="display:none;">' +
-      '<div class="ctp-sheet-mask" id="ctpAsk9Mask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">' + SVG_ASK9_TILE + '<span>问小九</span><span class="ctp-sheet-badge">仅自己可见</span></div><button class="ctp-sheet-close" id="ctpAsk9Close" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><div class="ctp-chip-row"><button class="ctp-chip-btn" data-ask9-q="帮我简单总结一下刚才的聊天内容" type="button">总结刚才聊天</button><button class="ctp-chip-btn" data-ask9-q="帮我想一句自然高情商的回复" type="button">帮我想回复</button><button class="ctp-chip-btn" data-ask9-q="分析一下对方现在大概是什么心情" type="button">分析对方心情</button></div><textarea class="ctp-sheet-ta" id="ctpAsk9Inp" placeholder="问水小九任何问题（默认仅自己可见）..."></textarea><button class="ctp-sheet-btn is-primary" id="ctpAsk9Submit" type="button">提问水小九</button><div class="ctp-ask9-ans" id="ctpAsk9AnsBox" style="display:none;"></div><div class="ctp-sheet-actions" id="ctpAsk9AfterBtns" style="display:none;"><button class="ctp-sheet-btn" id="ctpAsk9FillBtn" type="button">填入输入框</button><button class="ctp-sheet-btn is-primary" id="ctpAsk9SendBtn" type="button">发卡片到聊天</button></div></div></div></div>' +
-      '<div class="ctp-sheet-mask" id="ctpLocMask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">发送位置</div><button class="ctp-sheet-close" id="ctpLocClose" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><button class="ctp-sheet-btn" id="ctpLocGeoBtn" type="button">' + SVG_CROSSHAIR + '<span>获取当前真实定位</span></button><input class="ctp-sheet-inp" id="ctpLocTitleInp" placeholder="地点名称（如：三里屯太古里）"><input class="ctp-sheet-inp" id="ctpLocAddrInp" placeholder="详细地址（选填）"><button class="ctp-sheet-btn is-primary" id="ctpLocSendBtn" type="button">发送位置</button></div></div></div>' +
-      '<div class="ctp-sheet-mask" id="ctpFavMask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">我的收藏</div><button class="ctp-sheet-close" id="ctpFavClose" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><div id="ctpFavList" style="display:flex;flex-direction:column;gap:8px;"></div><input class="ctp-sheet-inp" id="ctpFavNewInp" placeholder="记录一条新收藏并发送..."><button class="ctp-sheet-btn is-primary" id="ctpFavAddSendBtn" type="button">保存并发送</button></div></div></div>' +
-      '<div class="ctp-gift-mask" id="ctpGiftSendMask"><div class="ctp-gift-modal"><div class="ctp-gift-banner"><div class="ctp-gift-banner-bow">' + SVG_GIFT_BOW + '</div><div class="ctp-gift-banner-title" id="ctpGiftPreviewTitle">送你一份心意</div><div class="ctp-gift-banner-sub">微信礼物</div></div><div class="ctp-gift-form"><div><div class="ctp-gift-field-label">祝福语</div><input class="ctp-gift-inp" id="ctpGiftTitleInp" maxlength="20" placeholder="送你一份心意"></div><div><div class="ctp-gift-field-label">礼物内容（选填）</div><input class="ctp-gift-inp" id="ctpGiftItemInp" maxlength="30" placeholder="如：一束蓝玫瑰、限定手办"></div></div><div class="ctp-gift-actions"><button class="ctp-gift-btn is-cancel" id="ctpGiftCancelBtn" type="button">取消</button><button class="ctp-gift-btn is-send" id="ctpGiftSendBtn" type="button">送出礼物</button></div></div></div>' +
+      '<div class="ctp-sheet-mask" id="ctpAsk9Mask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">' + SVG_ASK9_TILE + '<span>问小九</span><span class="ctp-sheet-badge">仅自己可见</span></div><button class="ctp-sheet-close" id="ctpAsk9Close" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><div class="ctp-chip-row"><button class="ctp-chip-btn" data-ask9-q="帮我简单总结一下刚才的聊天内容" type="button">总结刚才聊天</button><button class="ctp-chip-btn" data-ask9-q="帮我想一句自然高情商的回复" type="button">帮我想回复</button><button class="ctp-chip-btn" data-ask9-q="分析一下对方现在大概是什么心情" type="button">分析对方心情</button></div><textarea class="ctp-sheet-ta" id="ctpAsk9Inp"' + inpAttrs + ' placeholder="问水小九任何问题（默认仅自己可见）..."></textarea><button class="ctp-sheet-btn is-primary" id="ctpAsk9Submit" type="button">提问水小九</button><div class="ctp-ask9-ans" id="ctpAsk9AnsBox" style="display:none;"></div><div class="ctp-sheet-actions" id="ctpAsk9AfterBtns" style="display:none;"><button class="ctp-sheet-btn" id="ctpAsk9FillBtn" type="button">填入输入框</button><button class="ctp-sheet-btn is-primary" id="ctpAsk9SendBtn" type="button">发卡片到聊天</button></div></div></div></div>' +
+      '<div class="ctp-sheet-mask" id="ctpLocMask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">发送位置</div><button class="ctp-sheet-close" id="ctpLocClose" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><button class="ctp-sheet-btn" id="ctpLocGeoBtn" type="button">' + SVG_CROSSHAIR + '<span>获取当前真实定位</span></button><input class="ctp-sheet-inp" id="ctpLocTitleInp"' + inpAttrs + ' placeholder="地点名称（如：三里屯太古里）"><input class="ctp-sheet-inp" id="ctpLocAddrInp"' + inpAttrs + ' placeholder="详细地址（选填）"><button class="ctp-sheet-btn is-primary" id="ctpLocSendBtn" type="button">发送位置</button></div></div></div>' +
+      '<div class="ctp-sheet-mask" id="ctpFavMask"><div class="ctp-sheet-panel"><div class="ctp-sheet-grabber"></div><div class="ctp-sheet-head"><div class="ctp-sheet-title">我的收藏</div><button class="ctp-sheet-close" id="ctpFavClose" type="button" aria-label="关闭">' + SVG_CLOSE_X + '</button></div><div class="ctp-sheet-body"><div id="ctpFavList" style="display:flex;flex-direction:column;gap:8px;"></div><input class="ctp-sheet-inp" id="ctpFavNewInp"' + inpAttrs + ' placeholder="记录一条新收藏并发送..."><button class="ctp-sheet-btn is-primary" id="ctpFavAddSendBtn" type="button">保存并发送</button></div></div></div>' +
+      '<div class="ctp-gift-mask" id="ctpGiftSendMask"><div class="ctp-gift-modal"><div class="ctp-gift-banner"><div class="ctp-gift-banner-bow">' + SVG_GIFT_BOW + '</div><div class="ctp-gift-banner-title" id="ctpGiftPreviewTitle">送你一份心意</div><div class="ctp-gift-banner-sub">微信礼物</div></div><div class="ctp-gift-form"><div><div class="ctp-gift-field-label">祝福语</div><input class="ctp-gift-inp" id="ctpGiftTitleInp" maxlength="20"' + inpAttrs + ' placeholder="送你一份心意"></div><div><div class="ctp-gift-field-label">礼物内容（选填）</div><input class="ctp-gift-inp" id="ctpGiftItemInp" maxlength="30"' + inpAttrs + ' placeholder="如：一束蓝玫瑰、限定手办"></div></div><div class="ctp-gift-actions"><button class="ctp-gift-btn is-cancel" id="ctpGiftCancelBtn" type="button">取消</button><button class="ctp-gift-btn is-send" id="ctpGiftSendBtn" type="button">送出礼物</button></div></div></div>' +
       '<div class="ctp-gift-mask" id="ctpGiftDetailMask"><div class="ctp-gift-modal"><div class="ctp-gift-banner"><div class="ctp-gift-banner-bow">' + SVG_GIFT_BOW + '</div><div class="ctp-gift-banner-title" id="ctpGiftDetailTitle">送你一份心意</div><div class="ctp-gift-banner-sub" id="ctpGiftDetailSub">礼物</div></div><div class="ctp-gift-detail-body"><div class="ctp-gift-detail-item" id="ctpGiftDetailItem"></div><div class="ctp-gift-detail-meta" id="ctpGiftDetailMeta"></div></div><div class="ctp-gift-actions"><button class="ctp-gift-btn is-cancel" id="ctpGiftDetailCloseBtn" type="button">关闭</button><button class="ctp-gift-btn is-send" id="ctpGiftClaimBtn" type="button" style="display:none;">收下礼物</button></div></div></div>' +
       '<div class="ctp-tr-page" id="ctpTrPage"><div class="ctp-tr-nav"><button class="ctp-tr-back" id="ctpTrBack" aria-label="返回"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button></div><div class="ctp-tr-peer"><div class="ctp-tr-peer-text"><div class="ctp-tr-peer-name" id="ctpTrPeerName"></div><div class="ctp-tr-peer-id" id="ctpTrPeerId"></div></div><div class="ctp-tr-peer-av" id="ctpTrPeerAv"></div></div><div class="ctp-tr-card"><div class="ctp-tr-card-label">转账金额</div><div class="ctp-tr-amt-row"><span class="ctp-tr-yen">¥</span><span class="ctp-tr-val" id="ctpTrVal"></span><span class="ctp-tr-cursor"></span></div><button class="ctp-tr-note-btn" id="ctpTrNoteBtn">添加转账说明</button></div><div class="ctp-keypad" id="ctpKeypad"><button class="ctp-key" data-key="1">1</button><button class="ctp-key" data-key="2">2</button><button class="ctp-key" data-key="3">3</button><button class="ctp-key" data-key="del" aria-label="删除">' + SVG_BACKSPACE + '</button><button class="ctp-key" data-key="4">4</button><button class="ctp-key" data-key="5">5</button><button class="ctp-key" data-key="6">6</button><button class="ctp-key" data-key="7">7</button><button class="ctp-key" data-key="8">8</button><button class="ctp-key" data-key="9">9</button><button class="ctp-key ctp-key-zero" data-key="0">0</button><button class="ctp-key" data-key=".">.</button><button class="ctp-key ctp-key-submit disabled" id="ctpTrSubmit">转账</button></div></div>' +
       '<div class="ctp-pay-hud" id="ctpPayHud"><div class="ctp-pay-hud-box"><svg width="36" height="36" viewBox="0 0 24 24" fill="rgba(255,255,255,0.85)"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.5 1.3 4.8 3.5 6.3L4.5 21l3.6-1.8c1.2.4 2.5.6 3.9.6 5.5 0 10-3.8 10-8.5S17.5 3 12 3zm4.6 6.4l-5.3 5.3-3-3 1.2-1.2 1.8 1.8 4.1-4.1 1.2 1.2z"/></svg><div class="ctp-pay-hud-txt">微信支付</div><div class="ctp-pay-dots"><span></span><span></span><span></span></div></div></div>' +
@@ -667,7 +696,7 @@
       '<div class="ctp-pay-mask" id="ctpPayMask"><div class="ctp-pay-sheet"><div class="ctp-pay-head"><button class="ctp-pay-close" id="ctpPayClose" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button><div class="ctp-pay-title-wrap"><div class="ctp-pay-title">选择付款方式</div><div class="ctp-pay-sub" id="ctpPaySub"></div></div><div class="ctp-pay-combo">组合支付</div></div><div class="ctp-pay-row" id="ctpPayWalletRow"><div class="ctp-pay-row-left"><div class="ctp-pay-coin">¥</div><div><div class="ctp-pay-name" id="ctpPayWalletName">零钱</div><div class="ctp-pay-desc" id="ctpPayWalletDesc"></div></div></div><div class="ctp-pay-tick" id="ctpPayWalletTick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div></div><div class="ctp-pay-sec-label">银行卡</div><div class="ctp-pay-row" id="ctpPayBankRow"><div class="ctp-pay-row-left"><div class="ctp-pay-card-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div><div><div class="ctp-pay-name">招商银行储蓄卡 (8888)</div><div class="ctp-pay-desc">单日限额 ¥50000</div></div></div><div class="ctp-pay-tick" id="ctpPayBankTick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div></div><div class="ctp-pay-legal">本服务由小手机本地模拟提供</div></div></div>' +
       '<div class="ctp-done-page" id="ctpDonePage"><div class="ctp-done-badge"><span class="ctp-done-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span><span>支付成功</span></div><div class="ctp-done-to" id="ctpDoneTo"></div><div class="ctp-done-amt" id="ctpDoneAmt"></div><div class="ctp-done-row"><span>付款方式</span><span id="ctpDoneMethod"></span></div><button class="ctp-done-btn" id="ctpDoneBtn">完成</button></div>' +
       '<div class="ctp-tr-detail" id="ctpTrDetailPage"><div class="ctp-tr-nav"><button class="ctp-tr-back" id="ctpTrDetailBack" aria-label="返回"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button></div><div class="ctp-tr-detail-body"><div class="ctp-tr-detail-icon" id="ctpTrDetailIcon"></div><div class="ctp-tr-detail-state" id="ctpTrDetailState"></div><div class="ctp-tr-detail-amt" id="ctpTrDetailAmt"></div><div class="ctp-tr-detail-note" id="ctpTrDetailNote"></div><div class="ctp-tr-detail-actions" id="ctpTrDetailActions"><button class="ctp-tr-detail-btn" id="ctpTrDetailBtn">确认收款</button><button class="ctp-tr-detail-link" id="ctpTrRefundBtn">立即退还</button></div><div class="ctp-tr-detail-time" id="ctpTrDetailTime"></div></div></div>' +
-      '<div class="ctp-note-mask" id="ctpNoteMask"><div class="ctp-note-box"><div class="ctp-note-head">添加转账说明</div><div class="ctp-note-inp-wrap"><input class="ctp-note-inp" id="ctpNoteInp" maxlength="20" placeholder="最多20个字"></div><div class="ctp-note-btns"><button class="ctp-note-btn" id="ctpNoteCancel">取消</button><button class="ctp-note-btn" id="ctpNoteOk">确定</button></div></div></div>' +
+      '<div class="ctp-note-mask" id="ctpNoteMask"><div class="ctp-note-box"><div class="ctp-note-head">添加转账说明</div><div class="ctp-note-inp-wrap"><input class="ctp-note-inp" id="ctpNoteInp" maxlength="20"' + inpAttrs + ' placeholder="最多20个字"></div><div class="ctp-note-btns"><button class="ctp-note-btn" id="ctpNoteCancel">取消</button><button class="ctp-note-btn" id="ctpNoteOk">确定</button></div></div></div>' +
       '<div class="ctp-multi-mask" id="ctpMultiMask"><div class="ctp-multi-sheet"><div class="ctp-multi-thumbs" id="ctpMultiThumbs"></div><div class="ctp-multi-toggle" id="ctpMultiToggle"><div class="ctp-multi-check on" id="ctpMultiCheck">' + SVG_CHECK + '</div><span>发送后合并展示</span></div><div class="ctp-multi-foot"><button class="ctp-multi-cancel" id="ctpMultiCancel">取消</button><button class="ctp-multi-send" id="ctpMultiSend">发送</button></div></div></div>' +
       '<div class="ctp-lightbox" id="ctpLightbox"><img id="ctpLightboxImg" src="" alt=""></div>';
     while (extra.firstChild) room.appendChild(extra.firstChild);
@@ -697,6 +726,16 @@
 
     window.addEventListener('phone:chat-account-changed', function () { cachedMyAvatar = ''; resolveMyAvatarAsync(); });
     window.addEventListener('phone-mask-updated', function () { cachedMyAvatar = ''; resolveMyAvatarAsync(); });
+    window.addEventListener('phone:chat-room-opened', function (e) {
+      activeThreadId = (e && e.detail && e.detail.threadId) ? String(e.detail.threadId) : '';
+      applyWechatSmileIcon();
+      decorateRoomMessages();
+    });
+    window.addEventListener('phone:chat-room-closed', function () {
+      activeThreadId = '';
+      setDrawerOpen(false);
+      closeCardModal();
+    });
 
     if (track) {
       track.addEventListener('scroll', function () {
@@ -706,7 +745,7 @@
         if (d1) d1.classList.toggle('active', page === 1);
       }, { passive: true });
     }
-    if (mainScroll) mainScroll.addEventListener('click', function (e) { var row = e.target.closest('.ct-row[data-thread-id]'); if (row) activeThreadId = row.getAttribute('data-thread-id') || ''; }, true);
+    if (mainScroll) mainScroll.addEventListener('click', function (e) { var row = e.target.closest('[data-thread-id]'); if (row) activeThreadId = row.getAttribute('data-thread-id') || ''; }, true);
     if (plusBtn) plusBtn.addEventListener('click', function (e) { e.stopImmediatePropagation(); setDrawerOpen(!drawerOpen); }, true);
     if (inputEl) inputEl.addEventListener('focus', function () { if (drawerOpen) setDrawerOpen(false); });
     if (voiceBtn) voiceBtn.addEventListener('click', function () { if (drawerOpen) setDrawerOpen(false); }, true);
@@ -925,9 +964,13 @@
 
     if (room) {
       new MutationObserver(function () {
-        if (!room.classList.contains('open') && drawerOpen) setDrawerOpen(false);
-        if (!room.classList.contains('open')) closeCardModal();
-        if (room.classList.contains('open')) applyWechatSmileIcon();
+        if (!room.classList.contains('open')) {
+          if (drawerOpen) setDrawerOpen(false);
+          closeCardModal();
+          activeThreadId = '';
+        } else {
+          applyWechatSmileIcon();
+        }
       }).observe(room, { attributes: true, attributeFilter: ['class'] });
     }
   }
