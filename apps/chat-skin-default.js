@@ -1,8 +1,8 @@
 /* =========================================================
    Chat 默认聊天室皮肤 (apps/chat-skin-default.js)
    - 仅在 body.ct-skin-default 生效（切「微信」或退出聊天室自动无损还原）
-   - 不做日夜切换：始终保持极简浅色空气感，屏蔽 dark.css 侵入
-   - 修复：底部安全区留白防遮挡 / 配套长按菜单与扩展面板 / 系统深色屏蔽
+   - 始终保持极简浅色空气感，三态屏蔽深色侵入
+   - 全套配套：底部留白 / 白底长按菜单 / 悬浮确认框 / 悬浮多选胶囊 / 卡片化转发页
    ========================================================= */
 (function () {
     const STYLE_ID = 'ctSkinDefaultStyle';
@@ -75,6 +75,10 @@ body.ct-skin-default #ctRoomMessages {
 }
 body.ct-skin-default #ctRoomView.is-kb-open #ctRoomMessages {
     padding-bottom: 18px !important;
+}
+body.ct-skin-default #ctRoomView.ctmu-multiselect #ctRoomMessages {
+    padding-top: 64px !important;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.ct-skin-default #ctRoomMessages.ctd-has-bg {
     background-color: transparent !important;
@@ -240,14 +244,22 @@ body.ct-skin-default .ct-quote-bar {
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06) !important;
 }
 
+/* 隐藏浮层强制 display:none，不占合成层 */
+body.ct-skin-default .ctmu-backdrop:not(.open),
+body.ct-skin-default .ctmu-sheet-mask:not(.open),
+body.ct-skin-default .ctmu-modal-mask:not(.open),
+body.ct-skin-default .ctmu-fwd-page:not(.open) {
+    display: none !important;
+}
+
 /* 配套长按消息菜单（纯白圆角空气感卡片） */
-body.ct-skin-default .ctmu-backdrop { background: transparent !important; }
+body.ct-skin-default .ctmu-backdrop.open { display: block !important; background: transparent !important; }
 body.ct-skin-default .ctmu-popover {
     background: #ffffff !important;
     color: #1c1c1e !important;
     border-radius: 20px !important;
     padding: 8px 6px !important;
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.12) !important;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.11) !important;
     border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
 }
 body.ct-skin-default .ctmu-arrow { display: none !important; }
@@ -261,35 +273,68 @@ body.ct-skin-default .ctmu-item span {
     font-size: calc(var(--app-font-size, 15px) - 3.5px) !important;
     font-weight: 500 !important;
 }
-body.ct-skin-default .ctmu-item:active,
 body.ct-skin-default .ctmu-item.is-pressed {
     background: #f2f2f7 !important;
     transform: scale(0.92) !important;
 }
 
-/* 配套多选顶栏 / 底栏 / 勾选圆圈 */
+/* 配套多选顶栏 / 悬浮底栏胶囊 / 勾选圆圈 */
 body.ct-skin-default .ctmu-multi-head {
-    background: #ffffff !important;
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+    background: #fafafa !important;
+    border-bottom: none !important;
+    padding-bottom: 10px !important;
     color: #1c1c1e !important;
 }
-body.ct-skin-default .ctmu-multi-cancel,
-body.ct-skin-default .ctmu-multi-count { color: #1c1c1e !important; }
+body.ct-skin-default .ctmu-multi-cancel {
+    color: #636366 !important;
+    font-size: var(--app-font-size, 15px) !important;
+    font-weight: 500 !important;
+    transition: opacity 0.14s ease, transform 0.16s ease !important;
+}
+body.ct-skin-default .ctmu-multi-cancel.is-pressed { opacity: 0.55 !important; transform: scale(0.94) !important; }
+body.ct-skin-default .ctmu-multi-count {
+    color: #1c1c1e !important;
+    font-size: calc(var(--app-font-size, 15px) + 0.5px) !important;
+    font-weight: 700 !important;
+}
+body.ct-skin-default .ctmu-multi-search,
+body.ct-skin-default .ctmu-fwd-search {
+    background: transparent !important;
+    padding: 4px 14px 6px !important;
+}
 body.ct-skin-default .ctmu-multi-search-box,
 body.ct-skin-default .ctmu-fwd-search-box {
-    background: #f2f2f7 !important; border-radius: 999px !important; color: #1c1c1e !important;
+    background: #ffffff !important;
+    border-radius: 999px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.04) !important;
+    color: #8e8e93 !important;
 }
 body.ct-skin-default .ctmu-multi-search-box input,
 body.ct-skin-default .ctmu-fwd-search-box input {
-    color: #1c1c1e !important; font-size: max(16px, var(--app-font-size, 15px)) !important;
+    color: #1c1c1e !important;
+    font-size: max(16px, var(--app-font-size, 15px)) !important;
 }
 body.ct-skin-default .ctmu-multi-bar {
+    position: absolute !important;
+    left: 14px !important;
+    right: 14px !important;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    height: 52px !important;
+    padding: 0 10px !important;
     background: #ffffff !important;
-    border-top: 0.5px solid rgba(0, 0, 0, 0.06) !important;
-    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.04) !important;
+    border-radius: 999px !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.08) !important;
     color: #1c1c1e !important;
 }
-body.ct-skin-default .ctmu-multi-icon-btn { color: #1c1c1e !important; }
+body.ct-skin-default .ctmu-multi-icon-btn {
+    color: #1c1c1e !important;
+    border-radius: 50% !important;
+    transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease !important;
+}
+body.ct-skin-default .ctmu-multi-icon-btn.is-pressed { transform: scale(0.86) !important; opacity: 0.55 !important; }
 body.ct-skin-default .ctmu-sel-box {
     border-radius: 50% !important;
     border-color: #c7c7cc !important;
@@ -301,29 +346,89 @@ body.ct-skin-default .ct-msg-group.ctmu-selected .ctmu-sel-box {
     color: #ffffff !important;
 }
 
-/* 配套底部 Sheet（删除确认 / 转发方式）与模态弹窗（编辑 / 重roll） */
-body.ct-skin-default .ctmu-sheet-mask { background: rgba(0, 0, 0, 0.32) !important; }
+/* 配套悬浮底部 Sheet（删除确认 / 转发方式：分离式圆角卡片 + 低饱和克制色调） */
+body.ct-skin-default .ctmu-sheet-mask.open {
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    background: rgba(0, 0, 0, 0.22) !important;
+    padding: 0 14px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+}
 body.ct-skin-default .ctmu-sheet {
-    background: #f2f2f7 !important;
-    border-radius: 24px 24px 0 0 !important;
-    overflow: hidden !important;
+    width: 100% !important;
+    max-width: 420px !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
 }
 body.ct-skin-default .ctmu-sheet-btn {
+    width: 100% !important;
+    height: 52px !important;
     background: #ffffff !important;
     color: #1c1c1e !important;
-    border-bottom-color: rgba(0, 0, 0, 0.05) !important;
     font-size: var(--app-font-size, 15px) !important;
+    font-weight: 500 !important;
+    border: none !important;
+    border-bottom: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.08) !important;
+    transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.14s ease !important;
 }
-body.ct-skin-default .ctmu-sheet-btn.danger { color: #ff3b30 !important; }
-body.ct-skin-default .ctmu-sheet-gap { background: #f2f2f7 !important; }
-body.ct-skin-default .ctmu-modal-mask { background: rgba(0, 0, 0, 0.36) !important; }
+body.ct-skin-default .ctmu-sheet-btn.is-pressed {
+    background: #f2f2f7 !important;
+    transform: scale(0.98) !important;
+}
+body.ct-skin-default .ctmu-sheet-btn.danger {
+    color: #c84b4b !important;
+    font-weight: 600 !important;
+}
+body.ct-skin-default .ctmu-sheet-gap {
+    height: 10px !important;
+    background: transparent !important;
+}
+body.ct-skin-default #ctmuSheetDelConfirm,
+body.ct-skin-default #ctmuSheetDelCancel,
+body.ct-skin-default #ctmuSheetFwdCancel {
+    border-radius: 20px !important;
+    border-bottom: none !important;
+}
+body.ct-skin-default #ctmuSheetDelCancel,
+body.ct-skin-default #ctmuSheetFwdCancel {
+    color: #636366 !important;
+}
+body.ct-skin-default #ctmuSheetSingleFwd {
+    border-radius: 20px 20px 0 0 !important;
+}
+body.ct-skin-default #ctmuSheetMergedFwd {
+    border-radius: 0 0 20px 20px !important;
+    border-bottom: none !important;
+}
+
+/* 配套模态弹窗（编辑 / 重roll：顶部对齐防键盘遮挡） */
+body.ct-skin-default .ctmu-modal-mask.open {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    padding: calc(env(safe-area-inset-top) + 84px) 22px 20px !important;
+    background: rgba(0, 0, 0, 0.24) !important;
+    box-sizing: border-box !important;
+}
 body.ct-skin-default .ctmu-modal {
+    width: 100% !important;
+    max-width: 320px !important;
     background: #ffffff !important;
     color: #1c1c1e !important;
     border-radius: 22px !important;
     box-shadow: 0 18px 44px rgba(0, 0, 0, 0.14) !important;
+    overflow: hidden !important;
 }
-body.ct-skin-default .ctmu-modal-title { color: #1c1c1e !important; }
+body.ct-skin-default .ctmu-modal-title {
+    color: #1c1c1e !important;
+    font-size: calc(var(--app-font-size, 15px) + 1px) !important;
+    font-weight: 700 !important;
+}
 body.ct-skin-default .ctmu-edit-area {
     background: #f2f2f7 !important;
     color: #1c1c1e !important;
@@ -331,27 +436,138 @@ body.ct-skin-default .ctmu-edit-area {
     border: none !important;
     font-size: max(16px, var(--app-font-size, 15px)) !important;
 }
-body.ct-skin-default .ctmu-modal-actions { border-top-color: rgba(0, 0, 0, 0.06) !important; }
+body.ct-skin-default .ctmu-modal-actions { border-top: 0.5px solid rgba(0, 0, 0, 0.06) !important; }
 body.ct-skin-default .ctmu-modal-act-btn {
     background: #ffffff !important;
     color: #636366 !important;
+    font-size: var(--app-font-size, 15px) !important;
     border-right-color: rgba(0, 0, 0, 0.06) !important;
+    transition: background-color 0.14s ease !important;
 }
+body.ct-skin-default .ctmu-modal-act-btn.is-pressed { background: #f2f2f7 !important; }
 body.ct-skin-default .ctmu-modal-act-btn.primary { color: #1c1c1e !important; font-weight: 600 !important; }
 
-/* 配套转发选人页 */
-body.ct-skin-default .ctmu-fwd-page { background: #fafafa !important; color: #1c1c1e !important; }
-body.ct-skin-default .ctmu-fwd-head {
-    background: #ffffff !important;
-    border-bottom: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+/* 配套转发选人页（浅灰底 + 圆形头像 + 白色圆角卡片 + 去微信蓝绿） */
+body.ct-skin-default .ctmu-fwd-page.open {
+    display: flex !important;
+    flex-direction: column !important;
+    background: #fafafa !important;
     color: #1c1c1e !important;
 }
-body.ct-skin-default .ctmu-fwd-head-btn,
-body.ct-skin-default .ctmu-fwd-head-title { color: #1c1c1e !important; }
-body.ct-skin-default .ctmu-fwd-sec,
-body.ct-skin-default .ctmu-fwd-row,
-body.ct-skin-default .ctmu-fwd-list-head { background: #ffffff !important; color: #1c1c1e !important; }
-body.ct-skin-default .ctmu-fwd-gap { background: #f2f2f7 !important; }
+body.ct-skin-default .ctmu-fwd-head {
+    background: #fafafa !important;
+    border-bottom: none !important;
+    color: #1c1c1e !important;
+}
+body.ct-skin-default .ctmu-fwd-head-btn {
+    color: #636366 !important;
+    font-size: var(--app-font-size, 15px) !important;
+    font-weight: 500 !important;
+    transition: opacity 0.14s ease, transform 0.16s ease !important;
+}
+body.ct-skin-default .ctmu-fwd-head-btn.is-pressed { opacity: 0.55 !important; transform: scale(0.94) !important; }
+body.ct-skin-default .ctmu-fwd-head-btn.send-ready {
+    background: #1c1c1e !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
+    padding: 5px 12px !important;
+    font-size: calc(var(--app-font-size, 15px) - 1.5px) !important;
+    font-weight: 600 !important;
+}
+body.ct-skin-default .ctmu-fwd-head-title {
+    color: #1c1c1e !important;
+    font-size: calc(var(--app-font-size, 15px) + 1px) !important;
+    font-weight: 700 !important;
+}
+body.ct-skin-default .ctmu-fwd-scroll {
+    background: #fafafa !important;
+    padding: 6px 14px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.ct-skin-default .ctmu-fwd-sec {
+    background: #ffffff !important;
+    border-radius: 20px !important;
+    padding: 12px 14px 14px !important;
+    margin-bottom: 12px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+}
+body.ct-skin-default .ctmu-fwd-sec-title,
+body.ct-skin-default .ctmu-fwd-list-title {
+    color: #8e8e93 !important;
+    font-size: calc(var(--app-font-size, 15px) - 2.5px) !important;
+    font-weight: 600 !important;
+}
+body.ct-skin-default .ctmu-fwd-gap { display: none !important; }
+body.ct-skin-default .ctmu-fwd-recent-item {
+    transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.14s ease !important;
+}
+body.ct-skin-default .ctmu-fwd-recent-item.is-pressed { transform: scale(0.92) !important; opacity: 0.7 !important; }
+body.ct-skin-default .ctmu-fwd-recent-av,
+body.ct-skin-default .ctmu-fwd-av {
+    border-radius: 50% !important;
+    background: #ebebed !important;
+    color: #1c1c1e !important;
+    overflow: hidden !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06) !important;
+}
+body.ct-skin-default .ctmu-fwd-recent-name {
+    color: #3a3a3c !important;
+    font-size: calc(var(--app-font-size, 15px) - 3px) !important;
+}
+body.ct-skin-default .ctmu-fwd-list-head {
+    background: transparent !important;
+    padding: 6px 4px 10px !important;
+    border-bottom: none !important;
+}
+body.ct-skin-default .ctmu-fwd-new-btn {
+    background: #ebebed !important;
+    color: #1c1c1e !important;
+    border-radius: 999px !important;
+    padding: 5px 12px !important;
+    font-size: calc(var(--app-font-size, 15px) - 2.5px) !important;
+    font-weight: 600 !important;
+    transition: transform 0.16s ease, opacity 0.14s ease !important;
+}
+body.ct-skin-default .ctmu-fwd-new-btn.is-pressed { transform: scale(0.94) !important; opacity: 0.7 !important; }
+body.ct-skin-default .ctmu-fwd-row {
+    background: #ffffff !important;
+    color: #1c1c1e !important;
+    padding: 12px 14px !important;
+    border-radius: 0 !important;
+    border-bottom: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+    transition: background-color 0.14s ease !important;
+}
+body.ct-skin-default .ctmu-fwd-list-head + .ctmu-fwd-row {
+    border-top-left-radius: 20px !important;
+    border-top-right-radius: 20px !important;
+}
+body.ct-skin-default .ctmu-fwd-row:last-child {
+    border-bottom-left-radius: 20px !important;
+    border-bottom-right-radius: 20px !important;
+    border-bottom: none !important;
+}
+body.ct-skin-default .ctmu-fwd-row.is-pressed { background: #f2f2f7 !important; }
+body.ct-skin-default .ctmu-fwd-name {
+    color: #1c1c1e !important;
+    font-size: var(--app-font-size, 15px) !important;
+    font-weight: 600 !important;
+}
+body.ct-skin-default .ctmu-fwd-tag {
+    background: #f2f2f7 !important;
+    color: #8e8e93 !important;
+    border-radius: 999px !important;
+    padding: 3px 9px !important;
+    font-size: calc(var(--app-font-size, 15px) - 3.5px) !important;
+}
+body.ct-skin-default .ctmu-fwd-check {
+    border-radius: 50% !important;
+    border-color: #c7c7cc !important;
+    background: #ffffff !important;
+}
+body.ct-skin-default .ctmu-fwd-row.picked .ctmu-fwd-check {
+    background: #1c1c1e !important;
+    border-color: #1c1c1e !important;
+    color: #ffffff !important;
+}
 
 /* 配套 + 号扩展面板与表情面板 */
 body.ct-skin-default .ctp-drawer,
