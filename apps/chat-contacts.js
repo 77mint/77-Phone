@@ -2,7 +2,7 @@
    Chat 联系人页 (apps/chat-contacts.js)
    - 与档案分组彻底解耦：独立存储微信联系人分组与归属
    - 分组栏：首个 Default + 自定义分组（选中态 ··· 原生 <select> 液态玻璃菜单 + 长按拖动排序）+ 右侧 + 新建
-   - 点击联系人进入个人主页（ID 下方展示签名 / 备注 / 原生分组切换 / 朋友圈动态 / 同步底栏首图标发消息）
+   - 点击联系人进入个人主页（ID 下方展示签名 / 备注 / 原生分组切换 / 朋友圈动态 / 与底栏 100% 同款图标发消息）
    ========================================================= */
 (function () {
   var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -20,7 +20,7 @@
   var SVG_PLUS = '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>';
   var SVG_BACK = '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>';
   var SVG_CHEV = '<svg class="ctc-prof-chev" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>';
-  var SVG_MSG = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>';
+  var SVG_MSG = '<svg viewBox="0 0 24 24"><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"></path></svg>';
 
   var keyword = '';
   var activeGroup = 'Default';
@@ -46,24 +46,6 @@
       } catch (e) {}
     }
     return '#';
-  }
-
-  function getChatsTabIconHtml() {
-    var orig = document.querySelector('#app-chat .ct-tab-btn[data-tab="chats"] svg') ||
-               document.querySelector('#app-chat .ct-tab-btn svg');
-    if (!orig) return SVG_MSG;
-    var clone = orig.cloneNode(true);
-    clone.removeAttribute('class');
-    var cs = window.getComputedStyle ? window.getComputedStyle(orig) : null;
-    var fillVal = orig.getAttribute('fill') || (cs && cs.fill) || '';
-    var strokeVal = orig.getAttribute('stroke') || (cs && cs.stroke) || '';
-    var styleStr = 'width:18px;height:18px;flex-shrink:0;';
-    if (fillVal === 'none') styleStr += 'fill:none;';
-    else if (fillVal) styleStr += 'fill:currentColor;';
-    if (strokeVal === 'none') styleStr += 'stroke:none;';
-    else if (strokeVal) styleStr += 'stroke:currentColor;';
-    clone.setAttribute('style', styleStr);
-    return clone.outerHTML;
   }
 
   /* ---------------- 独立微信联系人分组 & 备注存储 ---------------- */
@@ -333,7 +315,7 @@
           momentsHtml +
         '</div>' +
       '</div>' +
-      '<button type="button" class="ctc-prof-msg-btn" id="ctcProfSendMsgBtn">' + getChatsTabIconHtml() + '<span>发消息</span></button>';
+      '<button type="button" class="ctc-prof-msg-btn" id="ctcProfSendMsgBtn">' + SVG_MSG + '<span>发消息</span></button>';
 
     document.getElementById('ctcProfRemarkRow').addEventListener('click', function () {
       openInputModal({ type: 'remark', charId: cid, title: '设置备注名', placeholder: '留空则恢复原名', value: remark });
