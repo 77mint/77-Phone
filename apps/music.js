@@ -1,8 +1,8 @@
 /* =========================================================
    音乐 App (apps/music.js)
    - 液态玻璃 4-Tab 分体底栏 + 同色阶默认人像/满铺头像
-   - 首页本地缓存池秒开随机刷新 + 超时重试
-   - 一起听沉浸式界面 + 动态缠绕有线耳机 + 展示隔离/记忆打通/单向同步 Chat
+   - 首页本地缓存池秒开随机刷新 + 极简音乐榜单 + 最近常听
+   - 一起听沉浸式界面 + 精致动态缠绕有线耳机 + 展示隔离/记忆打通/单向同步 Chat
    ========================================================= */
 (function () {
   var root = document.getElementById('app-music');
@@ -12,6 +12,13 @@
   var KEY_RECENT = 'music_recent_v1', KEY_LIKED = 'music_liked_v1', KEY_NETEASE_AVATAR = 'music_netease_avatar';
   var KEY_HOME_CACHE = 'music_home_cache_v1', KEY_TG_STATS = 'music_listen_stats_v1';
   var KEY_TG_CHAT_PREFIX = 'music_together_chat_v1_', KEY_THREADS = 'chat_threads_v1', KEY_MSGS_PREFIX = 'chat_msgs_v1_';
+
+  var CHARTS = [
+    { pid: '19723756', tag: 'TOP 01', name: '飙升榜', sub: '每日急速上升', dark: true },
+    { pid: '3779629', tag: 'TOP 02', name: '新歌榜', sub: '近期热门新作', dark: false },
+    { pid: '2884035', tag: 'TOP 03', name: '原创榜', sub: '独立音乐人精选', dark: false },
+    { pid: '2809513713', tag: 'TOP 04', name: '欧美热歌', sub: '全球流行趋势', dark: true }
+  ];
 
   function getApiBase() { return (localStorage.getItem('music_api_base') || DEFAULT_API_BASE).replace(/\/+$/, ''); }
   function loadJSON(k, fb) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } }
@@ -32,15 +39,16 @@
     });
   }
 
+  /* 圆润控制图标（替代尖角多边形） */
   var SVG_BACK = '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>';
   var SVG_NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
-  var SVG_PLAY = '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
-  var SVG_PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>';
-  var SVG_NEXT = '<svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"></polygon><rect x="17" y="4" width="2.5" height="16" rx="1"></rect></svg>';
-  var SVG_PREV = '<svg viewBox="0 0 24 24"><polygon points="19 4 9 12 19 20 19 4"></polygon><rect x="4.5" y="4" width="2.5" height="16" rx="1"></rect></svg>';
+  var SVG_PLAY = '<svg viewBox="0 0 24 24"><path d="M7.6 5.6c0-1.15 1.25-1.85 2.22-1.24l9.6 6.1a1.48 1.48 0 0 1 0 2.5l-9.6 6.1c-.97.62-2.22-.09-2.22-1.24V5.6z"></path></svg>';
+  var SVG_PAUSE = '<svg viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="4.2" height="15" rx="2.1"></rect><rect x="13.3" y="4.5" width="4.2" height="15" rx="2.1"></rect></svg>';
+  var SVG_NEXT = '<svg viewBox="0 0 24 24"><path d="M5.5 6.1c0-1.05 1.15-1.7 2.04-1.13l7.9 5.1c.82.53.82 1.73 0 2.26l-7.9 5.1c-.89.57-2.04-.08-2.04-1.13V6.1z"></path><rect x="17" y="5" width="2.8" height="14" rx="1.4"></rect></svg>';
+  var SVG_PREV = '<svg viewBox="0 0 24 24"><path d="M18.5 6.1c0-1.05-1.15-1.7-2.04-1.13l-7.9 5.1c-.82.53-.82 1.73 0 2.26l7.9 5.1c.89.57 2.04-.08 2.04-1.13V6.1z"></path><rect x="4.2" y="5" width="2.8" height="14" rx="1.4"></rect></svg>';
   var SVG_HOME = '<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"></path><path d="M5 9.8V19a1.8 1.8 0 0 0 1.8 1.8h10.4A1.8 1.8 0 0 0 19 19V9.8"></path></svg>';
   var SVG_LIB = '<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="13" y2="6"></line><line x1="4" y1="10" x2="11" y2="10"></line><line x1="4" y1="14" x2="9" y2="14"></line><path d="M15 17V6l5-1.2V15"></path><circle cx="13" cy="17" r="2.2"></circle><circle cx="18" cy="15.5" r="2.2"></circle></svg>';
-  var SVG_LISTEN = '<svg viewBox="0 0 24 24"><path d="M4 17v-5a8 8 0 0 1 16 0v5"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>';
+  var SVG_LISTEN = '<svg viewBox="0 0 24 24"><path d="M4 17v-5a8 8 0 0 1 16 0v5"></path><rect x="3" y="14" width="4" height="6" rx="1.8"></rect><rect x="17" y="14" width="4" height="6" rx="1.8"></rect></svg>';
   var SVG_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
   var SVG_USER = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"></circle><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"></path></svg>';
   var SVG_CAL = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"></rect><line x1="8" y1="3" x2="8" y2="7"></line><line x1="16" y1="3" x2="16" y2="7"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
@@ -55,22 +63,22 @@
   var SVG_MODE_ONE = '<svg viewBox="0 0 24 24"><path d="M17 4l3 3-3 3"></path><path d="M4 12V10a3 3 0 0 1 3-3h13"></path><path d="M7 20l-3-3 3-3"></path><path d="M20 12v2a3 3 0 0 1-3 3H4"></path><path d="M11 10.4l1.3-0.9v5"></path></svg>';
   var SVG_MODE_SHUFFLE = '<svg viewBox="0 0 24 24"><path d="M3 7h3.5c2.4 0 4.2 10 7 10H20"></path><path d="M3 17h3.5c2.4 0 4.2-10 7-10H20"></path><path d="M17 4l3 3-3 3"></path><path d="M17 14l3 3-3 3"></path></svg>';
   var SVG_EARPHONES =
-    '<svg class="mu-tg-ear-svg" viewBox="0 0 184 112" aria-hidden="true">' +
+    '<svg class="mu-tg-ear-svg" viewBox="0 0 196 118" aria-hidden="true">' +
       '<defs>' +
         '<linearGradient id="muCordGrad" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0%" stop-color="#c4c4c8" stop-opacity="0.92"/>' +
-          '<stop offset="72%" stop-color="#a8a8ae" stop-opacity="0.65"/>' +
-          '<stop offset="100%" stop-color="#a8a8ae" stop-opacity="0"/>' +
+          '<stop offset="0%" stop-color="#c9c9ce" stop-opacity="0.92"/>' +
+          '<stop offset="72%" stop-color="#aeaeB4" stop-opacity="0.58"/>' +
+          '<stop offset="100%" stop-color="#aeaeb4" stop-opacity="0"/>' +
         '</linearGradient>' +
       '</defs>' +
       '<g class="mu-tg-cord-group">' +
-        '<path class="mu-tg-cord-base" stroke="url(#muCordGrad)" d="M31 54 C24 72, 62 72, 92 82 C112 89, 108 102, 96 111"/>' +
-        '<path class="mu-tg-cord-base" stroke="url(#muCordGrad)" d="M153 54 C160 72, 122 72, 92 82 C72 89, 76 102, 88 111"/>' +
-        '<path class="mu-tg-cord-glow" d="M31 54 C24 72, 62 72, 92 82 C112 89, 108 102, 96 111"/>' +
-        '<path class="mu-tg-cord-glow" d="M153 54 C160 72, 122 72, 92 82 C72 89, 76 102, 88 111"/>' +
+        '<path class="mu-tg-cord-base" stroke="url(#muCordGrad)" d="M35.5 49 C24 62, 34 80, 68 86 C92 90, 108 98, 102 114"/>' +
+        '<path class="mu-tg-cord-base" stroke="url(#muCordGrad)" d="M160.5 49 C172 62, 162 80, 128 86 C104 90, 88 98, 94 114"/>' +
+        '<path class="mu-tg-cord-glow" d="M35.5 49 C24 62, 34 80, 68 86 C92 90, 108 98, 102 114"/>' +
+        '<path class="mu-tg-cord-glow" d="M160.5 49 C172 62, 162 80, 128 86 C104 90, 88 98, 94 114"/>' +
       '</g>' +
-      '<rect class="mu-tg-stem" x="28" y="42" width="5.5" height="14" rx="2.7" transform="rotate(14 31 49)"/>' +
-      '<rect class="mu-tg-stem" x="150.5" y="42" width="5.5" height="14" rx="2.7" transform="rotate(-14 153 49)"/>' +
+      '<circle class="mu-tg-nub" cx="35.5" cy="48.5" r="2.6"/>' +
+      '<circle class="mu-tg-nub" cx="160.5" cy="48.5" r="2.6"/>' +
     '</svg>';
 
   var queueSongs = [], randomPool = [], allPlaylists = [], allArtists = [], sheetSongsCache = [];
@@ -118,6 +126,14 @@
     }).join('');
   }
 
+  function buildChartCards() {
+    return CHARTS.map(function (c) {
+      return '<div class="mu-chart-card' + (c.dark ? ' is-dark' : '') + '" data-playlist-id="' + esc(c.pid) + '" data-playlist-name="' + esc(c.name) + '">' +
+        '<div class="mu-chart-kicker">' + esc(c.tag) + '</div>' +
+        '<div><div class="mu-chart-name">' + esc(c.name) + '</div><div class="mu-chart-sub">' + esc(c.sub) + '</div></div></div>';
+    }).join('');
+  }
+
   function buildQueueRows(list, activeIdx, markPlaying) {
     if (!list || !list.length) return '<div class="mu-empty-tip">列表为空</div>';
     return list.map(function (item, idx) {
@@ -135,16 +151,18 @@
     '<div class="mu-body" id="muBody">' +
       '<div class="mu-panel active" id="mu-panel-home">' +
         '<div class="mu-header"><div class="mu-back-sm" data-close-app>' + SVG_BACK + '</div><div class="mu-header-title">首页</div></div>' +
-        '<div class="mu-seg-bar" id="muHomeSeg"><div class="mu-seg-btn active" data-hseg="rec">推荐</div><div class="mu-seg-btn" data-hseg="pl">歌单</div><div class="mu-seg-btn" data-hseg="ar">艺人</div></div>' +
+        '<div class="mu-seg-bar seg-0" id="muHomeSeg"><div class="mu-seg-indicator"></div><div class="mu-seg-btn active" data-hseg="rec" data-sidx="0">推荐</div><div class="mu-seg-btn" data-hseg="pl" data-sidx="1">歌单</div><div class="mu-seg-btn" data-hseg="ar" data-sidx="2">艺人</div></div>' +
         '<div id="muHomeRecView">' +
           '<div class="mu-quick-grid">' +
             '<div class="mu-quick-card is-dark-card" id="muQuickDaily"><div class="mu-quick-ico">' + SVG_CAL + '</div><div><div class="mu-quick-title">每日推荐</div><div class="mu-quick-sub">为你定制的歌曲</div></div></div>' +
             '<div class="mu-quick-card" id="muQuickHot"><div class="mu-quick-ico">' + SVG_FLAME + '</div><div><div class="mu-quick-title">热歌榜</div><div class="mu-quick-sub">大家都在听</div></div></div>' +
           '</div>' +
-          '<div class="mu-sec-head"><div class="mu-sec-title">开始收听</div><div class="mu-sec-act" id="muRefreshRandom">' + SVG_REFRESH + '<span>换一批</span></div></div>' +
+          '<div class="mu-sec-head"><div class="mu-sec-title">开始收听</div></div>' +
           '<div class="mu-card-group-wrap"><div class="mu-card-group" id="muStartList"><div class="mu-empty-tip">加载中</div></div></div>' +
           '<div class="mu-sec-head"><div class="mu-sec-title">精选推荐歌单</div></div><div class="mu-shelf" id="muPlaylistShelf"><div class="mu-empty-tip">加载中</div></div>' +
           '<div class="mu-sec-head"><div class="mu-sec-title">推荐艺人</div></div><div class="mu-shelf" id="muArtistShelf"><div class="mu-empty-tip">加载中</div></div>' +
+          '<div class="mu-sec-head"><div class="mu-sec-title">音乐榜单</div></div><div class="mu-shelf" id="muChartShelf">' + buildChartCards() + '</div>' +
+          '<div id="muHomeRecentSec" style="display:none;"><div class="mu-sec-head"><div class="mu-sec-title">最近常听</div></div><div class="mu-card-group-wrap"><div class="mu-card-group" id="muHomeRecentList"></div></div></div>' +
         '</div>' +
         '<div id="muHomePlView" style="display:none;"><div class="mu-grid-2" id="muPlGrid"></div></div>' +
         '<div id="muHomeArView" style="display:none;"><div class="mu-artist-grid" id="muArGrid"></div></div>' +
@@ -239,22 +257,32 @@
     '</div></div>' +
     '<input type="file" id="muAvatarInput" accept="image/*" style="display:none;"><audio id="muAudio" preload="none"></audio>';
 
-  /* 触控按压反馈（滑动 >10px 自动取消） */
+  /* 触控按压反馈（轻点最小留滞 90ms + 滑动 >10px 立即取消） */
   (function bindPress() {
-    var sel = '.mu-back-sm,.mu-head-pill,.mu-seg-btn,.mu-quick-card,.mu-sec-act,.mu-rect-card,.mu-card,.mu-artist,.mu-tg-pick-row,.mu-tg-act-btn,.mu-tg-chat-btn,.mu-tg-chat-send,.mu-mine-card,.mu-mini-player,.mu-mini-ctrl,.mu-tab,.mu-dock-avatar-btn,.mu-primary-btn,.mu-q-row,.mu-ps-btn,.mu-ps-fbtn,.mu-ps-like';
-    var act = null, sx = 0, sy = 0;
-    function clr() { if (act) { act.classList.remove('is-pressed'); act = null; } }
+    var sel = '.mu-back-sm,.mu-head-pill,.mu-seg-btn,.mu-quick-card,.mu-chart-card,.mu-sec-act,.mu-rect-card,.mu-card,.mu-artist,.mu-tg-pick-row,.mu-tg-act-btn,.mu-tg-chat-btn,.mu-tg-chat-send,.mu-mine-card,.mu-mini-player,.mu-mini-ctrl,.mu-tab,.mu-dock-avatar-btn,.mu-primary-btn,.mu-sheet-btn,.mu-q-row,.mu-ps-btn,.mu-ps-fbtn,.mu-ps-like';
+    var act = null, sx = 0, sy = 0, downAt = 0, releaseTimer = null;
+    function clrImmediate() {
+      clearTimeout(releaseTimer);
+      if (act) { act.classList.remove('is-pressed'); act = null; }
+    }
     root.addEventListener('touchstart', function (e) {
-      var el = e.target.closest(sel), t = e.touches && e.touches[0]; clr();
-      if (el && t) { act = el; sx = t.clientX; sy = t.clientY; el.classList.add('is-pressed'); }
+      var el = e.target.closest(sel), t = e.touches && e.touches[0];
+      clrImmediate();
+      if (el && t) { act = el; sx = t.clientX; sy = t.clientY; downAt = Date.now(); el.classList.add('is-pressed'); }
     }, { passive: true });
     root.addEventListener('touchmove', function (e) {
       if (!act) return;
       var t = e.touches && e.touches[0];
-      if (t && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) clr();
+      if (t && (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10)) clrImmediate();
     }, { passive: true });
-    root.addEventListener('touchend', clr, { passive: true });
-    root.addEventListener('touchcancel', clr, { passive: true });
+    root.addEventListener('touchend', function () {
+      if (!act) return;
+      var target = act, wait = Math.max(0, 90 - (Date.now() - downAt));
+      act = null;
+      if (wait > 0) releaseTimer = setTimeout(function () { target.classList.remove('is-pressed'); }, wait);
+      else target.classList.remove('is-pressed');
+    }, { passive: true });
+    root.addEventListener('touchcancel', clrImmediate, { passive: true });
   })();
 
   /* iOS visualViewport 键盘适配 */
@@ -276,6 +304,7 @@
     var inTgRoom = (activeTab === 'together' && !!tgPeer);
     root.classList.toggle('mu-hide-mini', inTgRoom);
     root.classList.toggle('mu-in-tg-room', inTgRoom);
+    root.classList.toggle('mu-has-mini', !inTgRoom && miniBar.classList.contains('has-song'));
   }
   function switchTab(target, idx) {
     activeTab = target;
@@ -293,11 +322,15 @@
   tabs.forEach(function (tab) { tab.addEventListener('click', function () { switchTab(tab.getAttribute('data-mu-tab'), tab.getAttribute('data-idx')); }); });
   dockAvatarBtn.addEventListener('click', function () { switchTab('mine', -1); });
 
-  /* 首页分段切换 */
-  document.getElementById('muHomeSeg').addEventListener('click', function (e) {
+  /* 首页滑动胶囊分段切换 */
+  var homeSegBar = document.getElementById('muHomeSeg');
+  homeSegBar.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-hseg]'); if (!btn) return;
     homeSeg = btn.getAttribute('data-hseg');
-    root.querySelectorAll('#muHomeSeg .mu-seg-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    var sidx = btn.getAttribute('data-sidx') || '0';
+    homeSegBar.classList.remove('seg-0', 'seg-1', 'seg-2');
+    homeSegBar.classList.add('seg-' + sidx);
+    homeSegBar.querySelectorAll('.mu-seg-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
     document.getElementById('muHomeRecView').style.display = homeSeg === 'rec' ? '' : 'none';
     document.getElementById('muHomePlView').style.display = homeSeg === 'pl' ? '' : 'none';
     document.getElementById('muHomeArView').style.display = homeSeg === 'ar' ? '' : 'none';
@@ -389,11 +422,20 @@
     if (pic) { el.className = baseCls + ' has-art'; el.style.backgroundImage = 'url("' + pic + '")'; }
     else { el.className = baseCls; el.style.backgroundImage = ''; }
   }
+  function renderHomeRecent() {
+    var list = loadJSON(KEY_RECENT, []).slice(0, 3);
+    var sec = document.getElementById('muHomeRecentSec'), box = document.getElementById('muHomeRecentList');
+    if (!sec || !box) return;
+    if (!list.length) { sec.style.display = 'none'; return; }
+    sec.style.display = '';
+    box.innerHTML = buildRectCards(list);
+  }
   function recordRecent(item) {
     if (!item || !item.title) return;
     var list = loadJSON(KEY_RECENT, []).filter(function (x) { return String(x.id || x.title) !== String(item.id || item.title); });
     list.unshift({ id: item.id || '', title: item.title, sub: item.sub || '', pic: item.pic || '' });
-    saveJSON(KEY_RECENT, list.slice(0, 30)); renderLibraryStats();
+    saveJSON(KEY_RECENT, list.slice(0, 30));
+    renderLibraryStats(); renderHomeRecent();
   }
   function isSongLiked(item) {
     if (!item) return false;
@@ -416,6 +458,7 @@
   function playSongObj(item) {
     if (!item) return;
     miniBar.classList.add('has-song');
+    syncMiniVisibility();
     miniTitle.textContent = item.title + (item.sub ? ' - ' + item.sub : '');
     psTitle.textContent = item.title; psSub.textContent = item.sub || '';
     document.getElementById('muTgSongTitle').textContent = item.title;
@@ -817,12 +860,8 @@
       document.getElementById('muArtistShelf').innerHTML = buildArtistCards(ars.slice(0, 8));
       document.getElementById('muArGrid').innerHTML = buildArtistCards(ars.slice(0, 15));
     }
+    renderHomeRecent();
   }
-
-  document.getElementById('muRefreshRandom').addEventListener('click', function () {
-    if (randomPool.length > 3) renderRandomHome();
-    else hydrateHomeFromApi(false);
-  });
 
   function hydrateHomeFromApi(silent) {
     lastHomeFetchAt = Date.now();
@@ -877,6 +916,7 @@
       if (Array.isArray(cache.artists)) allArtists = cache.artists;
       if (randomPool.length || allPlaylists.length || allArtists.length) renderRandomHome();
     }
+    renderHomeRecent();
     hydrateHomeFromApi(!!(randomPool.length && allPlaylists.length && allArtists.length));
   })();
 
