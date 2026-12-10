@@ -1,8 +1,8 @@
 /* =========================================================
    音乐 App (apps/music.css)
    - 黑白灰极简风 + 完整三态日夜切换（浅色 / 手动深色 / 跟随系统）
-   - 液态玻璃分体底栏 + 轻透半透明迷你播放器（!important 锁底不加毛玻璃）
-   - 精致动态缠绕有线耳机 + 首页极简榜单与最近常听 + 柔弹按键手感
+   - 精致 52px 液态玻璃分体底栏 + 轻透半透明迷你播放器（!important 锁底）
+   - 全文件统一 UI：居中柔弹弹窗、滑动分段胶囊、圆润图标、动态缠绕耳机线
    ========================================================= */
 #app-music {
   background: #efefef;
@@ -17,15 +17,15 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 0 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(76px + env(safe-area-inset-bottom, 0px));
 }
 
 #app-music.mu-has-mini .mu-body {
-  padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(134px + env(safe-area-inset-bottom, 0px));
 }
 
 #app-music.mu-in-tg-room .mu-body {
-  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
 }
 
 .mu-panel {
@@ -274,7 +274,7 @@
 
 /* 合并圆角大白卡 */
 .mu-card-group-wrap {
-  padding: 0 18px 20px;
+  padding: 0 18px 18px;
 }
 
 .mu-card-group {
@@ -381,7 +381,7 @@
   display: flex;
   gap: 14px;
   overflow-x: auto;
-  padding: 0 18px 20px;
+  padding: 0 18px 18px;
   scrollbar-width: none;
 }
 
@@ -399,7 +399,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  padding: 0 18px 20px;
+  padding: 0 18px 18px;
 }
 
 .mu-card {
@@ -560,7 +560,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px 12px;
-  padding: 4px 18px 20px;
+  padding: 4px 18px 18px;
 }
 
 .mu-artist-grid .mu-artist {
@@ -885,7 +885,6 @@
   display: inline-block;
 }
 
-/* 5 键对称操作栏（聊天按钮正中，纯图标带按压柔光底晕） */
 .mu-tg-actions {
   width: 100%;
   display: flex;
@@ -1078,7 +1077,7 @@
   align-items: center;
   gap: 8px;
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 10px 14px;
   margin-bottom: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -1112,13 +1111,27 @@
   display: none;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
   flex-shrink: 0;
   cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1);
+}
+
+.mu-search-clear svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  fill: none;
+  stroke-linecap: round;
 }
 
 .mu-search-clear.show {
   display: flex;
+}
+
+.mu-search-clear.is-pressed {
+  transform: scale(0.86);
+  transition-duration: 0.09s;
 }
 
 .mu-search-results {
@@ -1216,7 +1229,7 @@
 /* 悬浮迷你播放器：轻透半透明（!important 防全局覆盖，不加毛玻璃） */
 .mu-mini-player {
   position: absolute;
-  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 66px);
+  bottom: calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 60px);
   left: 16px;
   right: 16px;
   z-index: 29;
@@ -1317,10 +1330,10 @@
   fill: #1c1c1e;
 }
 
-/* 液态玻璃分体悬浮底栏：左 4-Tab 胶囊 + 右同色阶独立圆头像（无白边、无黑圈） */
+/* 液态玻璃分体悬浮底栏（52px 精致高度 + 自然贴底安全距 + 柔和均衡四格） */
 .mu-dock-wrap {
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
   left: 16px;
   right: 16px;
   z-index: 30;
@@ -1332,27 +1345,27 @@
 .mu-bottom-bar {
   position: relative;
   flex: 1;
-  height: 56px;
+  height: 52px;
   display: flex;
   align-items: center;
-  padding: 4px;
+  padding: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
-  border: 0.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 0.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   box-sizing: border-box;
 }
 
 .mu-tab-indicator {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: calc(25% - 2px);
-  height: calc(100% - 8px);
+  top: 5px;
+  left: 5px;
+  width: calc(25% - 2.5px);
+  height: calc(100% - 10px);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.07);
+  background: rgba(0, 0, 0, 0.055);
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
   pointer-events: none;
 }
@@ -1371,7 +1384,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1.5px;
   color: #76767a;
   border-radius: 999px;
   cursor: pointer;
@@ -1379,8 +1392,8 @@
 }
 
 .mu-tab svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   stroke-width: 1.9;
   fill: none;
@@ -1408,8 +1421,8 @@
 }
 
 .mu-dock-avatar-btn {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   flex-shrink: 0;
   padding: 0;
@@ -1417,11 +1430,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
-  border: 0.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 0.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   cursor: pointer;
   transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
@@ -1445,8 +1458,8 @@
 }
 
 .mu-dock-avatar-inner svg {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
   stroke: #3a3a3c;
   stroke-width: 1.9;
   fill: none;
@@ -1458,7 +1471,7 @@
   display: none;
 }
 
-/* 弹窗与抽屉（关闭严格 display:none，打开轻柔上滑渐显） */
+/* 弹窗与抽屉（关闭严格 display:none；输入弹窗默认垂直居中，仅弹键盘时贴顶） */
 @keyframes muFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -1484,10 +1497,15 @@
   justify-content: center;
 }
 
-.mu-modal.top-dialog {
-  align-items: flex-start;
-  padding: calc(env(safe-area-inset-top, 0px) + 74px) 20px 20px;
+.mu-modal.center-dialog {
+  align-items: center;
+  padding: 20px;
   box-sizing: border-box;
+}
+
+#app-music.mu-kb-open .mu-modal.center-dialog {
+  align-items: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 54px);
 }
 
 .mu-modal.open {
@@ -1507,27 +1525,44 @@
 .mu-dialog {
   position: relative;
   width: 100%;
-  max-width: 332px;
+  max-width: 336px;
   background: #ffffff;
-  border-radius: 26px;
-  padding: 22px 20px 20px;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.2);
+  border-radius: 28px;
+  padding: 24px 20px 20px;
+  border: 0.5px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16);
+  box-sizing: border-box;
 }
 
 .mu-dialog-close {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 28px;
-  height: 28px;
+  top: 16px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: #f2f2f7;
   color: #636366;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
   cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
+}
+
+.mu-dialog-close svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.mu-dialog-close.is-pressed {
+  transform: scale(0.86);
+  opacity: 0.75;
+  transition-duration: 0.09s;
 }
 
 .mu-dialog-title {
@@ -1535,33 +1570,57 @@
   font-size: calc(var(--app-font-size, 15px) + 2px);
   font-weight: 700;
   color: #111111;
+  margin-bottom: 18px;
+}
+
+/* 登录 4 格滑动胶囊分段条 */
+.mu-seg-4 {
+  position: relative;
+  display: flex;
+  background: #f2f2f7;
+  border-radius: 999px;
+  padding: 3px;
   margin-bottom: 16px;
 }
 
-.mu-seg-4 {
-  display: flex;
-  background: #f2f2f7;
-  border-radius: 12px;
-  padding: 3px;
-  margin-bottom: 14px;
+.mu-seg-4-ind {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(25% - 1.5px);
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
 }
 
+.mu-seg-4.ltab-1 .mu-seg-4-ind { transform: translateX(100%); }
+.mu-seg-4.ltab-2 .mu-seg-4-ind { transform: translateX(200%); }
+.mu-seg-4.ltab-3 .mu-seg-4-ind { transform: translateX(300%); }
+
 .mu-seg-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   text-align: center;
   padding: 6px 0;
   font-size: calc(var(--app-font-size, 15px) - 2px);
   color: #636366;
-  border-radius: 9px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: color 0.2s ease, transform 0.22s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-seg-tab.active {
-  background: #ffffff;
   color: #111111;
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.mu-seg-tab.is-pressed {
+  transform: scale(0.94);
+  transition-duration: 0.09s;
 }
 
 .mu-login-panel {
@@ -1577,7 +1636,7 @@
   align-items: center;
   gap: 8px;
   background: #f2f2f7;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 11px 14px;
   margin-bottom: 10px;
 }
@@ -1594,29 +1653,36 @@
 }
 
 .mu-code-btn {
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: #1c1c1e;
-  color: #ffffff;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #e5e5ea;
+  color: #1c1c1e;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
+}
+
+.mu-code-btn.is-pressed {
+  transform: scale(0.92);
+  opacity: 0.78;
+  transition-duration: 0.09s;
 }
 
 .mu-primary-btn {
   width: 100%;
   text-align: center;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: #1c1c1e;
   color: #ffffff;
   font-size: var(--app-font-size, 15px);
   font-weight: 600;
-  margin-top: 6px;
+  margin-top: 8px;
   cursor: pointer;
   box-sizing: border-box;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
   transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
 }
 
@@ -1629,7 +1695,7 @@
 .mu-dialog-tip {
   font-size: 12px;
   color: #8e8e93;
-  margin: 8px 0 2px;
+  margin: 10px 0 2px;
   text-align: center;
 }
 
@@ -1723,7 +1789,7 @@
 .mu-qr-img {
   width: 160px;
   height: 160px;
-  border-radius: 14px;
+  border-radius: 16px;
   background: #f2f2f7;
   padding: 6px;
   display: none;
@@ -1806,7 +1872,7 @@
   color: #8e8e93;
 }
 
-/* 全屏播放页（关闭时 display:none，打开柔滑上滑） */
+/* 全屏播放页 */
 .mu-player-sheet {
   position: absolute;
   inset: 0;
@@ -2148,9 +2214,12 @@ html[data-theme="dark"] .mu-back-sm,
 html[data-theme="dark"] .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] .mu-back-sm svg { stroke: #f5f5f7; }
 html[data-theme="dark"] .mu-seg-bar { background: #1c1c1e; }
-html[data-theme="dark"] .mu-seg-indicator { background: #2c2c2e; }
-html[data-theme="dark"] .mu-seg-btn { color: #8e8e93; }
-html[data-theme="dark"] .mu-seg-btn.active { color: #f5f5f7; }
+html[data-theme="dark"] .mu-seg-indicator,
+html[data-theme="dark"] .mu-seg-4-ind { background: #3a3a3c; }
+html[data-theme="dark"] .mu-seg-btn,
+html[data-theme="dark"] .mu-seg-tab { color: #8e8e93; }
+html[data-theme="dark"] .mu-seg-btn.active,
+html[data-theme="dark"] .mu-seg-tab.active { color: #f5f5f7; }
 html[data-theme="dark"] .mu-quick-card,
 html[data-theme="dark"] .mu-chart-card { background: #1c1c1e; color: #f5f5f7; }
 html[data-theme="dark"] .mu-quick-card.is-dark-card,
@@ -2168,6 +2237,7 @@ html[data-theme="dark"] .mu-dialog,
 html[data-theme="dark"] .mu-sheet,
 html[data-theme="dark"] .mu-tg-chat-sheet,
 html[data-theme="dark"] .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+html[data-theme="dark"] .mu-dialog { border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .mu-rect-card.is-pressed,
 html[data-theme="dark"] .mu-tg-pick-row.is-pressed { background-color: #2c2c2e; }
 html[data-theme="dark"] .mu-card-group .mu-rect-card,
@@ -2192,7 +2262,7 @@ html[data-theme="dark"] .mu-ps-art,
 html[data-theme="dark"] .mu-search-clear,
 html[data-theme="dark"] .mu-tg-msg.peer,
 html[data-theme="dark"] .mu-tg-chat-inp { background: #2c2c2e; color: #f5f5f7; }
-html[data-theme="dark"] .mu-seg-tab.active { background: #3a3a3c; color: #f5f5f7; }
+html[data-theme="dark"] .mu-code-btn { background: #3a3a3c; color: #f5f5f7; }
 html[data-theme="dark"] .mu-rect-play svg,
 html[data-theme="dark"] .mu-mini-ctrl svg,
 html[data-theme="dark"] .mu-ps-btn svg,
@@ -2203,13 +2273,12 @@ html[data-theme="dark"] .mu-ps-fbtn.is-pressed,
 html[data-theme="dark"] .mu-tg-act-btn.is-pressed { background-color: rgba(255, 255, 255, 0.12); }
 html[data-theme="dark"] .mu-mini-player { background: rgba(28, 28, 30, 0.86) !important; border-color: rgba(255, 255, 255, 0.10) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44); }
 html[data-theme="dark"] .mu-bottom-bar,
-html[data-theme="dark"] .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+html[data-theme="dark"] .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.76); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 html[data-theme="dark"] .mu-dock-avatar-inner svg,
 html[data-theme="dark"] .mu-tg-av svg { stroke: #d1d1d6; }
-html[data-theme="dark"] .mu-tab-indicator { background: rgba(255, 255, 255, 0.14); }
+html[data-theme="dark"] .mu-tab-indicator { background: rgba(255, 255, 255, 0.13); }
 html[data-theme="dark"] .mu-tab.active { color: #f5f5f7; }
 html[data-theme="dark"] .mu-primary-btn,
-html[data-theme="dark"] .mu-code-btn,
 html[data-theme="dark"] .mu-tg-pick-pill,
 html[data-theme="dark"] .mu-tg-chat-btn,
 html[data-theme="dark"] .mu-tg-msg.me,
@@ -2248,9 +2317,12 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
   html:not([data-theme="light"]) .mu-back-sm svg { stroke: #f5f5f7; }
   html:not([data-theme="light"]) .mu-seg-bar { background: #1c1c1e; }
-  html:not([data-theme="light"]) .mu-seg-indicator { background: #2c2c2e; }
-  html:not([data-theme="light"]) .mu-seg-btn { color: #8e8e93; }
-  html:not([data-theme="light"]) .mu-seg-btn.active { color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-seg-indicator,
+  html:not([data-theme="light"]) .mu-seg-4-ind { background: #3a3a3c; }
+  html:not([data-theme="light"]) .mu-seg-btn,
+  html:not([data-theme="light"]) .mu-seg-tab { color: #8e8e93; }
+  html:not([data-theme="light"]) .mu-seg-btn.active,
+  html:not([data-theme="light"]) .mu-seg-tab.active { color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-quick-card,
   html:not([data-theme="light"]) .mu-chart-card { background: #1c1c1e; color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-quick-card.is-dark-card,
@@ -2268,6 +2340,7 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-sheet,
   html:not([data-theme="light"]) .mu-tg-chat-sheet,
   html:not([data-theme="light"]) .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-dialog { border-color: rgba(255, 255, 255, 0.08); }
   html:not([data-theme="light"]) .mu-rect-card.is-pressed,
   html:not([data-theme="light"]) .mu-tg-pick-row.is-pressed { background-color: #2c2c2e; }
   html:not([data-theme="light"]) .mu-card-group .mu-rect-card,
@@ -2292,7 +2365,7 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-search-clear,
   html:not([data-theme="light"]) .mu-tg-msg.peer,
   html:not([data-theme="light"]) .mu-tg-chat-inp { background: #2c2c2e; color: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-seg-tab.active { background: #3a3a3c; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-code-btn { background: #3a3a3c; color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-rect-play svg,
   html:not([data-theme="light"]) .mu-mini-ctrl svg,
   html:not([data-theme="light"]) .mu-ps-btn svg,
@@ -2303,13 +2376,12 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-tg-act-btn.is-pressed { background-color: rgba(255, 255, 255, 0.12); }
   html:not([data-theme="light"]) .mu-mini-player { background: rgba(28, 28, 30, 0.86) !important; border-color: rgba(255, 255, 255, 0.10) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44); }
   html:not([data-theme="light"]) .mu-bottom-bar,
-  html:not([data-theme="light"]) .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+  html:not([data-theme="light"]) .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.76); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
   html:not([data-theme="light"]) .mu-dock-avatar-inner svg,
   html:not([data-theme="light"]) .mu-tg-av svg { stroke: #d1d1d6; }
-  html:not([data-theme="light"]) .mu-tab-indicator { background: rgba(255, 255, 255, 0.14); }
+  html:not([data-theme="light"]) .mu-tab-indicator { background: rgba(255, 255, 255, 0.13); }
   html:not([data-theme="light"]) .mu-tab.active { color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-primary-btn,
-  html:not([data-theme="light"]) .mu-code-btn,
   html:not([data-theme="light"]) .mu-tg-pick-pill,
   html:not([data-theme="light"]) .mu-tg-chat-btn,
   html:not([data-theme="light"]) .mu-tg-msg.me,
