@@ -2,7 +2,7 @@
    音乐 App (apps/music.js)
    - 液态玻璃 4-Tab 分体底栏 + 同色阶默认人像/满铺头像
    - 首页本地缓存池秒开随机刷新 + 极简音乐榜单 + 最近常听
-   - 一起听沉浸式界面 + 精致动态缠绕有线耳机 + 展示隔离/记忆打通/单向同步 Chat
+   - 全文件统一 UI：居中弹窗 + 滑动分段胶囊 + 圆润图标 + 一起听动态缠绕耳机
    ========================================================= */
 (function () {
   var root = document.getElementById('app-music');
@@ -39,8 +39,9 @@
     });
   }
 
-  /* 圆润控制图标（替代尖角多边形） */
+  /* 全站圆润 SVG 图标 */
   var SVG_BACK = '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+  var SVG_CLOSE = '<svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>';
   var SVG_NOTE = '<svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
   var SVG_PLAY = '<svg viewBox="0 0 24 24"><path d="M7.6 5.6c0-1.15 1.25-1.85 2.22-1.24l9.6 6.1a1.48 1.48 0 0 1 0 2.5l-9.6 6.1c-.97.62-2.22-.09-2.22-1.24V5.6z"></path></svg>';
   var SVG_PAUSE = '<svg viewBox="0 0 24 24"><rect x="6.5" y="4.5" width="4.2" height="15" rx="2.1"></rect><rect x="13.3" y="4.5" width="4.2" height="15" rx="2.1"></rect></svg>';
@@ -67,7 +68,7 @@
       '<defs>' +
         '<linearGradient id="muCordGrad" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="#c9c9ce" stop-opacity="0.92"/>' +
-          '<stop offset="72%" stop-color="#aeaeB4" stop-opacity="0.58"/>' +
+          '<stop offset="72%" stop-color="#aeaeb4" stop-opacity="0.58"/>' +
           '<stop offset="100%" stop-color="#aeaeb4" stop-opacity="0"/>' +
         '</linearGradient>' +
       '</defs>' +
@@ -205,14 +206,14 @@
               '<div class="mu-tg-act-btn" id="muTgQueueBtn" aria-label="列表">' + SVG_QUEUE + '</div>' +
             '</div>' +
             '<div class="mu-tg-prog-box"><div class="mu-ps-bar" id="muTgBar"><div class="mu-ps-bar-fill" id="muTgProgFill"></div></div><div class="mu-ps-times"><span id="muTgCur">00:00</span><span id="muTgDur">00:00</span></div></div>' +
-            '<div class="mu-tg-ctrls"><div class="mu-ps-fbtn" id="muTgLrcBtn" aria-label="歌词">' + SVG_LRC + '</div><div class="mu-ps-btn" id="muTgPrev">' + SVG_PREV + '</div><div class="mu-ps-btn main" id="muTgPlay">' + SVG_PLAY + '</div><div class="mu-ps-btn" id="muTgNext">' + SVG_NEXT + '</div><div class="mu-ps-fbtn" id="muTgQuitBtn" aria-label="退出"><svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></div></div>' +
+            '<div class="mu-tg-ctrls"><div class="mu-ps-fbtn" id="muTgLrcBtn" aria-label="歌词">' + SVG_LRC + '</div><div class="mu-ps-btn" id="muTgPrev">' + SVG_PREV + '</div><div class="mu-ps-btn main" id="muTgPlay">' + SVG_PLAY + '</div><div class="mu-ps-btn" id="muTgNext">' + SVG_NEXT + '</div><div class="mu-ps-fbtn" id="muTgQuitBtn" aria-label="退出">' + SVG_CLOSE + '</div></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
 
       '<div class="mu-panel" id="mu-panel-search">' +
         '<div class="mu-header"><div class="mu-back-sm" data-close-app>' + SVG_BACK + '</div><div class="mu-header-title">搜索</div></div>' +
-        '<div class="mu-search-wrap"><div class="mu-search-box">' + SVG_SEARCH + '<input type="text" class="mu-search-input" id="muSearchInput"' + inpAttrs + ' placeholder="艺人、歌曲、歌词"><div class="mu-search-clear" id="muSearchClear">×</div></div><div class="mu-search-results" id="muSearchResults"></div></div>' +
+        '<div class="mu-search-wrap"><div class="mu-search-box">' + SVG_SEARCH + '<input type="text" class="mu-search-input" id="muSearchInput"' + inpAttrs + ' placeholder="艺人、歌曲、歌词"><div class="mu-search-clear" id="muSearchClear">' + SVG_CLOSE + '</div></div><div class="mu-search-results" id="muSearchResults"></div></div>' +
       '</div>' +
 
       '<div class="mu-panel" id="mu-panel-mine">' +
@@ -247,8 +248,8 @@
 
     '<div class="mu-modal" id="muTgChatModal"><div class="mu-tg-chat-sheet" id="muTgChatSheet"><div class="mu-tg-chat-head"><div class="mu-sheet-title" id="muTgChatTitle">一起听对话</div><div class="mu-sheet-btn" id="muTgChatClose">关闭</div></div><div class="mu-tg-chat-msgs" id="muTgChatMsgs"></div><div class="mu-tg-chat-bar"><input type="text" class="mu-tg-chat-inp" id="muTgChatInp"' + inpAttrs + ' placeholder="聊聊这首歌…"><div class="mu-tg-chat-send" id="muTgChatSend">发送</div></div></div></div>' +
     '<div class="mu-modal" id="muQueueModal"><div class="mu-sheet"><div class="mu-sheet-head"><div class="mu-sheet-title" id="muSheetTitle">播放列表</div><div class="mu-sheet-btn" id="muSheetPlayAll" style="display:none;">播放全部</div><div class="mu-sheet-btn" id="muCloseQueue">关闭</div></div><div class="mu-queue-list" id="muQueueList"></div></div></div>' +
-    '<div class="mu-modal top-dialog" id="muProfileModal"><div class="mu-dialog"><div class="mu-dialog-close" id="muCancelProfile">×</div><div class="mu-dialog-title">编辑资料</div><div class="mu-sheet-avatar-wrap"><div class="mu-sheet-avatar" id="muSheetAvatar">' + SVG_USER + '</div><div class="mu-profile-sub">点击头像上传</div></div><div class="mu-input-card"><input type="text" class="mu-text-input" id="muNameInput"' + inpAttrs + ' placeholder="输入昵称"></div><div class="mu-primary-btn" id="muSaveProfile">保存</div></div></div>' +
-    '<div class="mu-modal top-dialog" id="muLoginModal"><div class="mu-dialog"><div class="mu-dialog-close" id="muCloseLogin">×</div><div class="mu-dialog-title">登录网易云音乐</div><div class="mu-seg-4" id="muLoginTabs"><div class="mu-seg-tab active" data-ltab="sms">验证码</div><div class="mu-seg-tab" data-ltab="pwd">密码</div><div class="mu-seg-tab" data-ltab="cookie">Cookie</div><div class="mu-seg-tab" data-ltab="qr">扫码</div></div>' +
+    '<div class="mu-modal center-dialog" id="muProfileModal"><div class="mu-dialog"><div class="mu-dialog-close" id="muCancelProfile" aria-label="关闭">' + SVG_CLOSE + '</div><div class="mu-dialog-title">编辑资料</div><div class="mu-sheet-avatar-wrap"><div class="mu-sheet-avatar" id="muSheetAvatar">' + SVG_USER + '</div><div class="mu-profile-sub">点击头像上传</div></div><div class="mu-input-card"><input type="text" class="mu-text-input" id="muNameInput"' + inpAttrs + ' placeholder="输入昵称"></div><div class="mu-primary-btn" id="muSaveProfile">保存</div></div></div>' +
+    '<div class="mu-modal center-dialog" id="muLoginModal"><div class="mu-dialog"><div class="mu-dialog-close" id="muCloseLogin" aria-label="关闭">' + SVG_CLOSE + '</div><div class="mu-dialog-title">登录网易云音乐</div><div class="mu-seg-4 ltab-0" id="muLoginTabs"><div class="mu-seg-4-ind"></div><div class="mu-seg-tab active" data-ltab="sms" data-lidx="0">验证码</div><div class="mu-seg-tab" data-ltab="pwd" data-lidx="1">密码</div><div class="mu-seg-tab" data-ltab="cookie" data-lidx="2">Cookie</div><div class="mu-seg-tab" data-ltab="qr" data-lidx="3">扫码</div></div>' +
       '<div class="mu-login-panel active" id="ltab-sms"><div class="mu-input-card"><input type="tel" class="mu-text-input" id="muSmsPhone"' + inpAttrs + ' placeholder="手机号"></div><div class="mu-input-card"><input type="text" class="mu-text-input" id="muSmsCode"' + inpAttrs + ' placeholder="短信验证码"><div class="mu-code-btn" id="muSendCodeBtn">获取验证码</div></div><div class="mu-primary-btn" id="muSmsLoginBtn">登录</div></div>' +
       '<div class="mu-login-panel" id="ltab-pwd"><div class="mu-input-card"><input type="tel" class="mu-text-input" id="muPwdPhone"' + inpAttrs + ' placeholder="手机号"></div><div class="mu-input-card"><input type="password" class="mu-text-input" id="muPwdPass"' + inpAttrs + ' placeholder="密码"></div><div class="mu-primary-btn" id="muPwdLoginBtn">登录</div></div>' +
       '<div class="mu-login-panel" id="ltab-cookie"><div class="mu-input-card"><input type="text" class="mu-text-input" id="muCookieInput"' + inpAttrs + ' placeholder="粘贴网易云 Cookie"></div><div class="mu-primary-btn" id="muCookieLoginBtn">保存登录</div></div>' +
@@ -259,7 +260,7 @@
 
   /* 触控按压反馈（轻点最小留滞 90ms + 滑动 >10px 立即取消） */
   (function bindPress() {
-    var sel = '.mu-back-sm,.mu-head-pill,.mu-seg-btn,.mu-quick-card,.mu-chart-card,.mu-sec-act,.mu-rect-card,.mu-card,.mu-artist,.mu-tg-pick-row,.mu-tg-act-btn,.mu-tg-chat-btn,.mu-tg-chat-send,.mu-mine-card,.mu-mini-player,.mu-mini-ctrl,.mu-tab,.mu-dock-avatar-btn,.mu-primary-btn,.mu-sheet-btn,.mu-q-row,.mu-ps-btn,.mu-ps-fbtn,.mu-ps-like';
+    var sel = '.mu-back-sm,.mu-head-pill,.mu-seg-btn,.mu-seg-tab,.mu-quick-card,.mu-chart-card,.mu-sec-act,.mu-rect-card,.mu-card,.mu-artist,.mu-tg-pick-row,.mu-tg-act-btn,.mu-tg-chat-btn,.mu-tg-chat-send,.mu-mine-card,.mu-mini-player,.mu-mini-ctrl,.mu-tab,.mu-dock-avatar-btn,.mu-primary-btn,.mu-code-btn,.mu-dialog-close,.mu-search-clear,.mu-sheet-btn,.mu-q-row,.mu-ps-btn,.mu-ps-fbtn,.mu-ps-like';
     var act = null, sx = 0, sy = 0, downAt = 0, releaseTimer = null;
     function clrImmediate() {
       clearTimeout(releaseTimer);
@@ -1012,8 +1013,9 @@
     syncProfileUI(); muProfileModal.classList.remove('open');
   });
 
-  /* 网易云登录 */
-  var muLoginModal = document.getElementById('muLoginModal'), muLoginTip = document.getElementById('muLoginTip'), muLoginSub = document.getElementById('muLoginSub'), muLogoutBtn = document.getElementById('muLogoutBtn'), muQrImg = document.getElementById('muQrImg'), qrTimer = null;
+  /* 网易云登录（滑动 4 格胶囊 + 居中弹窗） */
+  var muLoginModal = document.getElementById('muLoginModal'), muLoginTabs = document.getElementById('muLoginTabs');
+  var muLoginTip = document.getElementById('muLoginTip'), muLoginSub = document.getElementById('muLoginSub'), muLogoutBtn = document.getElementById('muLogoutBtn'), muQrImg = document.getElementById('muQrImg'), qrTimer = null;
 
   function fetchLoginProfile(ck) {
     if (!ck) { loadNeteaseUserPlaylists(''); return; }
@@ -1035,12 +1037,13 @@
 
   document.getElementById('muLibSyncBtn').addEventListener('click', function () { var ck = localStorage.getItem('music_netease_cookie'); if (ck) fetchLoginProfile(ck); else muLoginModal.classList.add('open'); });
   function finishLogin(ck) { localStorage.setItem('music_netease_cookie', ck); muLoginTip.textContent = '登录成功'; syncLoginStatus(); setTimeout(function () { muLoginModal.classList.remove('open'); }, 700); }
-  root.querySelectorAll('.mu-seg-tab').forEach(function (t) {
-    t.addEventListener('click', function () {
-      root.querySelectorAll('.mu-seg-tab').forEach(function (x) { x.classList.remove('active'); }); t.classList.add('active');
-      var target = t.getAttribute('data-ltab');
-      root.querySelectorAll('.mu-login-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'ltab-' + target); });
-    });
+  muLoginTabs.addEventListener('click', function (e) {
+    var t = e.target.closest('.mu-seg-tab'); if (!t) return;
+    var lidx = t.getAttribute('data-lidx') || '0', target = t.getAttribute('data-ltab');
+    muLoginTabs.classList.remove('ltab-0', 'ltab-1', 'ltab-2', 'ltab-3');
+    muLoginTabs.classList.add('ltab-' + lidx);
+    muLoginTabs.querySelectorAll('.mu-seg-tab').forEach(function (x) { x.classList.toggle('active', x === t); });
+    root.querySelectorAll('.mu-login-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'ltab-' + target); });
   });
   document.getElementById('muCardLogin').addEventListener('click', function () { muLoginTip.textContent = '未注册手机号将自动创建账号'; muLoginModal.classList.add('open'); });
   document.getElementById('muCloseLogin').addEventListener('click', function () { clearInterval(qrTimer); muLoginModal.classList.remove('open'); });
