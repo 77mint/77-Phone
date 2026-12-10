@@ -1,7 +1,8 @@
 /* =========================================================
    音乐 App (apps/music.css)
    - 黑白灰极简风 + 完整三态日夜切换（浅色 / 手动深色 / 跟随系统）
-   - 分体底栏：左四连胶囊（首页/音乐库/一起听/搜索）+ 右独立满铺圆头像
+   - 液态玻璃分体底栏（左 4-Tab 胶囊 + 右同色阶独立圆头像）
+   - 轻透半透明迷你播放器（无毛玻璃防卡顿）+ 全屏沉浸一起听与动态缠绕耳机线
    ========================================================= */
 #app-music {
   background: #efefef;
@@ -16,11 +17,11 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 0 0 calc(154px + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(158px + env(safe-area-inset-bottom, 0px));
 }
 
-#app-music.mu-kb-open .mu-body {
-  padding-bottom: 24px;
+#app-music.mu-in-tg-room .mu-body {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
 }
 
 .mu-panel {
@@ -41,14 +42,10 @@
 
 .mu-header-title {
   flex: 1;
-  min-width: 0;
   font-size: calc(var(--app-font-size, 15px) + 8px);
   font-weight: 700;
   color: #111111;
   letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mu-back-sm {
@@ -61,7 +58,7 @@
   justify-content: center;
   background: #ffffff;
   border: 0.5px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
 }
@@ -82,15 +79,16 @@
 }
 
 .mu-head-pill {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
   background: #ffffff;
   color: #111111;
   font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 600;
+  border: 0.5px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  cursor: pointer;
   flex-shrink: 0;
+  cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
@@ -124,14 +122,14 @@
   background: #ffffff;
   color: #111111;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 .mu-seg-btn.is-pressed {
   transform: scale(0.96);
 }
 
-/* 双快捷大卡 */
+/* 双快捷大卡（每日推荐 + 热歌榜 / 音乐库） */
 .mu-quick-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -140,15 +138,16 @@
 }
 
 .mu-quick-card {
+  position: relative;
   border-radius: 22px;
   padding: 16px 16px 15px;
-  min-height: 110px;
+  min-height: 112px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   background: #ffffff;
   color: #111111;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
 }
@@ -220,14 +219,13 @@
 .mu-sec-act {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
+  gap: 4px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: #ffffff;
-  color: #111111;
+  color: #636366;
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  font-weight: 500;
   cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
@@ -247,7 +245,7 @@
   stroke-linejoin: round;
 }
 
-/* 开始收听：合并为单张大圆角白卡（与全站列表风格一致） */
+/* 合并圆角大白卡（开始收听 / 一起听选人） */
 .mu-card-group-wrap {
   padding: 0 18px 20px;
 }
@@ -259,39 +257,37 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
 }
 
+.mu-card-group .mu-rect-card {
+  border-radius: 0;
+  box-shadow: none;
+  padding: 11px 14px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+.mu-card-group .mu-rect-card:last-child {
+  border-bottom: none;
+}
+
 .mu-rect-card {
   display: flex;
   align-items: center;
   gap: 12px;
   background: #ffffff;
-  padding: 12px 14px;
-  cursor: pointer;
-  position: relative;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
-.mu-card-group .mu-rect-card + .mu-rect-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 74px;
-  right: 14px;
-  height: 0.5px;
-  background: rgba(0, 0, 0, 0.07);
-}
-
-.mu-search-results .mu-rect-card {
   border-radius: 18px;
+  padding: 10px 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
 }
 
 .mu-rect-card.is-pressed {
-  background: #f5f5f7;
+  transform: scale(0.975);
+  opacity: 0.85;
 }
 
 .mu-rect-cover {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
   flex-shrink: 0;
   display: flex;
@@ -365,6 +361,12 @@
   display: none;
 }
 
+.mu-shelf .mu-empty-tip {
+  flex: 1 0 100%;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .mu-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -404,7 +406,7 @@
   background: #2c2c2e;
   background-size: cover;
   background-position: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
 }
 
@@ -430,7 +432,7 @@
 }
 
 .mu-artist {
-  width: 92px;
+  width: 96px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -446,19 +448,19 @@
 }
 
 .mu-artist-pic {
-  width: 92px;
-  height: 92px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  font-size: 26px;
   color: #ffffff;
   font-weight: 700;
   background: #3a3a3c;
   background-size: cover;
   background-position: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.10);
 }
 
 .mu-artist-pic.has-art {
@@ -488,8 +490,8 @@
 }
 
 .mu-artist-grid .mu-artist-pic {
-  width: 84px;
-  height: 84px;
+  width: 88px;
+  height: 88px;
 }
 
 .mu-empty-tip {
@@ -501,30 +503,27 @@
   font-size: calc(var(--app-font-size, 15px) - 1px);
 }
 
-/* ===== 一起听 Tab ===== */
+.mu-empty-tip[data-retry-home] {
+  cursor: pointer;
+}
+
+/* ===== 一起听（选人列表 + 全屏沉浸房间 + 动态缠绕耳机线） ===== */
 .mu-tg-pick-row {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 13px 16px;
-  background: #ffffff;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
   cursor: pointer;
-  position: relative;
-  transition: background 0.15s ease;
+  transition: opacity 0.15s ease;
 }
 
-.mu-tg-pick-row + .mu-tg-pick-row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 74px;
-  right: 16px;
-  height: 0.5px;
-  background: rgba(0, 0, 0, 0.07);
+.mu-tg-pick-row:last-child {
+  border-bottom: none;
 }
 
 .mu-tg-pick-row.is-pressed {
-  background: #f5f5f7;
+  opacity: 0.65;
 }
 
 .mu-tg-pick-av {
@@ -534,12 +533,11 @@
   background: #e5e5ea;
   background-size: cover;
   background-position: center;
-  color: #111111;
-  font-weight: 700;
-  font-size: calc(var(--app-font-size, 15px) + 1px);
   display: flex;
   align-items: center;
   justify-content: center;
+  font-weight: 700;
+  color: #636366;
   flex-shrink: 0;
 }
 
@@ -548,35 +546,30 @@
 }
 
 .mu-tg-pick-pill {
-  padding: 6px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
   background: #111111;
   color: #ffffff;
-  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  font-size: 12px;
   font-weight: 600;
   flex-shrink: 0;
 }
 
-/* 一起听主舞台（参考图同款：双圆头像挂耳机线 + 旋转黑胶 + 气泡对话） */
-.mu-tg-room-card {
-  margin: 4px 18px 0;
-  border-radius: 28px;
-  background: #ffffff;
-  padding: 20px 18px 18px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+.mu-tg-room-head {
   display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 10px;
+  padding: 6px 18px 8px;
 }
 
 .mu-tg-song-head {
+  flex: 1;
+  min-width: 0;
   text-align: center;
-  width: 100%;
-  margin-bottom: 14px;
 }
 
 .mu-tg-song-title {
-  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-size: calc(var(--app-font-size, 15px) + 1px);
   font-weight: 700;
   color: #111111;
   white-space: nowrap;
@@ -585,99 +578,142 @@
 }
 
 .mu-tg-song-artist {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-size: calc(var(--app-font-size, 15px) - 3px);
   color: #8e8e93;
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mu-tg-immersive {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 24px 0;
 }
 
 .mu-tg-pair-wrap {
   position: relative;
+  width: 184px;
+  height: 112px;
   display: flex;
-  align-items: center;
   justify-content: center;
-  height: 76px;
-  margin-bottom: 4px;
-}
-
-.mu-tg-cord {
-  position: absolute;
-  top: 24px;
-  width: 28px;
-  height: 52px;
-  pointer-events: none;
-}
-
-.mu-tg-cord.left {
-  left: -20px;
-}
-
-.mu-tg-cord.right {
-  right: -20px;
-}
-
-.mu-tg-cord path {
-  fill: none;
-  stroke: #c7c7cc;
-  stroke-width: 1.6;
-  stroke-linecap: round;
+  align-items: flex-start;
+  padding-top: 6px;
+  box-sizing: border-box;
 }
 
 .mu-tg-av-pair {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
 }
 
 .mu-tg-av {
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  background: #e5e5ea;
+  background: rgba(255, 255, 255, 0.85);
   background-size: cover;
   background-position: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #636366;
   font-weight: 700;
-  font-size: 18px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
+  color: #3a3a3c;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
 }
 
 .mu-tg-av.is-peer {
-  margin-left: -8px;
-}
-
-.mu-tg-av.has-img {
-  font-size: 0;
+  margin-left: -6px;
 }
 
 .mu-tg-av svg {
   width: 24px;
   height: 24px;
-  stroke: currentColor;
-  stroke-width: 1.8;
+  stroke: #3a3a3c;
+  stroke-width: 1.9;
   fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .mu-tg-av.has-img svg {
   display: none;
 }
 
-.mu-tg-duration {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
-  margin-bottom: 18px;
+.mu-tg-ear-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
 }
 
-/* 黑胶舞台（点击切换歌词） */
+.mu-tg-stem {
+  fill: #ffffff;
+  stroke: rgba(0, 0, 0, 0.10);
+  stroke-width: 0.9;
+}
+
+.mu-tg-cord-base {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.mu-tg-cord-glow {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 22 140;
+  opacity: 0;
+}
+
+.mu-tg-cord-group {
+  transform-origin: 92px 46px;
+}
+
+@keyframes muCordSway {
+  0%, 100% { transform: rotate(-1.5deg) translateY(0); }
+  50% { transform: rotate(1.5deg) translateY(1.2px); }
+}
+
+@keyframes muCordFlow {
+  0% { stroke-dashoffset: 162; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.mu-tg-pair-wrap.playing .mu-tg-cord-group {
+  animation: muCordSway 4.4s ease-in-out infinite;
+}
+
+.mu-tg-pair-wrap.playing .mu-tg-cord-glow {
+  opacity: 0.9;
+  animation: muCordFlow 3s linear infinite;
+}
+
+.mu-tg-duration {
+  margin-top: -8px;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: #8e8e93;
+  text-align: center;
+}
+
 .mu-tg-stage {
   position: relative;
-  width: 224px;
-  height: 224px;
+  width: 100%;
+  height: 244px;
+  margin: 14px 0 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
   cursor: pointer;
 }
 
@@ -687,14 +723,14 @@
 }
 
 .mu-tg-vinyl {
-  width: 214px;
-  height: 214px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle at center, #2c2c2e 0%, #111113 42%, #1e1e21 55%, #0d0d0f 70%, #1b1b1e 85%, #09090b 100%);
+  background: radial-gradient(circle, #18181a 38%, #262629 44%, #111113 52%, #232326 60%, #0d0d0f 70%, #1c1c1e 85%, #0a0a0c 100%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22), 0 0 0 6px rgba(0, 0, 0, 0.04);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
   animation: muVinylSpin 18s linear infinite;
   animation-play-state: paused;
 }
@@ -704,8 +740,8 @@
 }
 
 .mu-tg-vinyl-art {
-  width: 132px;
-  height: 132px;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
   background: #2c2c2e;
   background-size: cover;
@@ -713,7 +749,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 3px solid #18181b;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
 }
 
 .mu-tg-vinyl-art svg {
@@ -736,7 +772,7 @@
   display: none;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 28px 6px;
+  padding: 24px 8px;
   text-align: center;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
@@ -749,15 +785,16 @@
 .mu-tg-whisper {
   display: none;
   max-width: 100%;
-  padding: 7px 14px;
+  margin: 2px 0 8px;
+  padding: 8px 14px;
   border-radius: 999px;
-  background: #f2f2f7;
-  color: #111111;
+  background: #ffffff;
+  color: #3a3a3c;
   font-size: calc(var(--app-font-size, 15px) - 2px);
-  margin-bottom: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
   cursor: pointer;
 }
 
@@ -765,13 +802,14 @@
   display: inline-block;
 }
 
-/* 一起听操作栏（中间圆形对话气泡） */
+/* 5 键对称操作栏（聊天按钮正中） */
 .mu-tg-actions {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  margin-bottom: 14px;
+  justify-content: space-between;
+  padding: 6px 6px 10px;
+  box-sizing: border-box;
 }
 
 .mu-tg-act-btn {
@@ -781,14 +819,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #636366;
+  color: #555555;
   cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
 .mu-tg-act-btn.is-pressed {
   transform: scale(0.88);
-  opacity: 0.75;
+  opacity: 0.72;
 }
 
 .mu-tg-act-btn svg {
@@ -818,7 +856,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
@@ -840,7 +878,7 @@
 
 .mu-tg-prog-box {
   width: 100%;
-  margin-bottom: 8px;
+  margin-top: 2px;
 }
 
 .mu-tg-ctrls {
@@ -848,19 +886,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 0;
+  padding: 6px 4px 0;
+  box-sizing: border-box;
 }
 
 /* 一起听对话抽屉 */
 .mu-tg-chat-sheet {
   width: 100%;
-  height: 64%;
+  height: 62%;
   max-height: 520px;
   background: #ffffff;
   border-radius: 26px 26px 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
 }
 
 .mu-tg-chat-head {
@@ -869,52 +910,51 @@
   justify-content: space-between;
   padding: 14px 18px 10px;
   border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
-  flex-shrink: 0;
 }
 
 .mu-tg-chat-msgs {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 12px 16px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .mu-tg-msg {
-  max-width: 82%;
-  padding: 9px 13px;
+  max-width: 80%;
+  padding: 10px 14px;
   border-radius: 18px;
   font-size: var(--app-font-size, 15px);
   line-height: 1.45;
   word-break: break-word;
 }
 
-.mu-tg-msg.peer {
-  align-self: flex-start;
-  background: #f2f2f7;
-  color: #111111;
-}
-
 .mu-tg-msg.me {
   align-self: flex-end;
   background: #111111;
   color: #ffffff;
+  border-bottom-right-radius: 6px;
+}
+
+.mu-tg-msg.peer {
+  align-self: flex-start;
+  background: #f2f2f7;
+  color: #111111;
+  border-bottom-left-radius: 6px;
 }
 
 .mu-tg-chat-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 14px 12px;
   border-top: 0.5px solid rgba(0, 0, 0, 0.06);
-  flex-shrink: 0;
 }
 
 .mu-tg-chat-inp {
   flex: 1;
-  min-width: 0;
   border: none;
   outline: none;
   background: #f2f2f7;
@@ -934,11 +974,12 @@
   font-weight: 600;
   flex-shrink: 0;
   cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 
 .mu-tg-chat-send.is-pressed {
   transform: scale(0.94);
-  opacity: 0.82;
+  opacity: 0.8;
 }
 
 /* 搜索页 */
@@ -1000,7 +1041,7 @@
   gap: 10px;
 }
 
-/* 我的 */
+/* 音乐库 & 我的 */
 .mu-mine-wrap {
   padding: 4px 18px 0;
 }
@@ -1033,7 +1074,7 @@
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: #e5e5ea;
+  background: #f2f2f7;
   background-size: cover;
   background-position: center;
   display: flex;
@@ -1045,7 +1086,7 @@
 .mu-avatar svg {
   width: 24px;
   height: 24px;
-  stroke: #8e8e93;
+  stroke: #636366;
   stroke-width: 1.9;
   fill: none;
 }
@@ -1085,10 +1126,10 @@
   flex-shrink: 0;
 }
 
-/* 悬浮迷你播放器（未播歌自动隐藏 + 近实底防透字 + 零毛玻璃） */
+/* 悬浮迷你播放器：轻透半透明（不加毛玻璃防卡顿，无歌/一起听房间内自动隐藏） */
 .mu-mini-player {
   position: absolute;
-  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 64px);
+  bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 66px);
   left: 16px;
   right: 16px;
   z-index: 29;
@@ -1097,23 +1138,26 @@
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.84);
+  border: 0.5px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
   gap: 10px;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.16s ease;
 }
 
 .mu-mini-player.has-song {
   display: flex;
 }
 
+#app-music.mu-hide-mini .mu-mini-player,
 #app-music.mu-kb-open .mu-mini-player,
-#app-music.mu-hide-mini .mu-mini-player {
+#app-music.mu-kb-open .mu-dock-wrap {
   display: none !important;
+}
+
+#app-music.mu-kb-open .mu-sheet-avatar-wrap {
+  display: none;
 }
 
 .mu-mini-player.is-pressed {
@@ -1182,7 +1226,7 @@
   fill: #111111;
 }
 
-/* 分体悬浮底栏：左四连胶囊 + 右独立满铺圆头像（无白边无黑圈） */
+/* 液态玻璃分体悬浮底栏：左 4-Tab 胶囊 + 右同色阶独立圆头像（无白边、无黑圈） */
 .mu-dock-wrap {
   position: absolute;
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
@@ -1194,23 +1238,19 @@
   gap: 10px;
 }
 
-#app-music.mu-kb-open .mu-dock-wrap {
-  display: none !important;
-}
-
 .mu-bottom-bar {
   position: relative;
   flex: 1;
-  height: 54px;
+  height: 56px;
   display: flex;
   align-items: center;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.96) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 0.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   box-sizing: border-box;
 }
 
@@ -1241,15 +1281,15 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: #8e8e93;
+  color: #76767a;
   border-radius: 999px;
   cursor: pointer;
   transition: color 0.2s ease, transform 0.15s ease;
 }
 
 .mu-tab svg {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   stroke-width: 1.9;
   fill: none;
@@ -1276,18 +1316,20 @@
 }
 
 .mu-dock-avatar-btn {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   flex-shrink: 0;
   padding: 0;
-  border: none;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #e5e5ea;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.10);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 0.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   cursor: pointer;
   transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -1300,18 +1342,19 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #e5e5ea;
+  background: transparent;
   background-size: cover;
   background-position: center;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .mu-dock-avatar-inner svg {
-  width: 24px;
-  height: 24px;
-  stroke: #636366;
+  width: 23px;
+  height: 23px;
+  stroke: #3a3a3c;
   stroke-width: 1.9;
   fill: none;
   stroke-linecap: round;
@@ -1322,7 +1365,7 @@
   display: none;
 }
 
-/* 弹窗（关闭一律 display:none，带输入弹窗贴顶防键盘遮挡） */
+/* 弹窗（关闭一律 display:none，带输入弹窗顶部对齐防键盘遮挡） */
 .mu-modal {
   position: absolute;
   inset: 0;
@@ -1516,20 +1559,11 @@
   margin-bottom: 16px;
 }
 
-#app-music.mu-kb-open .mu-sheet-avatar-wrap {
-  margin-bottom: 8px;
-}
-
-#app-music.mu-kb-open .mu-sheet-avatar {
-  width: 52px;
-  height: 52px;
-}
-
 .mu-sheet-avatar {
   width: 76px;
   height: 76px;
   border-radius: 50%;
-  background: #e5e5ea;
+  background: #f2f2f7;
   background-size: cover;
   background-position: center;
   display: flex;
@@ -1541,7 +1575,7 @@
 .mu-sheet-avatar svg {
   width: 30px;
   height: 30px;
-  stroke: #8e8e93;
+  stroke: #636366;
   stroke-width: 1.8;
   fill: none;
 }
@@ -1642,7 +1676,7 @@
   color: #8e8e93;
 }
 
-/* 全屏播放页（关闭时 display:none，支持下拉关闭手势） */
+/* 全屏播放页（关闭时 display:none 不占渲染层） */
 .mu-player-sheet {
   position: absolute;
   inset: 0;
@@ -1828,7 +1862,7 @@
 
 .mu-ps-bar {
   width: 100%;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.10);
   overflow: hidden;
@@ -1975,8 +2009,7 @@ html[data-theme="dark"] .mu-search-input,
 html[data-theme="dark"] .mu-text-input,
 html[data-theme="dark"] .mu-tg-chat-inp { color: #f5f5f7; }
 html[data-theme="dark"] .mu-back-sm,
-html[data-theme="dark"] .mu-head-pill,
-html[data-theme="dark"] .mu-sec-act { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
+html[data-theme="dark"] .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] .mu-back-sm svg { stroke: #f5f5f7; }
 html[data-theme="dark"] .mu-seg-bar { background: #1c1c1e; }
 html[data-theme="dark"] .mu-seg-btn { color: #8e8e93; }
@@ -1986,32 +2019,28 @@ html[data-theme="dark"] .mu-quick-card.is-dark-card { background: #f5f5f7; color
 html[data-theme="dark"] .mu-quick-card.is-dark-card .mu-quick-ico { background: rgba(0, 0, 0, 0.08); }
 html[data-theme="dark"] .mu-quick-card.is-dark-card .mu-quick-sub { color: #636366; }
 html[data-theme="dark"] .mu-quick-ico { background: rgba(255, 255, 255, 0.1); }
+html[data-theme="dark"] .mu-sec-act,
 html[data-theme="dark"] .mu-card-group,
 html[data-theme="dark"] .mu-rect-card,
-html[data-theme="dark"] .mu-tg-pick-row,
-html[data-theme="dark"] .mu-tg-room-card,
-html[data-theme="dark"] .mu-tg-chat-sheet,
 html[data-theme="dark"] .mu-search-box,
 html[data-theme="dark"] .mu-mine-card,
 html[data-theme="dark"] .mu-empty-tip,
 html[data-theme="dark"] .mu-dialog,
-html[data-theme="dark"] .mu-sheet { background: #1c1c1e; color: #f5f5f7; }
-html[data-theme="dark"] .mu-rect-card.is-pressed,
-html[data-theme="dark"] .mu-tg-pick-row.is-pressed { background: #2c2c2e; }
-html[data-theme="dark"] .mu-card-group .mu-rect-card + .mu-rect-card::before,
-html[data-theme="dark"] .mu-tg-pick-row + .mu-tg-pick-row::before { background: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .mu-sheet,
+html[data-theme="dark"] .mu-tg-chat-sheet,
+html[data-theme="dark"] .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+html[data-theme="dark"] .mu-card-group .mu-rect-card,
+html[data-theme="dark"] .mu-tg-pick-row,
+html[data-theme="dark"] .mu-q-row,
+html[data-theme="dark"] .mu-tg-chat-head,
+html[data-theme="dark"] .mu-tg-chat-bar { border-color: rgba(255, 255, 255, 0.08); }
 html[data-theme="dark"] .mu-rect-cover,
 html[data-theme="dark"] .mu-rect-play,
 html[data-theme="dark"] .mu-avatar,
 html[data-theme="dark"] .mu-sheet-avatar,
 html[data-theme="dark"] .mu-mini-cover,
-html[data-theme="dark"] .mu-dock-avatar-btn,
-html[data-theme="dark"] .mu-dock-avatar-inner,
 html[data-theme="dark"] .mu-tg-pick-av,
 html[data-theme="dark"] .mu-tg-av,
-html[data-theme="dark"] .mu-tg-whisper,
-html[data-theme="dark"] .mu-tg-msg.peer,
-html[data-theme="dark"] .mu-tg-chat-inp,
 html[data-theme="dark"] .mu-q-cover,
 html[data-theme="dark"] .mu-dialog-close,
 html[data-theme="dark"] .mu-seg-4,
@@ -2019,17 +2048,21 @@ html[data-theme="dark"] .mu-input-card,
 html[data-theme="dark"] .mu-sheet-btn,
 html[data-theme="dark"] .mu-ps-like,
 html[data-theme="dark"] .mu-ps-art,
-html[data-theme="dark"] .mu-search-clear { background: #2c2c2e; color: #f5f5f7; }
+html[data-theme="dark"] .mu-search-clear,
+html[data-theme="dark"] .mu-tg-msg.peer,
+html[data-theme="dark"] .mu-tg-chat-inp { background: #2c2c2e; color: #f5f5f7; }
 html[data-theme="dark"] .mu-seg-tab.active { background: #3a3a3c; color: #f5f5f7; }
 html[data-theme="dark"] .mu-rect-play svg,
 html[data-theme="dark"] .mu-mini-ctrl svg,
 html[data-theme="dark"] .mu-ps-btn svg,
 html[data-theme="dark"] .mu-ps-btn.main svg { fill: #f5f5f7; }
-html[data-theme="dark"] .mu-mini-player,
-html[data-theme="dark"] .mu-bottom-bar { background: rgba(28, 28, 30, 0.96) !important; border-color: rgba(255, 255, 255, 0.1) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48) !important; }
+html[data-theme="dark"] .mu-mini-player { background: rgba(28, 28, 30, 0.84); border-color: rgba(255, 255, 255, 0.10); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42); }
+html[data-theme="dark"] .mu-bottom-bar,
+html[data-theme="dark"] .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+html[data-theme="dark"] .mu-dock-avatar-inner svg,
+html[data-theme="dark"] .mu-tg-av svg { stroke: #d1d1d6; }
 html[data-theme="dark"] .mu-tab-indicator { background: rgba(255, 255, 255, 0.14); }
-html[data-theme="dark"] .mu-tab.active,
-html[data-theme="dark"] .mu-tg-act-btn.liked { color: #f5f5f7; }
+html[data-theme="dark"] .mu-tab.active { color: #f5f5f7; }
 html[data-theme="dark"] .mu-primary-btn,
 html[data-theme="dark"] .mu-code-btn,
 html[data-theme="dark"] .mu-tg-pick-pill,
@@ -2040,13 +2073,12 @@ html[data-theme="dark"] .mu-player-sheet { background: #000000; color: #f5f5f7; 
 html[data-theme="dark"] .mu-ps-grab { background: rgba(255, 255, 255, 0.24); }
 html[data-theme="dark"] .mu-ps-bar { background: rgba(255, 255, 255, 0.16); }
 html[data-theme="dark"] .mu-ps-bar-fill { background: #f5f5f7; }
-html[data-theme="dark"] .mu-ps-like.liked { color: #f5f5f7; }
-html[data-theme="dark"] .mu-ps-fbtn svg { stroke: #aeaeb2; }
-html[data-theme="dark"] .mu-q-row,
-html[data-theme="dark"] .mu-tg-chat-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
-html[data-theme="dark"] .mu-tg-chat-bar { border-top-color: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .mu-ps-like.liked,
+html[data-theme="dark"] .mu-tg-act-btn.liked { color: #f5f5f7; }
+html[data-theme="dark"] .mu-ps-fbtn svg,
+html[data-theme="dark"] .mu-tg-act-btn { color: #aeaeb2; stroke: #aeaeb2; }
+html[data-theme="dark"] .mu-tg-stem { fill: #e5e5ea; stroke: rgba(255, 255, 255, 0.2); }
 html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.12); color: #d1d1d6; }
-html[data-theme="dark"] .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
 
 /* ===== 跟随系统深色模式 ===== */
 @media (prefers-color-scheme: dark) {
@@ -2068,8 +2100,7 @@ html[data-theme="dark"] .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
   html:not([data-theme="light"]) .mu-text-input,
   html:not([data-theme="light"]) .mu-tg-chat-inp { color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-back-sm,
-  html:not([data-theme="light"]) .mu-head-pill,
-  html:not([data-theme="light"]) .mu-sec-act { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
+  html:not([data-theme="light"]) .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
   html:not([data-theme="light"]) .mu-back-sm svg { stroke: #f5f5f7; }
   html:not([data-theme="light"]) .mu-seg-bar { background: #1c1c1e; }
   html:not([data-theme="light"]) .mu-seg-btn { color: #8e8e93; }
@@ -2079,32 +2110,28 @@ html[data-theme="dark"] .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
   html:not([data-theme="light"]) .mu-quick-card.is-dark-card .mu-quick-ico { background: rgba(0, 0, 0, 0.08); }
   html:not([data-theme="light"]) .mu-quick-card.is-dark-card .mu-quick-sub { color: #636366; }
   html:not([data-theme="light"]) .mu-quick-ico { background: rgba(255, 255, 255, 0.1); }
+  html:not([data-theme="light"]) .mu-sec-act,
   html:not([data-theme="light"]) .mu-card-group,
   html:not([data-theme="light"]) .mu-rect-card,
-  html:not([data-theme="light"]) .mu-tg-pick-row,
-  html:not([data-theme="light"]) .mu-tg-room-card,
-  html:not([data-theme="light"]) .mu-tg-chat-sheet,
   html:not([data-theme="light"]) .mu-search-box,
   html:not([data-theme="light"]) .mu-mine-card,
   html:not([data-theme="light"]) .mu-empty-tip,
   html:not([data-theme="light"]) .mu-dialog,
-  html:not([data-theme="light"]) .mu-sheet { background: #1c1c1e; color: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-rect-card.is-pressed,
-  html:not([data-theme="light"]) .mu-tg-pick-row.is-pressed { background: #2c2c2e; }
-  html:not([data-theme="light"]) .mu-card-group .mu-rect-card + .mu-rect-card::before,
-  html:not([data-theme="light"]) .mu-tg-pick-row + .mu-tg-pick-row::before { background: rgba(255, 255, 255, 0.08); }
+  html:not([data-theme="light"]) .mu-sheet,
+  html:not([data-theme="light"]) .mu-tg-chat-sheet,
+  html:not([data-theme="light"]) .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-card-group .mu-rect-card,
+  html:not([data-theme="light"]) .mu-tg-pick-row,
+  html:not([data-theme="light"]) .mu-q-row,
+  html:not([data-theme="light"]) .mu-tg-chat-head,
+  html:not([data-theme="light"]) .mu-tg-chat-bar { border-color: rgba(255, 255, 255, 0.08); }
   html:not([data-theme="light"]) .mu-rect-cover,
   html:not([data-theme="light"]) .mu-rect-play,
   html:not([data-theme="light"]) .mu-avatar,
   html:not([data-theme="light"]) .mu-sheet-avatar,
   html:not([data-theme="light"]) .mu-mini-cover,
-  html:not([data-theme="light"]) .mu-dock-avatar-btn,
-  html:not([data-theme="light"]) .mu-dock-avatar-inner,
   html:not([data-theme="light"]) .mu-tg-pick-av,
   html:not([data-theme="light"]) .mu-tg-av,
-  html:not([data-theme="light"]) .mu-tg-whisper,
-  html:not([data-theme="light"]) .mu-tg-msg.peer,
-  html:not([data-theme="light"]) .mu-tg-chat-inp,
   html:not([data-theme="light"]) .mu-q-cover,
   html:not([data-theme="light"]) .mu-dialog-close,
   html:not([data-theme="light"]) .mu-seg-4,
@@ -2112,17 +2139,21 @@ html[data-theme="dark"] .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
   html:not([data-theme="light"]) .mu-sheet-btn,
   html:not([data-theme="light"]) .mu-ps-like,
   html:not([data-theme="light"]) .mu-ps-art,
-  html:not([data-theme="light"]) .mu-search-clear { background: #2c2c2e; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-search-clear,
+  html:not([data-theme="light"]) .mu-tg-msg.peer,
+  html:not([data-theme="light"]) .mu-tg-chat-inp { background: #2c2c2e; color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-seg-tab.active { background: #3a3a3c; color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-rect-play svg,
   html:not([data-theme="light"]) .mu-mini-ctrl svg,
   html:not([data-theme="light"]) .mu-ps-btn svg,
   html:not([data-theme="light"]) .mu-ps-btn.main svg { fill: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-mini-player,
-  html:not([data-theme="light"]) .mu-bottom-bar { background: rgba(28, 28, 30, 0.96) !important; border-color: rgba(255, 255, 255, 0.1) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48) !important; }
+  html:not([data-theme="light"]) .mu-mini-player { background: rgba(28, 28, 30, 0.84); border-color: rgba(255, 255, 255, 0.10); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42); }
+  html:not([data-theme="light"]) .mu-bottom-bar,
+  html:not([data-theme="light"]) .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+  html:not([data-theme="light"]) .mu-dock-avatar-inner svg,
+  html:not([data-theme="light"]) .mu-tg-av svg { stroke: #d1d1d6; }
   html:not([data-theme="light"]) .mu-tab-indicator { background: rgba(255, 255, 255, 0.14); }
-  html:not([data-theme="light"]) .mu-tab.active,
-  html:not([data-theme="light"]) .mu-tg-act-btn.liked { color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-tab.active { color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-primary-btn,
   html:not([data-theme="light"]) .mu-code-btn,
   html:not([data-theme="light"]) .mu-tg-pick-pill,
@@ -2133,11 +2164,10 @@ html[data-theme="dark"] .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
   html:not([data-theme="light"]) .mu-ps-grab { background: rgba(255, 255, 255, 0.24); }
   html:not([data-theme="light"]) .mu-ps-bar { background: rgba(255, 255, 255, 0.16); }
   html:not([data-theme="light"]) .mu-ps-bar-fill { background: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-ps-like.liked { color: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-ps-fbtn svg { stroke: #aeaeb2; }
-  html:not([data-theme="light"]) .mu-q-row,
-  html:not([data-theme="light"]) .mu-tg-chat-head { border-bottom-color: rgba(255, 255, 255, 0.08); }
-  html:not([data-theme="light"]) .mu-tg-chat-bar { border-top-color: rgba(255, 255, 255, 0.08); }
+  html:not([data-theme="light"]) .mu-ps-like.liked,
+  html:not([data-theme="light"]) .mu-tg-act-btn.liked { color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-ps-fbtn svg,
+  html:not([data-theme="light"]) .mu-tg-act-btn { color: #aeaeb2; stroke: #aeaeb2; }
+  html:not([data-theme="light"]) .mu-tg-stem { fill: #e5e5ea; stroke: rgba(255, 255, 255, 0.2); }
   html:not([data-theme="light"]) .mu-back-cover-btn { background: rgba(255, 255, 255, 0.12); color: #d1d1d6; }
-  html:not([data-theme="light"]) .mu-tg-cord path { stroke: rgba(255, 255, 255, 0.5); }
 }
