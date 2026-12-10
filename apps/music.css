@@ -1,8 +1,8 @@
 /* =========================================================
    音乐 App (apps/music.css)
    - 黑白灰极简风 + 完整三态日夜切换（浅色 / 手动深色 / 跟随系统）
-   - 液态玻璃分体底栏（左 4-Tab 胶囊 + 右同色阶独立圆头像）
-   - 轻透半透明迷你播放器（无毛玻璃防卡顿）+ 全屏沉浸一起听与动态缠绕耳机线
+   - 液态玻璃分体底栏 + 轻透半透明迷你播放器（!important 锁底不加毛玻璃）
+   - 精致动态缠绕有线耳机 + 首页极简榜单与最近常听 + 柔弹按键手感
    ========================================================= */
 #app-music {
   background: #efefef;
@@ -17,7 +17,11 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 0 0 calc(158px + env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+#app-music.mu-has-mini .mu-body {
+  padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
 }
 
 #app-music.mu-in-tg-room .mu-body {
@@ -58,20 +62,21 @@
   justify-content: center;
   background: #ffffff;
   border: 0.5px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-back-sm.is-pressed {
-  transform: scale(0.9);
+  transform: scale(0.88);
   opacity: 0.78;
+  transition-duration: 0.09s;
 }
 
 .mu-back-sm svg {
   width: 16px;
   height: 16px;
-  stroke: #111111;
+  stroke: #1c1c1e;
   stroke-width: 2.2;
   fill: none;
   stroke-linecap: round;
@@ -82,23 +87,25 @@
   padding: 6px 13px;
   border-radius: 999px;
   background: #ffffff;
-  color: #111111;
+  color: #1c1c1e;
   font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 600;
   border: 0.5px solid rgba(0, 0, 0, 0.06);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   flex-shrink: 0;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-head-pill.is-pressed {
-  transform: scale(0.93);
+  transform: scale(0.92);
   opacity: 0.78;
+  transition-duration: 0.09s;
 }
 
-/* 首页分段切换条 */
+/* 首页滑动胶囊分段条 */
 .mu-seg-bar {
+  position: relative;
   display: flex;
   margin: 2px 18px 14px;
   padding: 3px;
@@ -106,7 +113,25 @@
   background: #e5e5ea;
 }
 
+.mu-seg-indicator {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(33.333% - 2px);
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+.mu-seg-bar.seg-1 .mu-seg-indicator { transform: translateX(100%); }
+.mu-seg-bar.seg-2 .mu-seg-indicator { transform: translateX(200%); }
+
 .mu-seg-btn {
+  position: relative;
+  z-index: 1;
   flex: 1;
   text-align: center;
   padding: 7px 0;
@@ -115,18 +140,17 @@
   font-weight: 500;
   color: #636366;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  transition: color 0.22s ease, transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-seg-btn.active {
-  background: #ffffff;
   color: #111111;
   font-weight: 600;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
 .mu-seg-btn.is-pressed {
-  transform: scale(0.96);
+  transform: scale(0.95);
+  transition-duration: 0.09s;
 }
 
 /* 双快捷大卡（每日推荐 + 热歌榜 / 音乐库） */
@@ -149,17 +173,19 @@
   color: #111111;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-quick-card.is-dark-card {
   background: #1c1c1e;
   color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
 }
 
 .mu-quick-card.is-pressed {
-  transform: scale(0.96);
+  transform: scale(0.955);
   opacity: 0.88;
+  transition-duration: 0.09s;
 }
 
 .mu-quick-ico {
@@ -199,7 +225,7 @@
 }
 
 .mu-quick-card.is-dark-card .mu-quick-sub {
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.66);
 }
 
 /* 区块标题行 */
@@ -227,12 +253,13 @@
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
 }
 
 .mu-sec-act.is-pressed {
-  transform: scale(0.93);
+  transform: scale(0.92);
   opacity: 0.78;
+  transition-duration: 0.09s;
 }
 
 .mu-sec-act svg {
@@ -245,7 +272,7 @@
   stroke-linejoin: round;
 }
 
-/* 合并圆角大白卡（开始收听 / 一起听选人） */
+/* 合并圆角大白卡 */
 .mu-card-group-wrap {
   padding: 0 18px 20px;
 }
@@ -277,12 +304,13 @@
   padding: 10px 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.18s ease;
 }
 
 .mu-rect-card.is-pressed {
   transform: scale(0.975);
-  opacity: 0.85;
+  background-color: #f5f5f7;
+  transition-duration: 0.09s;
 }
 
 .mu-rect-cover {
@@ -332,8 +360,8 @@
 }
 
 .mu-rect-play {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: #f2f2f7;
   display: flex;
@@ -345,10 +373,10 @@
 .mu-rect-play svg {
   width: 12px;
   height: 12px;
-  fill: #111111;
+  fill: #1c1c1e;
 }
 
-/* 横滑歌单 / 艺人 & 网格 */
+/* 横滑歌单 / 艺人 / 极简榜单 & 网格 */
 .mu-shelf {
   display: flex;
   gap: 14px;
@@ -381,7 +409,7 @@
   flex-direction: column;
   gap: 7px;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-grid-2 .mu-card {
@@ -389,8 +417,9 @@
 }
 
 .mu-card.is-pressed {
-  transform: scale(0.96);
+  transform: scale(0.955);
   opacity: 0.85;
+  transition-duration: 0.09s;
 }
 
 .mu-cover {
@@ -431,6 +460,54 @@
   text-overflow: ellipsis;
 }
 
+.mu-chart-card {
+  width: 132px;
+  height: 112px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  padding: 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
+}
+
+.mu-chart-card.is-dark {
+  background: #1c1c1e;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.mu-chart-card.is-pressed {
+  transform: scale(0.95);
+  opacity: 0.86;
+  transition-duration: 0.09s;
+}
+
+.mu-chart-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.55;
+}
+
+.mu-chart-name {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mu-chart-sub {
+  font-size: 11px;
+  opacity: 0.58;
+  margin-top: 2px;
+}
+
 .mu-artist {
   width: 96px;
   flex-shrink: 0;
@@ -439,12 +516,13 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-artist.is-pressed {
-  transform: scale(0.94);
+  transform: scale(0.93);
   opacity: 0.85;
+  transition-duration: 0.09s;
 }
 
 .mu-artist-pic {
@@ -507,7 +585,7 @@
   cursor: pointer;
 }
 
-/* ===== 一起听（选人列表 + 全屏沉浸房间 + 动态缠绕耳机线） ===== */
+/* ===== 一起听（选人列表 + 全屏沉浸房间 + 精致动态缠绕耳机线） ===== */
 .mu-tg-pick-row {
   display: flex;
   align-items: center;
@@ -515,7 +593,7 @@
   padding: 13px 16px;
   border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-tg-pick-row:last-child {
@@ -523,7 +601,9 @@
 }
 
 .mu-tg-pick-row.is-pressed {
-  opacity: 0.65;
+  background-color: #f5f5f7;
+  transform: scale(0.98);
+  transition-duration: 0.09s;
 }
 
 .mu-tg-pick-av {
@@ -546,12 +626,13 @@
 }
 
 .mu-tg-pick-pill {
-  padding: 6px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   font-size: 12px;
   font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   flex-shrink: 0;
 }
 
@@ -595,8 +676,8 @@
 
 .mu-tg-pair-wrap {
   position: relative;
-  width: 184px;
-  height: 112px;
+  width: 196px;
+  height: 118px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -612,10 +693,10 @@
 }
 
 .mu-tg-av {
-  width: 60px;
-  height: 60px;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.86);
   background-size: cover;
   background-position: center;
   display: flex;
@@ -623,17 +704,17 @@
   justify-content: center;
   font-weight: 700;
   color: #3a3a3c;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
   overflow: hidden;
 }
 
 .mu-tg-av.is-peer {
-  margin-left: -6px;
+  margin-left: -8px;
 }
 
 .mu-tg-av svg {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   stroke: #3a3a3c;
   stroke-width: 1.9;
   fill: none;
@@ -655,52 +736,54 @@
   overflow: visible;
 }
 
-.mu-tg-stem {
+.mu-tg-nub {
   fill: #ffffff;
-  stroke: rgba(0, 0, 0, 0.10);
-  stroke-width: 0.9;
+  stroke: rgba(0, 0, 0, 0.12);
+  stroke-width: 0.7;
 }
 
 .mu-tg-cord-base {
   fill: none;
-  stroke-width: 1.8;
+  stroke-width: 1.25;
   stroke-linecap: round;
 }
 
 .mu-tg-cord-glow {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.85);
-  stroke-width: 1.6;
+  stroke: rgba(255, 255, 255, 0.92);
+  stroke-width: 1.3;
   stroke-linecap: round;
-  stroke-dasharray: 22 140;
+  stroke-dasharray: 20 148;
   opacity: 0;
 }
 
 .mu-tg-cord-group {
-  transform-origin: 92px 46px;
+  transform-origin: 98px 50px;
 }
 
 @keyframes muCordSway {
-  0%, 100% { transform: rotate(-1.5deg) translateY(0); }
-  50% { transform: rotate(1.5deg) translateY(1.2px); }
+  0%, 100% { transform: rotate(-1.3deg) translateY(0); }
+  50% { transform: rotate(1.3deg) translateY(1px); }
 }
 
 @keyframes muCordFlow {
-  0% { stroke-dashoffset: 162; }
+  0% { stroke-dashoffset: 168; }
   100% { stroke-dashoffset: 0; }
 }
 
 .mu-tg-pair-wrap.playing .mu-tg-cord-group {
-  animation: muCordSway 4.4s ease-in-out infinite;
+  animation: muCordSway 4.8s ease-in-out infinite;
 }
 
 .mu-tg-pair-wrap.playing .mu-tg-cord-glow {
-  opacity: 0.9;
-  animation: muCordFlow 3s linear infinite;
+  opacity: 0.85;
+  animation: muCordFlow 3.2s linear infinite;
 }
 
 .mu-tg-duration {
-  margin-top: -8px;
+  margin-top: -12px;
+  position: relative;
+  z-index: 3;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   color: #8e8e93;
   text-align: center;
@@ -802,7 +885,7 @@
   display: inline-block;
 }
 
-/* 5 键对称操作栏（聊天按钮正中） */
+/* 5 键对称操作栏（聊天按钮正中，纯图标带按压柔光底晕） */
 .mu-tg-actions {
   width: 100%;
   display: flex;
@@ -813,20 +896,21 @@
 }
 
 .mu-tg-act-btn {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #555555;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.2s ease, opacity 0.18s ease;
 }
 
 .mu-tg-act-btn.is-pressed {
-  transform: scale(0.88);
-  opacity: 0.72;
+  transform: scale(0.86);
+  background-color: rgba(0, 0, 0, 0.07);
+  transition-duration: 0.09s;
 }
 
 .mu-tg-act-btn svg {
@@ -840,7 +924,7 @@
 }
 
 .mu-tg-act-btn.liked {
-  color: #111111;
+  color: #1c1c1e;
 }
 
 .mu-tg-act-btn.liked svg {
@@ -851,19 +935,20 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-tg-chat-btn.is-pressed {
-  transform: scale(0.9);
-  opacity: 0.85;
+  transform: scale(0.88);
+  opacity: 0.86;
+  transition-duration: 0.09s;
 }
 
 .mu-tg-chat-btn svg {
@@ -933,7 +1018,7 @@
 
 .mu-tg-msg.me {
   align-self: flex-end;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   border-bottom-right-radius: 6px;
 }
@@ -968,18 +1053,19 @@
 .mu-tg-chat-send {
   padding: 10px 16px;
   border-radius: 999px;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
   flex-shrink: 0;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
 }
 
 .mu-tg-chat-send.is-pressed {
-  transform: scale(0.94);
-  opacity: 0.8;
+  transform: scale(0.92);
+  opacity: 0.82;
+  transition-duration: 0.09s;
 }
 
 /* 搜索页 */
@@ -1053,12 +1139,13 @@
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.18s ease;
 }
 
 .mu-mine-card.is-pressed {
-  transform: scale(0.98);
+  transform: scale(0.975);
   opacity: 0.88;
+  transition-duration: 0.09s;
 }
 
 .mu-profile-row,
@@ -1126,7 +1213,7 @@
   flex-shrink: 0;
 }
 
-/* 悬浮迷你播放器：轻透半透明（不加毛玻璃防卡顿，无歌/一起听房间内自动隐藏） */
+/* 悬浮迷你播放器：轻透半透明（!important 防全局覆盖，不加毛玻璃） */
 .mu-mini-player {
   position: absolute;
   bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + 66px);
@@ -1138,12 +1225,14 @@
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.84);
-  border: 0.5px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+  background: rgba(255, 255, 255, 0.86) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
   gap: 10px;
   cursor: pointer;
-  transition: transform 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-mini-player.has-song {
@@ -1161,7 +1250,8 @@
 }
 
 .mu-mini-player.is-pressed {
-  transform: scale(0.985);
+  transform: scale(0.98);
+  transition-duration: 0.09s;
 }
 
 .mu-mini-cover {
@@ -1206,24 +1296,25 @@
 }
 
 .mu-mini-ctrl {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.18s ease;
 }
 
 .mu-mini-ctrl.is-pressed {
-  transform: scale(0.88);
-  opacity: 0.7;
+  transform: scale(0.86);
+  background-color: rgba(0, 0, 0, 0.07);
+  transition-duration: 0.09s;
 }
 
 .mu-mini-ctrl svg {
   width: 18px;
   height: 18px;
-  fill: #111111;
+  fill: #1c1c1e;
 }
 
 /* 液态玻璃分体悬浮底栏：左 4-Tab 胶囊 + 右同色阶独立圆头像（无白边、无黑圈） */
@@ -1262,7 +1353,7 @@
   height: calc(100% - 8px);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.07);
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
   pointer-events: none;
 }
 
@@ -1284,7 +1375,7 @@
   color: #76767a;
   border-radius: 999px;
   cursor: pointer;
-  transition: color 0.2s ease, transform 0.15s ease;
+  transition: color 0.2s ease, transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-tab svg {
@@ -1312,7 +1403,8 @@
 }
 
 .mu-tab.is-pressed {
-  transform: scale(0.92);
+  transform: scale(0.9);
+  transition-duration: 0.09s;
 }
 
 .mu-dock-avatar-btn {
@@ -1331,11 +1423,12 @@
   border: 0.5px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-dock-avatar-btn.is-pressed {
-  transform: scale(0.9);
+  transform: scale(0.89);
+  transition-duration: 0.09s;
 }
 
 .mu-dock-avatar-inner {
@@ -1365,7 +1458,22 @@
   display: none;
 }
 
-/* 弹窗（关闭一律 display:none，带输入弹窗顶部对齐防键盘遮挡） */
+/* 弹窗与抽屉（关闭严格 display:none，打开轻柔上滑渐显） */
+@keyframes muFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes muSheetUp {
+  from { transform: translateY(28px); opacity: 0.65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes muDialogPop {
+  from { transform: scale(0.95) translateY(10px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
 .mu-modal {
   position: absolute;
   inset: 0;
@@ -1384,6 +1492,16 @@
 
 .mu-modal.open {
   display: flex;
+  animation: muFadeIn 0.2s ease-out;
+}
+
+.mu-modal.open .mu-sheet,
+.mu-modal.open .mu-tg-chat-sheet {
+  animation: muSheetUp 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mu-modal.open .mu-dialog {
+  animation: muDialogPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mu-dialog {
@@ -1436,6 +1554,7 @@
   color: #636366;
   border-radius: 9px;
   cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .mu-seg-tab.active {
@@ -1477,7 +1596,7 @@
 .mu-code-btn {
   padding: 6px 10px;
   border-radius: 9px;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   font-size: 12px;
   font-weight: 500;
@@ -1490,19 +1609,21 @@
   text-align: center;
   padding: 12px;
   border-radius: 14px;
-  background: #111111;
+  background: #1c1c1e;
   color: #ffffff;
   font-size: var(--app-font-size, 15px);
   font-weight: 600;
   margin-top: 6px;
   cursor: pointer;
   box-sizing: border-box;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10);
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
 }
 
 .mu-primary-btn.is-pressed {
-  transform: scale(0.97);
-  opacity: 0.85;
+  transform: scale(0.96);
+  opacity: 0.86;
+  transition-duration: 0.09s;
 }
 
 .mu-dialog-tip {
@@ -1549,6 +1670,13 @@
   color: #111111;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease;
+}
+
+.mu-sheet-btn.is-pressed {
+  transform: scale(0.92);
+  opacity: 0.78;
+  transition-duration: 0.09s;
 }
 
 .mu-sheet-avatar-wrap {
@@ -1613,11 +1741,13 @@
   padding: 11px 4px;
   border-bottom: 0.5px solid rgba(0, 0, 0, 0.07);
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-q-row.is-pressed {
   opacity: 0.65;
+  transform: scale(0.985);
+  transition-duration: 0.09s;
 }
 
 .mu-q-row:last-child {
@@ -1676,7 +1806,7 @@
   color: #8e8e93;
 }
 
-/* 全屏播放页（关闭时 display:none 不占渲染层） */
+/* 全屏播放页（关闭时 display:none，打开柔滑上滑） */
 .mu-player-sheet {
   position: absolute;
   inset: 0;
@@ -1692,6 +1822,7 @@
 
 .mu-player-sheet.open {
   display: flex;
+  animation: muSheetUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mu-ps-grab-wrap {
@@ -1823,8 +1954,8 @@
 }
 
 .mu-ps-like {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: #f2f2f7;
   display: flex;
@@ -1833,11 +1964,12 @@
   color: #636366;
   flex-shrink: 0;
   cursor: pointer;
-  transition: transform 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 .mu-ps-like.is-pressed {
-  transform: scale(0.88);
+  transform: scale(0.86);
+  transition-duration: 0.09s;
 }
 
 .mu-ps-like svg {
@@ -1849,7 +1981,7 @@
 }
 
 .mu-ps-like.liked {
-  color: #111111;
+  color: #1c1c1e;
 }
 
 .mu-ps-like.liked svg {
@@ -1872,7 +2004,7 @@
 .mu-ps-bar-fill {
   width: 0%;
   height: 100%;
-  background: #111111;
+  background: #1c1c1e;
 }
 
 .mu-ps-times {
@@ -1893,28 +2025,30 @@
 .mu-ps-btn {
   width: 48px;
   height: 48px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.2s ease;
 }
 
 .mu-ps-btn.is-pressed {
-  transform: scale(0.88);
-  opacity: 0.72;
+  transform: scale(0.86);
+  background-color: rgba(0, 0, 0, 0.07);
+  transition-duration: 0.09s;
 }
 
 .mu-ps-btn svg {
   width: 28px;
   height: 28px;
-  fill: #333333;
+  fill: #2c2c2e;
 }
 
 .mu-ps-btn.main svg {
   width: 42px;
   height: 42px;
-  fill: #111111;
+  fill: #1c1c1e;
 }
 
 .mu-ps-vol {
@@ -1960,18 +2094,20 @@
 }
 
 .mu-ps-fbtn {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.28s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.2s ease;
 }
 
 .mu-ps-fbtn.is-pressed {
-  transform: scale(0.88);
-  opacity: 0.72;
+  transform: scale(0.86);
+  background-color: rgba(0, 0, 0, 0.07);
+  transition-duration: 0.09s;
 }
 
 .mu-ps-fbtn svg {
@@ -2012,10 +2148,13 @@ html[data-theme="dark"] .mu-back-sm,
 html[data-theme="dark"] .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] .mu-back-sm svg { stroke: #f5f5f7; }
 html[data-theme="dark"] .mu-seg-bar { background: #1c1c1e; }
+html[data-theme="dark"] .mu-seg-indicator { background: #2c2c2e; }
 html[data-theme="dark"] .mu-seg-btn { color: #8e8e93; }
-html[data-theme="dark"] .mu-seg-btn.active { background: #2c2c2e; color: #f5f5f7; }
-html[data-theme="dark"] .mu-quick-card { background: #1c1c1e; color: #f5f5f7; }
-html[data-theme="dark"] .mu-quick-card.is-dark-card { background: #f5f5f7; color: #111111; }
+html[data-theme="dark"] .mu-seg-btn.active { color: #f5f5f7; }
+html[data-theme="dark"] .mu-quick-card,
+html[data-theme="dark"] .mu-chart-card { background: #1c1c1e; color: #f5f5f7; }
+html[data-theme="dark"] .mu-quick-card.is-dark-card,
+html[data-theme="dark"] .mu-chart-card.is-dark { background: #f5f5f7; color: #111111; }
 html[data-theme="dark"] .mu-quick-card.is-dark-card .mu-quick-ico { background: rgba(0, 0, 0, 0.08); }
 html[data-theme="dark"] .mu-quick-card.is-dark-card .mu-quick-sub { color: #636366; }
 html[data-theme="dark"] .mu-quick-ico { background: rgba(255, 255, 255, 0.1); }
@@ -2029,6 +2168,8 @@ html[data-theme="dark"] .mu-dialog,
 html[data-theme="dark"] .mu-sheet,
 html[data-theme="dark"] .mu-tg-chat-sheet,
 html[data-theme="dark"] .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+html[data-theme="dark"] .mu-rect-card.is-pressed,
+html[data-theme="dark"] .mu-tg-pick-row.is-pressed { background-color: #2c2c2e; }
 html[data-theme="dark"] .mu-card-group .mu-rect-card,
 html[data-theme="dark"] .mu-tg-pick-row,
 html[data-theme="dark"] .mu-q-row,
@@ -2056,7 +2197,11 @@ html[data-theme="dark"] .mu-rect-play svg,
 html[data-theme="dark"] .mu-mini-ctrl svg,
 html[data-theme="dark"] .mu-ps-btn svg,
 html[data-theme="dark"] .mu-ps-btn.main svg { fill: #f5f5f7; }
-html[data-theme="dark"] .mu-mini-player { background: rgba(28, 28, 30, 0.84); border-color: rgba(255, 255, 255, 0.10); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42); }
+html[data-theme="dark"] .mu-mini-ctrl.is-pressed,
+html[data-theme="dark"] .mu-ps-btn.is-pressed,
+html[data-theme="dark"] .mu-ps-fbtn.is-pressed,
+html[data-theme="dark"] .mu-tg-act-btn.is-pressed { background-color: rgba(255, 255, 255, 0.12); }
+html[data-theme="dark"] .mu-mini-player { background: rgba(28, 28, 30, 0.86) !important; border-color: rgba(255, 255, 255, 0.10) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44); }
 html[data-theme="dark"] .mu-bottom-bar,
 html[data-theme="dark"] .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 html[data-theme="dark"] .mu-dock-avatar-inner svg,
@@ -2077,7 +2222,7 @@ html[data-theme="dark"] .mu-ps-like.liked,
 html[data-theme="dark"] .mu-tg-act-btn.liked { color: #f5f5f7; }
 html[data-theme="dark"] .mu-ps-fbtn svg,
 html[data-theme="dark"] .mu-tg-act-btn { color: #aeaeb2; stroke: #aeaeb2; }
-html[data-theme="dark"] .mu-tg-stem { fill: #e5e5ea; stroke: rgba(255, 255, 255, 0.2); }
+html[data-theme="dark"] .mu-tg-nub { fill: #f5f5f7; stroke: rgba(255, 255, 255, 0.25); }
 html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.12); color: #d1d1d6; }
 
 /* ===== 跟随系统深色模式 ===== */
@@ -2103,10 +2248,13 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-head-pill { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
   html:not([data-theme="light"]) .mu-back-sm svg { stroke: #f5f5f7; }
   html:not([data-theme="light"]) .mu-seg-bar { background: #1c1c1e; }
+  html:not([data-theme="light"]) .mu-seg-indicator { background: #2c2c2e; }
   html:not([data-theme="light"]) .mu-seg-btn { color: #8e8e93; }
-  html:not([data-theme="light"]) .mu-seg-btn.active { background: #2c2c2e; color: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-quick-card { background: #1c1c1e; color: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-quick-card.is-dark-card { background: #f5f5f7; color: #111111; }
+  html:not([data-theme="light"]) .mu-seg-btn.active { color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-quick-card,
+  html:not([data-theme="light"]) .mu-chart-card { background: #1c1c1e; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-quick-card.is-dark-card,
+  html:not([data-theme="light"]) .mu-chart-card.is-dark { background: #f5f5f7; color: #111111; }
   html:not([data-theme="light"]) .mu-quick-card.is-dark-card .mu-quick-ico { background: rgba(0, 0, 0, 0.08); }
   html:not([data-theme="light"]) .mu-quick-card.is-dark-card .mu-quick-sub { color: #636366; }
   html:not([data-theme="light"]) .mu-quick-ico { background: rgba(255, 255, 255, 0.1); }
@@ -2120,6 +2268,8 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-sheet,
   html:not([data-theme="light"]) .mu-tg-chat-sheet,
   html:not([data-theme="light"]) .mu-tg-whisper { background: #1c1c1e; color: #f5f5f7; }
+  html:not([data-theme="light"]) .mu-rect-card.is-pressed,
+  html:not([data-theme="light"]) .mu-tg-pick-row.is-pressed { background-color: #2c2c2e; }
   html:not([data-theme="light"]) .mu-card-group .mu-rect-card,
   html:not([data-theme="light"]) .mu-tg-pick-row,
   html:not([data-theme="light"]) .mu-q-row,
@@ -2147,7 +2297,11 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-mini-ctrl svg,
   html:not([data-theme="light"]) .mu-ps-btn svg,
   html:not([data-theme="light"]) .mu-ps-btn.main svg { fill: #f5f5f7; }
-  html:not([data-theme="light"]) .mu-mini-player { background: rgba(28, 28, 30, 0.84); border-color: rgba(255, 255, 255, 0.10); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42); }
+  html:not([data-theme="light"]) .mu-mini-ctrl.is-pressed,
+  html:not([data-theme="light"]) .mu-ps-btn.is-pressed,
+  html:not([data-theme="light"]) .mu-ps-fbtn.is-pressed,
+  html:not([data-theme="light"]) .mu-tg-act-btn.is-pressed { background-color: rgba(255, 255, 255, 0.12); }
+  html:not([data-theme="light"]) .mu-mini-player { background: rgba(28, 28, 30, 0.86) !important; border-color: rgba(255, 255, 255, 0.10) !important; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44); }
   html:not([data-theme="light"]) .mu-bottom-bar,
   html:not([data-theme="light"]) .mu-dock-avatar-btn { background: rgba(28, 28, 30, 0.72); border-color: rgba(255, 255, 255, 0.16); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
   html:not([data-theme="light"]) .mu-dock-avatar-inner svg,
@@ -2168,6 +2322,6 @@ html[data-theme="dark"] .mu-back-cover-btn { background: rgba(255, 255, 255, 0.1
   html:not([data-theme="light"]) .mu-tg-act-btn.liked { color: #f5f5f7; }
   html:not([data-theme="light"]) .mu-ps-fbtn svg,
   html:not([data-theme="light"]) .mu-tg-act-btn { color: #aeaeb2; stroke: #aeaeb2; }
-  html:not([data-theme="light"]) .mu-tg-stem { fill: #e5e5ea; stroke: rgba(255, 255, 255, 0.2); }
+  html:not([data-theme="light"]) .mu-tg-nub { fill: #f5f5f7; stroke: rgba(255, 255, 255, 0.25); }
   html:not([data-theme="light"]) .mu-back-cover-btn { background: rgba(255, 255, 255, 0.12); color: #d1d1d6; }
 }
