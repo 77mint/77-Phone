@@ -229,30 +229,36 @@
     }
   }
 
+  function compressImageSource(srcUrl, cb) {
+    var img = new Image();
+    img.onload = function () {
+      var maxW = 420;
+      var maxH = 630;
+      var w = img.naturalWidth || maxW;
+      var h = img.naturalHeight || maxH;
+      var ratio = Math.min(1, maxW / w, maxH / h);
+      var cw = Math.max(1, Math.round(w * ratio));
+      var ch = Math.max(1, Math.round(h * ratio));
+      var canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+      try {
+        cb(canvas.toDataURL('image/jpeg', 0.82));
+      } catch (e) {
+        cb(srcUrl);
+      }
+    };
+    img.onerror = function () { cb(''); };
+    img.src = srcUrl;
+  }
+
   function compressCoverFile(file, cb) {
     var reader = new FileReader();
     reader.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        var maxW = 420;
-        var maxH = 630;
-        var w = img.naturalWidth || maxW;
-        var h = img.naturalHeight || maxH;
-        var ratio = Math.min(1, maxW / w, maxH / h);
-        var cw = Math.max(1, Math.round(w * ratio));
-        var ch = Math.max(1, Math.round(h * ratio));
-        var canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
-        try {
-          cb(canvas.toDataURL('image/jpeg', 0.82));
-        } catch (e) {
-          cb(reader.result);
-        }
-      };
-      img.onerror = function () { cb(reader.result); };
-      img.src = reader.result;
+      compressImageSource(reader.result, function (out) {
+        cb(out || reader.result);
+      });
     };
     reader.readAsDataURL(file);
   }
@@ -419,7 +425,7 @@
             '<div class="bk-menu-btn bk-pressable" id="bkMenuSetCurrent">设为当前在读</div>' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuEditInfo">编辑书名与作者</div>' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuEditCover">更换书封图片</div>' +
-            '<div class="bk-menu-btn bk-pressable" id="bkMenuImportTxt">导入 TXT 替换正文</div>' +
+            '<div class="bk-menu-btn bk-pressable" id="bkMenuImportTxt">导入 TXT / EPUB 替换正文</div>' +
             '<div class="bk-menu-btn is-danger bk-pressable" id="bkMenuDeleteBook">删除图书</div>' +
             '<div class="bk-menu-btn is-cancel bk-pressable" id="bkCloseBookMenu">取消</div>' +
           '</div>' +
@@ -471,7 +477,7 @@
 
       '<div class="bk-toast" id="bkToast"></div>' +
       '<input type="file" id="bkInputCover" accept="image/*" style="display:none;">' +
-      '<input type="file" id="bkInputTxt" accept=".txt,text/plain" style="display:none;">' +
+      '<input type="file" id="bkInputTxt" accept=".txt,.epub,text/plain,application/epub+zip" style="display:none;">' +
     '</div>';
 
   var shellEl = document.getElementById('bkShell');
@@ -489,7 +495,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
   }
 
   function shareTextNative(title, text, fallbackMsg) {
@@ -562,7 +568,7 @@
     }).filter(Boolean);
 
     if (!five.length) {
-      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，去「书库」导入一本 TXT 吧</div>';
+      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，去「书库」导入一本 TXT 或 EPUB 吧</div>';
     } else {
       var ordered = five.length >= 5
         ? [
@@ -632,7 +638,7 @@
     var listEl = document.getElementById('bkLibList');
 
     if (!books.length) {
-      listEl.innerHTML = '<div class="bk-notes-empty"><div class="bk-notes-title">书库为空</div><div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 电子书</div></div>';
+      listEl.innerHTML = '<div class="bk-notes-empty"><div class="bk-notes-title">书库为空</div><div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 或 EPUB 电子书</div></div>';
       return;
     }
 
@@ -772,7 +778,7 @@
     }).join('');
   }
 
-  // iOS 垂直滑动滚轮逻辑
+  // iOS 垂直滑动滚轮
   var adjustModal = document.getElementById('bkAdjustModal');
   var wheelScroller = document.getElementById('bkWheelScroller');
   var wheelTimer = null;
@@ -786,8 +792,7 @@
   }
 
   function openAdjustWheel() {
-    var cur = getGoalMinutes();
-    var idx = WHEEL_OPTIONS.indexOf(cur);
+    var idx = WHEEL_OPTIONS.indexOf(getGoalMinutes());
     if (idx < 0) idx = 11;
     adjustModal.classList.add('open');
     wheelScroller.scrollTop = idx * WHEEL_ITEM_H;
@@ -795,12 +800,10 @@
   }
 
   wheelScroller.addEventListener('scroll', function () {
-    var idx = Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H);
-    highlightWheelIndex(idx);
+    highlightWheelIndex(Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H));
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(function () {
-      var snapIdx = Math.max(0, Math.min(WHEEL_OPTIONS.length - 1, Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H)));
-      highlightWheelIndex(snapIdx);
+      highlightWheelIndex(Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H));
     }, 90);
   }, { passive: true });
 
@@ -822,12 +825,9 @@
     showToast('每日目标已设为 ' + tempGoalMinutes + ' 分钟');
   });
 
-  // 底部抽屉点击蒙层空白处关闭
   ['bkAdjustModal', 'bkBookMenuModal', 'bkNoteMenuModal'].forEach(function (id) {
     var m = document.getElementById(id);
-    m.addEventListener('click', function (e) {
-      if (e.target === m) m.classList.remove('open');
-    });
+    m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('open'); });
   });
 
   // 笔记弹窗
@@ -905,7 +905,6 @@
     renderNotes();
   });
 
-  // 顶部右侧胶囊按钮与底栏 Tab 切换
   var topActionBtn = document.getElementById('bkTopActionBtn');
   var topActionLabel = document.getElementById('bkTopActionLabel');
   var indicator = document.getElementById('bkTabIndicator');
@@ -938,7 +937,6 @@
     });
   });
 
-  // 书架左右滑切书
   var shelfWrap = document.getElementById('bkShelfWrap');
   var touchStartX = 0;
   var touchStartY = 0;
@@ -953,7 +951,6 @@
     }
   }, { passive: true });
 
-  // 统一点击代理
   var bookMenuModal = document.getElementById('bkBookMenuModal');
   var editBookModal = document.getElementById('bkEditBookModal');
   var noteMenuModal = document.getElementById('bkNoteMenuModal');
@@ -997,7 +994,6 @@
     if (libBook) openBookInReader(libBook.getAttribute('data-lib-book'));
   });
 
-  // 图书菜单操作
   document.getElementById('bkCloseBookMenu').addEventListener('click', function () { bookMenuModal.classList.remove('open'); });
   document.getElementById('bkMenuSetCurrent').addEventListener('click', function () {
     if (!activeActionBookId) return;
@@ -1037,14 +1033,17 @@
     if (!confirm('确定删除《' + b.title + '》吗？读书笔记仍会保留。')) return;
     saveBooks(getBooks().filter(function (x) { return x.id !== b.id; }));
     delete customCoverMap[b.id];
-    if (window.PhoneDB && PhoneDB.del) { PhoneDB.del('book_cover_' + b.id); PhoneDB.del('book_text_' + b.id); }
+    if (window.PhoneDB && PhoneDB.del) {
+      PhoneDB.del('book_cover_' + b.id);
+      PhoneDB.del('book_text_' + b.id);
+      PhoneDB.del('book_chapters_' + b.id);
+    }
     renderShelfAndGoal(false);
     renderLibrary();
     renderStats();
     showToast('已删除《' + b.title + '》');
   });
 
-  // 笔记菜单操作
   document.getElementById('bkCloseNoteMenu').addEventListener('click', function () { noteMenuModal.classList.remove('open'); });
   document.getElementById('bkNoteMenuEdit').addEventListener('click', function () {
     var n = getNotes().find(function (x) { return x.id === activeNoteId; });
@@ -1094,30 +1093,79 @@
     this.value = '';
   });
 
+  // 支持 TXT + EPUB 双格式导入（新建或替换正文）
   document.getElementById('bkInputTxt').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
     var replaceId = txtReplaceBookId;
     txtReplaceBookId = '';
+    var isEpub = /\.epub$/i.test(file.name || '') || file.type === 'application/epub+zip';
+    var baseTitle = (file.name || '未命名').replace(/\.(txt|epub)$/i, '');
+
     var reader = new FileReader();
     reader.onload = function () {
+      if (isEpub) {
+        if (!window.PhoneBooksReader || typeof window.PhoneBooksReader.parseEpub !== 'function') {
+          showToast('请先更新 books-reader.js 以支持 EPUB');
+          return;
+        }
+        showToast('正在解析 EPUB…');
+        window.PhoneBooksReader.parseEpub(reader.result, baseTitle).then(function (parsed) {
+          if (replaceId && getBookById(replaceId)) {
+            PhoneDB.set('book_chapters_' + replaceId, parsed.chapters);
+            if (window.PhoneDB && PhoneDB.del) PhoneDB.del('book_text_' + replaceId);
+            if (parsed.coverDataUrl && !customCoverMap[replaceId]) {
+              customCoverMap[replaceId] = parsed.coverDataUrl;
+              PhoneDB.set('book_cover_' + replaceId, parsed.coverDataUrl);
+            }
+            renderShelfAndGoal(false);
+            renderLibrary();
+            showToast('已更新正文（共 ' + parsed.chapters.length + ' 章）');
+            return;
+          }
+          var id = 'bk_epub_' + Date.now();
+          var books = getBooks();
+          books.unshift({
+            id: id,
+            title: parsed.title || baseTitle,
+            author: parsed.author || 'EPUB 导入',
+            cover: '',
+            progress: 0
+          });
+          saveBooks(books);
+          PhoneDB.set('book_chapters_' + id, parsed.chapters);
+          if (parsed.coverDataUrl) {
+            customCoverMap[id] = parsed.coverDataUrl;
+            PhoneDB.set('book_cover_' + id, parsed.coverDataUrl);
+          }
+          setRecentTop(id);
+          renderShelfAndGoal(false);
+          renderLibrary();
+          renderStats();
+          showToast('已导入《' + (parsed.title || baseTitle) + '》（' + parsed.chapters.length + ' 章）');
+        }).catch(function (err) {
+          showToast((err && err.message) ? err.message : 'EPUB 解析失败，请确认未加密');
+        });
+        return;
+      }
+
       var text = decodeTxtBuffer(reader.result);
       if (replaceId && getBookById(replaceId)) {
         PhoneDB.set('book_text_' + replaceId, text);
+        if (window.PhoneDB && PhoneDB.del) PhoneDB.del('book_chapters_' + replaceId);
         showToast('已更新正文内容');
         return;
       }
-      var id = 'bk_local_' + Date.now();
-      var title = file.name.replace(/\.txt$/i, '');
-      var books = getBooks();
-      books.unshift({ id: id, title: title, author: '本地导入', cover: '', progress: 0 });
-      saveBooks(books);
-      PhoneDB.set('book_text_' + id, text);
-      setRecentTop(id);
+      var id2 = 'bk_local_' + Date.now();
+      var books2 = getBooks();
+      books2.unshift({ id: id2, title: baseTitle, author: '本地导入', cover: '', progress: 0 });
+      saveBooks(books2);
+      PhoneDB.set('book_text_' + id2, text);
+      setRecentTop(id2);
       renderShelfAndGoal(false);
       renderLibrary();
       renderStats();
-      showToast('已导入《' + title + '》');
+      showToast('已导入《' + baseTitle + '》');
     };
     reader.readAsArrayBuffer(file);
     this.value = '';
@@ -1132,6 +1180,7 @@
     saveNotes: saveNotes,
     openNoteModal: openNoteModal,
     decodeTxtBuffer: decodeTxtBuffer,
+    compressImageSource: compressImageSource,
     refreshAll: function () { renderShelfAndGoal(false); renderLibrary(); renderStats(); renderNotes(); },
     showToast: showToast,
     bindPress: bindPress
