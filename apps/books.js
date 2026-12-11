@@ -2,48 +2,31 @@
   var root = document.getElementById('app-books');
   if (!root) return;
 
-  var DEFAULT_BOOKS = [
-    {
-      id: 'bk_little_prince',
-      title: '小王子',
-      author: '安托万·德·圣-埃克苏佩里',
-      cover: 'https://covers.openlibrary.org/b/isbn/9780156012195-L.jpg?default=false',
-      file: 'books/小王子.txt',
-      progress: 0
-    },
-    {
-      id: 'bk_moon_sixpence',
-      title: '月亮与六便士',
-      author: '毛姆',
-      cover: 'https://covers.openlibrary.org/b/isbn/0143039342-L.jpg?default=false',
-      file: 'books/月亮与六便士.txt',
-      progress: 0
-    },
-    {
-      id: 'bk_pride_prejudice',
-      title: '傲慢与偏见',
-      author: '简·奥斯汀',
-      cover: 'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg?default=false',
-      file: 'books/傲慢与偏见.txt',
-      progress: 0
-    },
-    {
-      id: 'bk_walden',
-      title: '瓦尔登湖',
-      author: '亨利·戴维·梭罗',
-      cover: 'https://covers.openlibrary.org/b/isbn/9780140390445-L.jpg?default=false',
-      file: 'books/瓦尔登湖.txt',
-      progress: 0
-    },
-    {
-      id: 'bk_1984',
-      title: '1984',
-      author: '乔治·奥威尔',
-      cover: 'https://covers.openlibrary.org/b/isbn/9780451524935-L.jpg?default=false',
-      file: 'books/1984.txt',
-      progress: 0
-    }
+  var LEGACY_DEFAULT_IDS = [
+    'bk_little_prince',
+    'bk_moon_sixpence',
+    'bk_pride_prejudice',
+    'bk_walden',
+    'bk_1984'
   ];
+
+  // 一次性清理旧版预置的 5 本占位书（保留用户自己导入的图书）
+  (function clearLegacyDefaultsOnce() {
+    if (localStorage.getItem('phone_books_cleared_defaults_v1')) return;
+    try {
+      var saved = JSON.parse(localStorage.getItem('phone_books_list') || 'null');
+      if (Array.isArray(saved)) {
+        var kept = saved.filter(function (b) { return LEGACY_DEFAULT_IDS.indexOf(b.id) === -1; });
+        localStorage.setItem('phone_books_list', JSON.stringify(kept));
+      }
+      var rec = JSON.parse(localStorage.getItem('phone_books_recent') || 'null');
+      if (Array.isArray(rec)) {
+        var keptRec = rec.filter(function (id) { return LEGACY_DEFAULT_IDS.indexOf(id) === -1; });
+        localStorage.setItem('phone_books_recent', JSON.stringify(keptRec));
+      }
+    } catch (e) {}
+    localStorage.setItem('phone_books_cleared_defaults_v1', '1');
+  })();
 
   var ARC_LEN = 339.292;
   var WHEEL_ITEM_H = 44;
@@ -66,19 +49,9 @@
   function getBooks() {
     try {
       var saved = JSON.parse(localStorage.getItem('phone_books_list') || 'null');
-      if (Array.isArray(saved)) {
-        var changed = false;
-        saved.forEach(function (b) {
-          if (b.id === 'bk_moon_sixpence' && b.cover && b.cover.indexOf('9780141187136') !== -1) {
-            b.cover = 'https://covers.openlibrary.org/b/isbn/0143039342-L.jpg?default=false';
-            changed = true;
-          }
-        });
-        if (changed) localStorage.setItem('phone_books_list', JSON.stringify(saved));
-        return saved;
-      }
+      if (Array.isArray(saved)) return saved;
     } catch (e) {}
-    return DEFAULT_BOOKS.slice();
+    return [];
   }
 
   function saveBooks(list) {
@@ -353,8 +326,8 @@
               '</div>' +
             '</div>' +
             '<div class="bk-primary-btn bk-pressable" id="bkContinueBtn">' +
-              '<div class="bk-continue-main">继续阅读</div>' +
-              '<div class="bk-continue-sub" id="bkContinueTitle">小王子</div>' +
+              '<div class="bk-continue-main" id="bkContinueMain">导入图书</div>' +
+              '<div class="bk-continue-sub" id="bkContinueTitle">支持 TXT · EPUB</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -542,7 +515,11 @@
 
   function openBookInReader(bookId, jumpMeta) {
     var book = getBookById(bookId);
-    if (!book) { showToast('书库中暂无图书'); return; }
+    if (!book) {
+      txtReplaceBookId = '';
+      document.getElementById('bkInputTxt').click();
+      return;
+    }
     setRecentTop(book.id);
     renderShelfAndGoal(false);
     renderLibrary();
@@ -568,7 +545,7 @@
     }).filter(Boolean);
 
     if (!five.length) {
-      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，去「书库」导入一本 TXT 或 EPUB 吧</div>';
+      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，导入一本 TXT 或 EPUB 吧</div>';
     } else {
       var ordered = five.length >= 5
         ? [
@@ -604,10 +581,12 @@
     }
 
     var topBook = five[0] || books[0];
+    var mainEl = document.getElementById('bkContinueMain');
     var titleEl = document.getElementById('bkContinueTitle');
+    mainEl.textContent = topBook ? '继续阅读' : '导入图书';
     titleEl.style.opacity = '0';
     setTimeout(function () {
-      titleEl.textContent = topBook ? topBook.title : '暂无图书';
+      titleEl.textContent = topBook ? topBook.title : '支持 TXT · EPUB';
       titleEl.style.opacity = '1';
     }, animateFlip ? 100 : 0);
 
@@ -638,7 +617,14 @@
     var listEl = document.getElementById('bkLibList');
 
     if (!books.length) {
-      listEl.innerHTML = '<div class="bk-notes-empty"><div class="bk-notes-title">书库为空</div><div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 或 EPUB 电子书</div></div>';
+      listEl.innerHTML =
+        '<div class="bk-notes-empty">' +
+          '<div class="bk-notes-title">书库为空</div>' +
+          '<div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 或 EPUB 电子书</div>' +
+          '<div class="bk-empty-cta bk-pressable" id="bkEmptyImportBtn">立即导入</div>' +
+        '</div>';
+      var impBtn = document.getElementById('bkEmptyImportBtn');
+      if (impBtn) impBtn.addEventListener('click', function () { txtReplaceBookId = ''; document.getElementById('bkInputTxt').click(); });
       return;
     }
 
@@ -778,7 +764,6 @@
     }).join('');
   }
 
-  // iOS 垂直滑动滚轮
   var adjustModal = document.getElementById('bkAdjustModal');
   var wheelScroller = document.getElementById('bkWheelScroller');
   var wheelTimer = null;
@@ -830,7 +815,6 @@
     m.addEventListener('click', function (e) { if (e.target === m) m.classList.remove('open'); });
   });
 
-  // 笔记弹窗
   var noteModal = document.getElementById('bkNoteModal');
   var noteBookSelect = document.getElementById('bkNoteBookSelect');
   var noteCustomWrap = document.getElementById('bkNoteCustomBookWrap');
@@ -1069,7 +1053,8 @@
 
   document.getElementById('bkContinueBtn').addEventListener('click', function () {
     var books = getBooks();
-    openBookInReader(getRecentIds(books)[0] || (books[0] && books[0].id));
+    var topId = getRecentIds(books)[0] || (books[0] && books[0].id);
+    openBookInReader(topId);
   });
 
   var goalModal = document.getElementById('bkGoalModal');
@@ -1093,7 +1078,6 @@
     this.value = '';
   });
 
-  // 支持 TXT + EPUB 双格式导入（新建或替换正文）
   document.getElementById('bkInputTxt').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
