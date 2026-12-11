@@ -10,6 +10,17 @@
     'bk_1984'
   ];
 
+  var BUILTIN_BOOKS = [
+    {
+      id: 'bk_builtin_jiaolv',
+      title: '焦虑的人',
+      author: '[瑞典] 弗雷德里克·巴克曼',
+      cover: '',
+      progress: 0,
+      file: 'apps/book/焦虑的人 = Folk Med Ångest ([瑞典] 弗雷德里克 · 巴克曼 (Fredrik Backman) 著 孙璐 译) (z-library.sk, 1lib.sk, z-lib.sk).epub'
+    }
+  ];
+
   // 一次性清理旧版预置的 5 本占位书（保留用户自己导入的图书）
   (function clearLegacyDefaultsOnce() {
     if (localStorage.getItem('phone_books_cleared_defaults_v1')) return;
@@ -26,6 +37,21 @@
       }
     } catch (e) {}
     localStorage.setItem('phone_books_cleared_defaults_v1', '1');
+  })();
+
+  // 一次性注入默认内置书（用户手动删除后不会反复复活）
+  (function seedBuiltinBooksOnce() {
+    if (localStorage.getItem('phone_books_builtin_v1')) return;
+    var cur = [];
+    try {
+      var parsed = JSON.parse(localStorage.getItem('phone_books_list') || 'null');
+      if (Array.isArray(parsed)) cur = parsed;
+    } catch (e) {}
+    BUILTIN_BOOKS.forEach(function (b) {
+      if (!cur.some(function (x) { return x.id === b.id; })) cur.push(b);
+    });
+    localStorage.setItem('phone_books_list', JSON.stringify(cur));
+    localStorage.setItem('phone_books_builtin_v1', '1');
   })();
 
   var ARC_LEN = 339.292;
@@ -151,6 +177,14 @@
       saveBooks(books);
       renderLibrary();
     }
+  }
+
+  function setBookCover(bookId, dataUrl) {
+    if (!bookId || !dataUrl) return;
+    customCoverMap[bookId] = dataUrl;
+    if (window.PhoneDB && PhoneDB.set) PhoneDB.set('book_cover_' + bookId, dataUrl);
+    renderShelfAndGoal(false);
+    renderLibrary();
   }
 
   function getNotes() {
@@ -1069,10 +1103,7 @@
     if (!file || !activeActionBookId) return;
     var bid = activeActionBookId;
     compressCoverFile(file, function (url) {
-      customCoverMap[bid] = url;
-      PhoneDB.set('book_cover_' + bid, url);
-      renderShelfAndGoal(false);
-      renderLibrary();
+      setBookCover(bid, url);
       showToast('封面已更新');
     });
     this.value = '';
@@ -1099,8 +1130,7 @@
             PhoneDB.set('book_chapters_' + replaceId, parsed.chapters);
             if (window.PhoneDB && PhoneDB.del) PhoneDB.del('book_text_' + replaceId);
             if (parsed.coverDataUrl && !customCoverMap[replaceId]) {
-              customCoverMap[replaceId] = parsed.coverDataUrl;
-              PhoneDB.set('book_cover_' + replaceId, parsed.coverDataUrl);
+              setBookCover(replaceId, parsed.coverDataUrl);
             }
             renderShelfAndGoal(false);
             renderLibrary();
@@ -1159,6 +1189,7 @@
     getBooks: getBooks,
     getBookById: getBookById,
     updateBookProgress: updateBookProgress,
+    setBookCover: setBookCover,
     addReadingMinutes: addReadingMinutes,
     getNotes: getNotes,
     saveNotes: saveNotes,
