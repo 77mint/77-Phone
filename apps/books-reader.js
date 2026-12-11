@@ -1,0 +1,571 @@
+(function () {
+  var shell = document.getElementById('bkShell');
+  if (!shell || !window.PhoneBooks) return;
+
+  var SAMPLE_EXCERPTS = {
+    bk_little_prince:
+      '第一章\n\n当我还只有六岁的时候，在一本描写原始森林的名叫《真实的故事》的书里，看到了一幅精彩的插画，画的是一条蟒蛇正在吞食一只大野兽。\n\n这本书里写道：“这些蟒蛇把它们的猎物不加咀嚼地囫囵吞下，尔后就不能再动弹了；它们就在长长的六个月的睡眠中消化这些食物。”\n\n当时，我对丛林中的奇遇想得很多，于是，我也用彩色铅笔画出了我的第一幅图画。\n\n第二章\n\n就这样，我孤独地生活着，没有一个能真正谈得来的人，一直到六年前在撒哈拉沙漠中发生了那次故障。\n\n第一天晚上，我就睡在这片远离人烟的大沙漠上。可想而知，当拂晓时分，一个奇特的小声音把我叫醒时，我是多么吃惊。\n\n“请给我画一只绵羊吧！”',
+    bk_moon_sixpence:
+      '第一章\n\n老实说，我从没想过查尔斯·思特里克兰德会成为众人津津乐道的传奇人物。\n\n人们常常在谈起他时带着一种近乎敬畏的口吻，仿佛他天生就注定要走一条与世俗背道而驰的道路。可在我最初认识他的时候，他不过是一个再普通不过的证券经纪人，安静、木讷，甚至有些乏味。\n\n第二章\n\n满地都是六便士，他却抬头看见了月亮。\n\n很多人一辈子都在低头寻找脚下的安稳与体面，却鲜少有人敢在人到中年时，抛下一切奔赴一场毫无退路的炽热。',
+    bk_pride_prejudice:
+      '第一章\n\n凡是有钱的单身汉，总想娶位太太，这已经成了一条举世公认的真理。\n\n这样的单身汉，每逢新搬到一个地方，四邻八舍虽然完全不了解他的性情如何，见解如何，可是，既然这样的一条真理早已在人们心目中根深蒂固，因此人们总是把他看作自己某一个女儿理所应得的一笔财产。\n\n“我亲爱的贝内特先生，”有一天他的太太对他说，“你听说过没有，尼日斐花园终于租出去了？”',
+    bk_walden:
+      '第一章 经济篇\n\n我写作这些文字的时候，正独居在马萨诸塞州康科德城瓦尔登湖畔的树林里，离任何邻居都有一英里远，住在我自己亲手盖起的木屋里，完全靠双手的劳动养活自己。\n\n我步入丛林，因为我希望生活得有意义，我希望活得深刻，吸取生命中所有的精华，把非生命的一切都击溃，以免当我生命终结时，才发现自己从没有活过。',
+    bk_1984:
+      '第一章\n\n四月间，天气寒冷晴朗，钟敲了十三下。\n\n温斯顿·史密斯为了躲避寒风，把下巴缩进胸口，匆匆穿过胜利大厦的玻璃门，不过动作还是不够快，没能挡住一阵裹挟着沙尘的旋风跟着他卷了进来。\n\n门厅里弥漫着一股煮卷心菜和旧地毯的气味。正面墙上贴着一张巨大的彩色招贴画，画着一张足有一米多宽的脸，无论你走到哪里，那双眼睛似乎都在注视着你。'
+  };
+
+  var DEFAULT_CFG = { theme: 'auto', fontDelta: 2, lineHeight: 1.85 };
+
+  var currentBook = null;
+  var chapters = [];
+  var chapIdx = 0;
+  var selectedPIdx = -1;
+  var readSeconds = 0;
+  var timerId = null;
+
+  function loadCfg() {
+    try {
+      var c = JSON.parse(localStorage.getItem('phone_books_reader_cfg_v1') || 'null');
+      return Object.assign({}, DEFAULT_CFG, c || {});
+    } catch (e) {
+      return Object.assign({}, DEFAULT_CFG);
+    }
+  }
+
+  function saveCfg(cfg) {
+    localStorage.setItem('phone_books_reader_cfg_v1', JSON.stringify(cfg));
+  }
+
+  function getResolvedTheme(cfg) {
+    if (cfg.theme && cfg.theme !== 'auto') return cfg.theme;
+    var dt = document.documentElement.getAttribute('data-theme');
+    if (dt === 'dark') return 'dark';
+    if (dt === 'light') return 'light';
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+
+  function getPosMap() {
+    try { return JSON.parse(localStorage.getItem('phone_books_pos_v1') || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function savePos(bookId, idx, ratio) {
+    var map = getPosMap();
+    map[bookId] = { chapIdx: idx, scrollRatio: Math.max(0, Math.min(1, ratio || 0)) };
+    localStorage.setItem('phone_books_pos_v1', JSON.stringify(map));
+  }
+
+  function getHlMap() {
+    try { return JSON.parse(localStorage.getItem('phone_books_hl_v1') || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function saveHlMap(map) {
+    localStorage.setItem('phone_books_hl_v1', JSON.stringify(map));
+  }
+
+  function isHighlighted(bookId, cIdx, pIdx) {
+    var map = getHlMap();
+    return !!(map[bookId] && map[bookId][cIdx + ':' + pIdx]);
+  }
+
+  function setHighlight(bookId, cIdx, pIdx, flag) {
+    var map = getHlMap();
+    if (!map[bookId]) map[bookId] = {};
+    var key = cIdx + ':' + pIdx;
+    if (flag) map[bookId][key] = true;
+    else delete map[bookId][key];
+    saveHlMap(map);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // 智能分章（识别中英文章节标题；无章节时按字数自动分节防长文卡顿）
+  function parseChapters(rawText, bookTitle) {
+    var text = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+    if (!text) {
+      return [{ title: bookTitle || '正文', paras: ['这本书还没有正文内容，可以在书库点击「···」导入本地 TXT 文件。'] }];
+    }
+
+    var lines = text.split('\n');
+    var headingRe = /^\s*(第[零一二三四五六七八九十百千万两0-9]+[章节回卷集部篇][\s：:.、\-—]*.*|Chapter\s+\d+.*|CHAPTER\s+\d+.*|序[章言]?|前言|楔子|尾声|番外.*)\s*$/;
+    var found = [];
+    var curTitle = bookTitle || '序';
+    var curParas = [];
+
+    lines.forEach(function (line) {
+      var t = line.trim();
+      if (!t) return;
+      if (t.length <= 42 && headingRe.test(t)) {
+        if (curParas.length) found.push({ title: curTitle, paras: curParas });
+        curTitle = t;
+        curParas = [];
+      } else {
+        curParas.push(t);
+      }
+    });
+    if (curParas.length) found.push({ title: curTitle, paras: curParas });
+
+    if (found.length >= 2) return found;
+
+    // 未识别到多章节，按 ~2800 字自动分节
+    var allParas = found.length === 1 ? found[0].paras : lines.map(function (l) { return l.trim(); }).filter(Boolean);
+    var chunks = [];
+    var buf = [];
+    var charCount = 0;
+    allParas.forEach(function (p) {
+      buf.push(p);
+      charCount += p.length;
+      if (charCount >= 2800) {
+        chunks.push({ title: '第 ' + (chunks.length + 1) + ' 节', paras: buf });
+        buf = [];
+        charCount = 0;
+      }
+    });
+    if (buf.length) {
+      chunks.push({ title: chunks.length ? ('第 ' + (chunks.length + 1) + ' 节') : (bookTitle || '正文'), paras: buf });
+    }
+    return chunks.length ? chunks : [{ title: bookTitle || '正文', paras: ['暂无正文内容'] }];
+  }
+
+  // 创建阅读器 DOM
+  var overlay = document.createElement('div');
+  overlay.className = 'bkr-overlay';
+  overlay.id = 'bkReaderOverlay';
+  overlay.innerHTML =
+    '<div class="bkr-mini-top">' +
+      '<div class="bkr-mini-title" id="bkrMiniChap"></div>' +
+      '<div id="bkrMiniTime"></div>' +
+    '</div>' +
+
+    '<div class="bkr-scroll-stage" id="bkrStage"></div>' +
+
+    '<div class="bkr-mini-bottom">' +
+      '<div id="bkrMiniBook"></div>' +
+      '<div id="bkrMiniPct">0%</div>' +
+    '</div>' +
+
+    '<div class="bkr-topbar">' +
+      '<div class="bk-back bk-icon-btn" id="bkrCloseBtn">' +
+        '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+      '</div>' +
+      '<div class="bkr-topbar-title" id="bkrTopTitle"></div>' +
+      '<div style="width:34px;"></div>' +
+    '</div>' +
+
+    '<div class="bkr-bottombar">' +
+      '<div class="bkr-slider-row">' +
+        '<span id="bkrChapCounter">1 / 1</span>' +
+        '<input type="range" class="bkr-slider" id="bkrSlider" min="0" max="0" value="0">' +
+        '<span id="bkrSliderPct">0%</span>' +
+      '</div>' +
+      '<div class="bkr-actions-row">' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnToc">' +
+          '<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>' +
+          '<span>目录</span>' +
+        '</div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnStyle">' +
+          '<svg viewBox="0 0 24 24"><path d="M4 20h16"></path><path d="M9.5 4h5L19 16"></path><path d="M5 16L9.5 4"></path><path d="M7 11h10"></path></svg>' +
+          '<span>排版</span>' +
+        '</div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNight">' +
+          '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>' +
+          '<span id="bkrNightLabel">夜间</span>' +
+        '</div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNote">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
+          '<span>记笔记</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="bkr-pop" id="bkrPop">' +
+      '<div class="bkr-pop-btn bk-pressable" id="bkrPopHl">划线</div>' +
+      '<div class="bkr-pop-btn bk-pressable" id="bkrPopNote">写笔记</div>' +
+      '<div class="bkr-pop-btn bk-pressable" id="bkrPopCopy">复制</div>' +
+    '</div>' +
+
+    '<div class="bkr-sheet-mask" id="bkrTocMask">' +
+      '<div class="bkr-sheet">' +
+        '<div class="bk-sheet-handle"></div>' +
+        '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">目录</div></div>' +
+        '<div class="bkr-toc-list" id="bkrTocList"></div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="bkr-sheet-mask" id="bkrStyleMask">' +
+      '<div class="bkr-sheet">' +
+        '<div class="bk-sheet-handle"></div>' +
+        '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">纸张与排版</div></div>' +
+        '<div class="bkr-set-row">' +
+          '<div class="bkr-set-label">纸张</div>' +
+          '<div class="bkr-seg-group">' +
+            '<div class="bkr-paper-dot bk-pressable" data-r-theme="light" style="background:#ffffff;"></div>' +
+            '<div class="bkr-paper-dot bk-pressable" data-r-theme="warm" style="background:#f5efe2;"></div>' +
+            '<div class="bkr-paper-dot bk-pressable" data-r-theme="dark" style="background:#141416;"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bkr-set-row">' +
+          '<div class="bkr-set-label">字号</div>' +
+          '<div class="bkr-seg-group">' +
+            '<div class="bkr-seg-btn bk-pressable" id="bkrFontDec">A-</div>' +
+            '<div class="bkr-seg-btn bk-pressable" id="bkrFontReset">默认</div>' +
+            '<div class="bkr-seg-btn bk-pressable" id="bkrFontInc">A+</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bkr-set-row">' +
+          '<div class="bkr-set-label">行距</div>' +
+          '<div class="bkr-seg-group">' +
+            '<div class="bkr-seg-btn bk-pressable" data-r-lh="1.6">紧凑</div>' +
+            '<div class="bkr-seg-btn bk-pressable" data-r-lh="1.85">标准</div>' +
+            '<div class="bkr-seg-btn bk-pressable" data-r-lh="2.1">宽松</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  shell.appendChild(overlay);
+  window.PhoneBooks.bindPress(overlay, '.bk-pressable, .bk-icon-btn');
+
+  var stage = document.getElementById('bkrStage');
+  var slider = document.getElementById('bkrSlider');
+  var popEl = document.getElementById('bkrPop');
+  var tocMask = document.getElementById('bkrTocMask');
+  var styleMask = document.getElementById('bkrStyleMask');
+
+  function applyReaderStyle() {
+    var cfg = loadCfg();
+    var th = getResolvedTheme(cfg);
+    overlay.classList.remove('theme-warm', 'theme-dark');
+    if (th === 'warm') overlay.classList.add('theme-warm');
+    if (th === 'dark') overlay.classList.add('theme-dark');
+
+    stage.style.fontSize = 'calc(var(--app-font-size, 15px) + ' + (cfg.fontDelta || 0) + 'px)';
+    stage.style.lineHeight = String(cfg.lineHeight || 1.85);
+    document.getElementById('bkrNightLabel').textContent = th === 'dark' ? '日间' : '夜间';
+
+    styleMask.querySelectorAll('[data-r-theme]').forEach(function (dot) {
+      dot.classList.toggle('active', dot.getAttribute('data-r-theme') === th);
+    });
+    styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) {
+      btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 1.85)) < 0.05);
+    });
+  }
+
+  function clearSelection() {
+    selectedPIdx = -1;
+    popEl.classList.remove('open');
+    stage.querySelectorAll('.bkr-p.is-selected').forEach(function (el) { el.classList.remove('is-selected'); });
+  }
+
+  function updateProgressUI() {
+    if (!currentBook || !chapters.length) return;
+    var maxScroll = Math.max(1, stage.scrollHeight - stage.clientHeight);
+    var ratio = stage.scrollHeight <= stage.clientHeight ? 1 : (stage.scrollTop / maxScroll);
+    var totalPct = Math.max(0, Math.min(100, Math.round(((chapIdx + ratio) / chapters.length) * 100)));
+    document.getElementById('bkrMiniPct').textContent = totalPct + '%';
+    document.getElementById('bkrSliderPct').textContent = totalPct + '%';
+    document.getElementById('bkrChapCounter').textContent = (chapIdx + 1) + ' / ' + chapters.length;
+    slider.max = String(Math.max(0, chapters.length - 1));
+    slider.value = String(chapIdx);
+    savePos(currentBook.id, chapIdx, ratio);
+    window.PhoneBooks.updateBookProgress(currentBook.id, totalPct);
+  }
+
+  function renderChapter(idx, jumpPIdx, savedRatio) {
+    if (!chapters.length) return;
+    chapIdx = Math.max(0, Math.min(chapters.length - 1, idx));
+    clearSelection();
+
+    var chap = chapters[chapIdx];
+    document.getElementById('bkrMiniChap').textContent = chap.title || '';
+    document.getElementById('bkrTopTitle').textContent = currentBook ? currentBook.title : '';
+    document.getElementById('bkrMiniBook').textContent = currentBook ? currentBook.title : '';
+
+    var now = new Date();
+    document.getElementById('bkrMiniTime').textContent =
+      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    var bodyHtml = '<div class="bkr-chapter-heading">' + escapeHtml(chap.title) + '</div>' +
+      chap.paras.map(function (p, i) {
+        var hlCls = (currentBook && isHighlighted(currentBook.id, chapIdx, i)) ? ' is-hl' : '';
+        return '<p class="bkr-p' + hlCls + '" data-p-idx="' + i + '">' + escapeHtml(p) + '</p>';
+      }).join('') +
+      '<div class="bkr-chapter-nav">' +
+        '<div class="bkr-chap-btn bk-pressable' + (chapIdx <= 0 ? ' disabled' : '') + '" id="bkrPrevChap">上一章</div>' +
+        '<div class="bkr-chap-btn bk-pressable' + (chapIdx >= chapters.length - 1 ? ' disabled' : '') + '" id="bkrNextChap">下一章</div>' +
+      '</div>';
+
+    stage.innerHTML = bodyHtml;
+
+    if (typeof jumpPIdx === 'number' && jumpPIdx >= 0) {
+      var targetEl = stage.querySelector('[data-p-idx="' + jumpPIdx + '"]');
+      stage.scrollTop = targetEl ? Math.max(0, targetEl.offsetTop - 32) : 0;
+      if (targetEl) {
+        targetEl.classList.add('is-selected');
+        setTimeout(function () { targetEl.classList.remove('is-selected'); }, 1200);
+      }
+    } else if (typeof savedRatio === 'number' && savedRatio > 0) {
+      var maxS = Math.max(0, stage.scrollHeight - stage.clientHeight);
+      stage.scrollTop = Math.round(maxS * savedRatio);
+    } else {
+      stage.scrollTop = 0;
+    }
+
+    var prevBtn = document.getElementById('bkrPrevChap');
+    var nextBtn = document.getElementById('bkrNextChap');
+    if (prevBtn) prevBtn.addEventListener('click', function (e) { e.stopPropagation(); renderChapter(chapIdx - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function (e) { e.stopPropagation(); renderChapter(chapIdx + 1); });
+
+    updateProgressUI();
+  }
+
+  function renderToc() {
+    var listEl = document.getElementById('bkrTocList');
+    listEl.innerHTML = chapters.map(function (c, i) {
+      return '<div class="bkr-toc-item bk-pressable' + (i === chapIdx ? ' active' : '') + '" data-toc-idx="' + i + '">' + escapeHtml(c.title) + '</div>';
+    }).join('');
+    var act = listEl.querySelector('.bkr-toc-item.active');
+    if (act) listEl.scrollTop = Math.max(0, act.offsetTop - 80);
+  }
+
+  // 真实阅读计时
+  function flushReadingTime() {
+    if (readSeconds >= 60) {
+      var mins = Math.floor(readSeconds / 60);
+      readSeconds = readSeconds % 60;
+      window.PhoneBooks.addReadingMinutes(mins);
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    timerId = setInterval(function () {
+      if (document.visibilityState === 'visible' && overlay.classList.contains('open')) {
+        readSeconds += 5;
+        if (readSeconds >= 60) flushReadingTime();
+      }
+    }, 5000);
+  }
+
+  function stopTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    flushReadingTime();
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushReadingTime();
+  });
+
+  // 按需加载正文：PhoneDB 本地导入 → 仓库 books/*.txt → 内置简短试读
+  function loadBookText(book) {
+    return PhoneDB.get('book_text_' + book.id).then(function (localText) {
+      if (localText && String(localText).trim()) return localText;
+      if (book.file) {
+        return fetch(encodeURI(book.file)).then(function (res) {
+          if (!res.ok) throw new Error('missing');
+          return res.arrayBuffer();
+        }).then(function (buf) {
+          return window.PhoneBooks.decodeTxtBuffer(buf);
+        }).catch(function () {
+          return SAMPLE_EXCERPTS[book.id] || '';
+        });
+      }
+      return SAMPLE_EXCERPTS[book.id] || '';
+    });
+  }
+
+  function openReader(book, jumpMeta) {
+    currentBook = book;
+    applyReaderStyle();
+    overlay.classList.remove('chrome-open');
+    overlay.classList.add('open');
+    stage.innerHTML = '<div style="padding:60px 0;text-align:center;color:#8e8e93;">正在打开…</div>';
+
+    loadBookText(book).then(function (rawText) {
+      chapters = parseChapters(rawText, book.title);
+      if (jumpMeta && typeof jumpMeta.chapIdx === 'number') {
+        renderChapter(jumpMeta.chapIdx, jumpMeta.pIdx);
+      } else {
+        var pos = getPosMap()[book.id];
+        if (pos && typeof pos.chapIdx === 'number') {
+          renderChapter(pos.chapIdx, null, pos.scrollRatio || 0);
+        } else {
+          renderChapter(0);
+        }
+      }
+      startTimer();
+    });
+  }
+
+  function closeReader() {
+    updateProgressUI();
+    stopTimer();
+    clearSelection();
+    tocMask.classList.remove('open');
+    styleMask.classList.remove('open');
+    overlay.classList.remove('chrome-open');
+    overlay.classList.remove('open');
+    currentBook = null;
+  }
+
+  // 事件绑定
+  var scrollTick = null;
+  stage.addEventListener('scroll', function () {
+    clearTimeout(scrollTick);
+    scrollTick = setTimeout(updateProgressUI, 160);
+  }, { passive: true });
+
+  stage.addEventListener('click', function (e) {
+    if (e.target.closest('.bkr-chap-btn')) return;
+    var pEl = e.target.closest('.bkr-p');
+    if (pEl && !overlay.classList.contains('chrome-open')) {
+      var idx = parseInt(pEl.getAttribute('data-p-idx'), 10);
+      if (selectedPIdx === idx) {
+        clearSelection();
+        overlay.classList.toggle('chrome-open');
+        return;
+      }
+      clearSelection();
+      selectedPIdx = idx;
+      pEl.classList.add('is-selected');
+      var hl = currentBook && isHighlighted(currentBook.id, chapIdx, idx);
+      document.getElementById('bkrPopHl').textContent = hl ? '取消划线' : '划线';
+      popEl.classList.add('open');
+      return;
+    }
+    clearSelection();
+    overlay.classList.toggle('chrome-open');
+  });
+
+  document.getElementById('bkrCloseBtn').addEventListener('click', closeReader);
+
+  slider.addEventListener('change', function () {
+    renderChapter(parseInt(this.value, 10) || 0);
+  });
+
+  document.getElementById('bkrBtnToc').addEventListener('click', function () {
+    renderToc();
+    tocMask.classList.add('open');
+  });
+
+  document.getElementById('bkrTocList').addEventListener('click', function (e) {
+    var item = e.target.closest('[data-toc-idx]');
+    if (!item) return;
+    tocMask.classList.remove('open');
+    overlay.classList.remove('chrome-open');
+    renderChapter(parseInt(item.getAttribute('data-toc-idx'), 10) || 0);
+  });
+
+  document.getElementById('bkrBtnStyle').addEventListener('click', function () {
+    applyReaderStyle();
+    styleMask.classList.add('open');
+  });
+
+  document.getElementById('bkrBtnNight').addEventListener('click', function () {
+    var cfg = loadCfg();
+    var th = getResolvedTheme(cfg);
+    cfg.theme = th === 'dark' ? 'light' : 'dark';
+    saveCfg(cfg);
+    applyReaderStyle();
+  });
+
+  document.getElementById('bkrBtnNote').addEventListener('click', function () {
+    if (!currentBook) return;
+    overlay.classList.remove('chrome-open');
+    window.PhoneBooks.openNoteModal({
+      bookId: currentBook.id,
+      bookTitle: currentBook.title,
+      jumpMeta: { chapIdx: chapIdx, pIdx: 0 }
+    });
+  });
+
+  styleMask.addEventListener('click', function (e) {
+    if (e.target === styleMask) { styleMask.classList.remove('open'); return; }
+    var dot = e.target.closest('[data-r-theme]');
+    if (dot) {
+      var cfg = loadCfg();
+      cfg.theme = dot.getAttribute('data-r-theme');
+      saveCfg(cfg);
+      applyReaderStyle();
+      return;
+    }
+    var lh = e.target.closest('[data-r-lh]');
+    if (lh) {
+      var cfg2 = loadCfg();
+      cfg2.lineHeight = parseFloat(lh.getAttribute('data-r-lh')) || 1.85;
+      saveCfg(cfg2);
+      applyReaderStyle();
+    }
+  });
+
+  tocMask.addEventListener('click', function (e) {
+    if (e.target === tocMask) tocMask.classList.remove('open');
+  });
+
+  document.getElementById('bkrFontDec').addEventListener('click', function () {
+    var cfg = loadCfg();
+    cfg.fontDelta = Math.max(-2, (cfg.fontDelta || 2) - 1);
+    saveCfg(cfg);
+    applyReaderStyle();
+  });
+  document.getElementById('bkrFontReset').addEventListener('click', function () {
+    var cfg = loadCfg();
+    cfg.fontDelta = 2;
+    saveCfg(cfg);
+    applyReaderStyle();
+  });
+  document.getElementById('bkrFontInc').addEventListener('click', function () {
+    var cfg = loadCfg();
+    cfg.fontDelta = Math.min(8, (cfg.fontDelta || 2) + 1);
+    saveCfg(cfg);
+    applyReaderStyle();
+  });
+
+  // 段落气泡操作：划线 / 写笔记 / 复制
+  document.getElementById('bkrPopHl').addEventListener('click', function () {
+    if (!currentBook || selectedPIdx < 0) return;
+    var next = !isHighlighted(currentBook.id, chapIdx, selectedPIdx);
+    setHighlight(currentBook.id, chapIdx, selectedPIdx, next);
+    var pEl = stage.querySelector('[data-p-idx="' + selectedPIdx + '"]');
+    if (pEl) pEl.classList.toggle('is-hl', next);
+    clearSelection();
+    window.PhoneBooks.showToast(next ? '已划线' : '已取消划线');
+  });
+
+  document.getElementById('bkrPopNote').addEventListener('click', function () {
+    if (!currentBook || selectedPIdx < 0) return;
+    var pIdx = selectedPIdx;
+    var quote = (chapters[chapIdx] && chapters[chapIdx].paras[pIdx]) || '';
+    setHighlight(currentBook.id, chapIdx, pIdx, true);
+    var pEl = stage.querySelector('[data-p-idx="' + pIdx + '"]');
+    if (pEl) pEl.classList.add('is-hl');
+    clearSelection();
+    window.PhoneBooks.openNoteModal({
+      bookId: currentBook.id,
+      bookTitle: currentBook.title,
+      quote: quote,
+      jumpMeta: { chapIdx: chapIdx, pIdx: pIdx }
+    });
+  });
+
+  document.getElementById('bkrPopCopy').addEventListener('click', function () {
+    if (selectedPIdx < 0) return;
+    var txt = (chapters[chapIdx] && chapters[chapIdx].paras[selectedPIdx]) || '';
+    clearSelection();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { window.PhoneBooks.showToast('已复制段落'); });
+    } else {
+      window.PhoneBooks.showToast('已复制');
+    }
+  });
+
+  window.PhoneBooksReader = { open: openReader, close: closeReader };
+})();
