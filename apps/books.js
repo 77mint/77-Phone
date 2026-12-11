@@ -8,6 +8,7 @@
       title: '小王子',
       author: '安托万·德·圣-埃克苏佩里',
       cover: 'https://covers.openlibrary.org/b/isbn/9780156012195-L.jpg?default=false',
+      file: 'books/小王子.txt',
       progress: 0
     },
     {
@@ -15,6 +16,7 @@
       title: '月亮与六便士',
       author: '毛姆',
       cover: 'https://covers.openlibrary.org/b/isbn/0143039342-L.jpg?default=false',
+      file: 'books/月亮与六便士.txt',
       progress: 0
     },
     {
@@ -22,6 +24,7 @@
       title: '傲慢与偏见',
       author: '简·奥斯汀',
       cover: 'https://covers.openlibrary.org/b/isbn/9780141439518-L.jpg?default=false',
+      file: 'books/傲慢与偏见.txt',
       progress: 0
     },
     {
@@ -29,6 +32,7 @@
       title: '瓦尔登湖',
       author: '亨利·戴维·梭罗',
       cover: 'https://covers.openlibrary.org/b/isbn/9780140390445-L.jpg?default=false',
+      file: 'books/瓦尔登湖.txt',
       progress: 0
     },
     {
@@ -36,11 +40,16 @@
       title: '1984',
       author: '乔治·奥威尔',
       cover: 'https://covers.openlibrary.org/b/isbn/9780451524935-L.jpg?default=false',
+      file: 'books/1984.txt',
       progress: 0
     }
   ];
 
   var ARC_LEN = 339.292;
+  var WHEEL_ITEM_H = 44;
+  var WHEEL_OPTIONS = [];
+  for (var wm = 5; wm <= 240; wm += 5) WHEEL_OPTIONS.push(wm);
+
   var TAB_INDEX = { home: 0, library: 1, stats: 2, notes: 3 };
   var TAB_TITLES = { home: '主页', library: '书库', stats: '统计', notes: '笔记' };
 
@@ -116,7 +125,7 @@
 
   function getGoalMinutes() {
     var v = parseInt(localStorage.getItem('phone_books_goal_min') || '60', 10);
-    return isNaN(v) || v < 5 ? 60 : v;
+    return isNaN(v) || v < 5 ? 60 : Math.min(240, Math.round(v / 5) * 5);
   }
 
   function dateKey(d) {
@@ -208,7 +217,6 @@
       .replace(/"/g, '&quot;');
   }
 
-  // 自动识别 UTF-8 / GB18030 防中文 TXT 乱码
   function decodeTxtBuffer(buffer) {
     try {
       return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
@@ -221,7 +229,6 @@
     }
   }
 
-  // Canvas 压缩书封（最大 420x630 JPEG 0.82）
   function compressCoverFile(file, cb) {
     var reader = new FileReader();
     reader.onload = function () {
@@ -237,8 +244,7 @@
         var canvas = document.createElement('canvas');
         canvas.width = cw;
         canvas.height = ch;
-        var ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, cw, ch);
+        canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
         try {
           cb(canvas.toDataURL('image/jpeg', 0.82));
         } catch (e) {
@@ -251,7 +257,6 @@
     reader.readAsDataURL(file);
   }
 
-  // 通用 90ms 最短按压保持 + touchmove > 10px 滑动取消
   function bindPress(container, selector) {
     var sel = selector || '.bk-pressable, .bk-icon-btn, .bk-tab';
     var activeEl = null;
@@ -262,12 +267,9 @@
 
     function clearPress(el) {
       if (!el) return;
-      var elapsed = Date.now() - startTime;
-      var wait = Math.max(0, 90 - elapsed);
+      var wait = Math.max(0, 90 - (Date.now() - startTime));
       clearTimeout(releaseTimer);
-      releaseTimer = setTimeout(function () {
-        el.classList.remove('is-pressed');
-      }, wait);
+      releaseTimer = setTimeout(function () { el.classList.remove('is-pressed'); }, wait);
     }
 
     container.addEventListener('touchstart', function (e) {
@@ -283,9 +285,7 @@
 
     container.addEventListener('touchmove', function (e) {
       if (!activeEl) return;
-      var dx = e.touches[0].clientX - startX;
-      var dy = e.touches[0].clientY - startY;
-      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      if (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10) {
         activeEl.classList.remove('is-pressed');
         activeEl = null;
       }
@@ -302,6 +302,10 @@
       activeEl = null;
     }, { passive: true });
   }
+
+  var wheelItemsHtml = WHEEL_OPTIONS.map(function (m, i) {
+    return '<div class="bk-wheel-item" data-w-idx="' + i + '" data-w-min="' + m + '">' + m + ' 分钟</div>';
+  }).join('');
 
   root.innerHTML =
     '<div class="bk-shell" id="bkShell">' +
@@ -349,18 +353,9 @@
           '</div>' +
         '</div>' +
 
-        '<div class="bk-panel" id="bkPanelLibrary">' +
-          '<div class="bk-lib-list" id="bkLibList"></div>' +
-        '</div>' +
-
-        '<div class="bk-panel" id="bkPanelStats">' +
-          '<div class="bk-stats-stack" id="bkStatsContent"></div>' +
-        '</div>' +
-
-        '<div class="bk-panel" id="bkPanelNotes">' +
-          '<div class="bk-notes-filters" id="bkNotesFilters"></div>' +
-          '<div class="bk-notes-list" id="bkNotesList"></div>' +
-        '</div>' +
+        '<div class="bk-panel" id="bkPanelLibrary"><div class="bk-lib-list" id="bkLibList"></div></div>' +
+        '<div class="bk-panel" id="bkPanelStats"><div class="bk-stats-stack" id="bkStatsContent"></div></div>' +
+        '<div class="bk-panel" id="bkPanelNotes"><div class="bk-notes-filters" id="bkNotesFilters"></div><div class="bk-notes-list" id="bkNotesList"></div></div>' +
       '</div>' +
 
       '<div class="bk-bottom-bar" id="bkBottomBar">' +
@@ -399,45 +394,47 @@
         '</div>' +
       '</div>' +
 
-      '<div class="bk-center-modal" id="bkAdjustModal">' +
-        '<div class="bk-dialog">' +
-          '<div class="bk-dialog-close bk-icon-btn" id="bkCloseAdjustModal">' +
-            '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+      '<div class="bk-sheet-modal" id="bkAdjustModal">' +
+        '<div class="bk-sheet-panel">' +
+          '<div class="bk-sheet-handle"></div>' +
+          '<div class="bk-sheet-bar">' +
+            '<div class="bk-sheet-text-btn is-muted bk-pressable" id="bkCloseAdjustModal">取消</div>' +
+            '<div class="bk-sheet-bar-title">每日阅读目标</div>' +
+            '<div class="bk-sheet-text-btn is-confirm bk-pressable" id="bkSaveGoalBtn">完成</div>' +
           '</div>' +
-          '<div class="bk-dialog-title">设定每日阅读目标</div>' +
-          '<div class="bk-stepper">' +
-            '<div class="bk-step-btn bk-icon-btn" id="bkStepMinus">' +
-              '<svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-            '</div>' +
-            '<div class="bk-step-val" id="bkStepVal">60 分钟</div>' +
-            '<div class="bk-step-btn bk-icon-btn" id="bkStepPlus">' +
-              '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-            '</div>' +
+          '<div class="bk-wheel-wrap">' +
+            '<div class="bk-wheel-band"></div>' +
+            '<div class="bk-wheel-fade-top"></div>' +
+            '<div class="bk-wheel-fade-bottom"></div>' +
+            '<div class="bk-wheel-scroller" id="bkWheelScroller">' + wheelItemsHtml + '</div>' +
           '</div>' +
-          '<div class="bk-presets" id="bkPresets">' +
-            '<div class="bk-preset-chip bk-pressable" data-min="15">15分钟</div>' +
-            '<div class="bk-preset-chip bk-pressable" data-min="30">30分钟</div>' +
-            '<div class="bk-preset-chip bk-pressable" data-min="45">45分钟</div>' +
-            '<div class="bk-preset-chip bk-pressable" data-min="60">60分钟</div>' +
-            '<div class="bk-preset-chip bk-pressable" data-min="90">90分钟</div>' +
-            '<div class="bk-preset-chip bk-pressable" data-min="120">120分钟</div>' +
-          '</div>' +
-          '<div class="bk-primary-btn bk-save-btn bk-pressable" id="bkSaveGoalBtn">保存目标</div>' +
         '</div>' +
       '</div>' +
 
-      '<div class="bk-center-modal" id="bkBookMenuModal">' +
-        '<div class="bk-dialog">' +
-          '<div class="bk-dialog-close bk-icon-btn" id="bkCloseBookMenu">' +
-            '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
-          '</div>' +
-          '<div class="bk-dialog-title" id="bkMenuBookTitle">图书操作</div>' +
+      '<div class="bk-sheet-modal" id="bkBookMenuModal">' +
+        '<div class="bk-sheet-panel">' +
+          '<div class="bk-sheet-handle"></div>' +
+          '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title" id="bkMenuBookTitle">图书操作</div></div>' +
           '<div class="bk-menu-list">' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuSetCurrent">设为当前在读</div>' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuEditInfo">编辑书名与作者</div>' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuEditCover">更换书封图片</div>' +
             '<div class="bk-menu-btn bk-pressable" id="bkMenuImportTxt">导入 TXT 替换正文</div>' +
             '<div class="bk-menu-btn is-danger bk-pressable" id="bkMenuDeleteBook">删除图书</div>' +
+            '<div class="bk-menu-btn is-cancel bk-pressable" id="bkCloseBookMenu">取消</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="bk-sheet-modal" id="bkNoteMenuModal">' +
+        '<div class="bk-sheet-panel">' +
+          '<div class="bk-sheet-handle"></div>' +
+          '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">笔记操作</div></div>' +
+          '<div class="bk-menu-list">' +
+            '<div class="bk-menu-btn bk-pressable" id="bkNoteMenuEdit">编辑笔记</div>' +
+            '<div class="bk-menu-btn bk-pressable" id="bkNoteMenuShare">分享书摘</div>' +
+            '<div class="bk-menu-btn is-danger bk-pressable" id="bkNoteMenuDelete">删除笔记</div>' +
+            '<div class="bk-menu-btn is-cancel bk-pressable" id="bkCloseNoteMenu">取消</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -472,20 +469,6 @@
         '</div>' +
       '</div>' +
 
-      '<div class="bk-center-modal" id="bkNoteMenuModal">' +
-        '<div class="bk-dialog">' +
-          '<div class="bk-dialog-close bk-icon-btn" id="bkCloseNoteMenu">' +
-            '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
-          '</div>' +
-          '<div class="bk-dialog-title">笔记操作</div>' +
-          '<div class="bk-menu-list">' +
-            '<div class="bk-menu-btn bk-pressable" id="bkNoteMenuEdit">编辑笔记</div>' +
-            '<div class="bk-menu-btn bk-pressable" id="bkNoteMenuShare">分享书摘</div>' +
-            '<div class="bk-menu-btn is-danger bk-pressable" id="bkNoteMenuDelete">删除笔记</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-
       '<div class="bk-toast" id="bkToast"></div>' +
       '<input type="file" id="bkInputCover" accept="image/*" style="display:none;">' +
       '<input type="file" id="bkInputTxt" accept=".txt,text/plain" style="display:none;">' +
@@ -494,13 +477,10 @@
   var shellEl = document.getElementById('bkShell');
   bindPress(shellEl);
 
-  // 键盘适配：visualViewport 监听并切换 .bk-kb-open
   if (window.visualViewport) {
-    var syncKb = function () {
-      var diff = window.innerHeight - window.visualViewport.height;
-      shellEl.classList.toggle('bk-kb-open', diff > 120);
-    };
-    window.visualViewport.addEventListener('resize', syncKb);
+    window.visualViewport.addEventListener('resize', function () {
+      shellEl.classList.toggle('bk-kb-open', window.innerHeight - window.visualViewport.height > 120);
+    });
   }
 
   var toastTimer = null;
@@ -509,9 +489,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      el.classList.remove('show');
-    }, 1800);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
 
   function shareTextNative(title, text, fallbackMsg) {
@@ -520,11 +498,7 @@
       return;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        showToast(fallbackMsg || '已复制');
-      }).catch(function () {
-        showToast(text);
-      });
+      navigator.clipboard.writeText(text).then(function () { showToast(fallbackMsg || '已复制'); }).catch(function () { showToast(text); });
     } else {
       showToast(text);
     }
@@ -532,12 +506,9 @@
 
   function buildCoverHtml(book) {
     var url = customCoverMap[book.id] || book.cover || '';
-    var imgTag = url
-      ? '<img class="bk-cover-img" src="' + escapeHtml(url) + '" alt="" loading="lazy">'
-      : '';
+    var imgTag = url ? '<img class="bk-cover-img" src="' + escapeHtml(url) + '" alt="" loading="lazy">' : '';
     return (
-      '<div class="bk-cover-3d">' +
-        imgTag +
+      '<div class="bk-cover-3d">' + imgTag +
         '<div class="bk-cover-fallback">' +
           '<div class="bk-fb-title">' + escapeHtml(book.title) + '</div>' +
           '<div class="bk-fb-author">' + escapeHtml(book.author || '本地图书') + '</div>' +
@@ -550,8 +521,7 @@
     container.querySelectorAll('.bk-cover-img').forEach(function (img) {
       function checkLoaded() {
         var box = img.closest('.bk-cover-3d');
-        if (!box) return;
-        box.classList.toggle('has-cover', img.naturalWidth > 10 && img.naturalHeight > 10);
+        if (box) box.classList.toggle('has-cover', img.naturalWidth > 10 && img.naturalHeight > 10);
       }
       if (img.complete) checkLoaded();
       else {
@@ -566,10 +536,7 @@
 
   function openBookInReader(bookId, jumpMeta) {
     var book = getBookById(bookId);
-    if (!book) {
-      showToast('书库中暂无图书');
-      return;
-    }
+    if (!book) { showToast('书库中暂无图书'); return; }
     setRecentTop(book.id);
     renderShelfAndGoal(false);
     renderLibrary();
@@ -590,51 +557,37 @@
     }
 
     var books = getBooks();
-    var recentIds = getRecentIds(books);
-    var five = recentIds.slice(0, 5).map(function (id) {
+    var five = getRecentIds(books).slice(0, 5).map(function (id) {
       return books.find(function (b) { return b.id === id; });
     }).filter(Boolean);
 
     if (!five.length) {
       shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，去「书库」导入一本 TXT 吧</div>';
     } else {
-      var ordered = [];
-      if (five.length >= 5) {
-        ordered = [
-          { book: five[3], size: 'is-xs' },
-          { book: five[1], size: 'is-md' },
-          { book: five[0], size: 'is-lg' },
-          { book: five[2], size: 'is-md' },
-          { book: five[4], size: 'is-xs' }
-        ];
-      } else {
-        five.forEach(function (b, idx) {
-          ordered.push({ book: b, size: idx === 0 ? 'is-lg' : 'is-md' });
-        });
-      }
+      var ordered = five.length >= 5
+        ? [
+            { book: five[3], size: 'is-xs' },
+            { book: five[1], size: 'is-md' },
+            { book: five[0], size: 'is-lg' },
+            { book: five[2], size: 'is-md' },
+            { book: five[4], size: 'is-xs' }
+          ]
+        : five.map(function (b, idx) { return { book: b, size: idx === 0 ? 'is-lg' : 'is-md' }; });
 
       shelfEl.innerHTML = ordered.map(function (item) {
-        return (
-          '<div class="bk-book-slot ' + item.size + '" data-shelf-book="' + item.book.id + '">' +
-            buildCoverHtml(item.book) +
-          '</div>'
-        );
+        return '<div class="bk-book-slot ' + item.size + '" data-shelf-book="' + item.book.id + '">' + buildCoverHtml(item.book) + '</div>';
       }).join('');
       bindCoverImages(shelfEl);
 
       if (animateFlip) {
         var slots = shelfEl.querySelectorAll('[data-shelf-book]');
         slots.forEach(function (el) {
-          var bid = el.getAttribute('data-shelf-book');
-          var oldR = oldRects[bid];
+          var oldR = oldRects[el.getAttribute('data-shelf-book')];
           if (!oldR) return;
           var newR = el.getBoundingClientRect();
           if (!newR.width || !newR.height) return;
-          var dx = (oldR.left + oldR.width / 2) - (newR.left + newR.width / 2);
-          var dy = oldR.bottom - newR.bottom;
-          var scale = oldR.width / newR.width;
           el.style.transition = 'none';
-          el.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0) scale(' + scale + ')';
+          el.style.transform = 'translate3d(' + ((oldR.left + oldR.width / 2) - (newR.left + newR.width / 2)) + 'px, ' + (oldR.bottom - newR.bottom) + 'px, 0) scale(' + (oldR.width / newR.width) + ')';
         });
         void shelfEl.offsetWidth;
         slots.forEach(function (el) {
@@ -655,10 +608,9 @@
     var goal = getGoalMinutes();
     var today = getTodayMinutes();
     var remain = Math.max(0, goal - today);
-    var pct = Math.min(1, today / goal);
-    var offset = ARC_LEN * (1 - pct);
-
+    var offset = ARC_LEN * (1 - Math.min(1, today / goal));
     var timeStr = formatDuration(today);
+
     document.getElementById('bkHomeTime').textContent = timeStr;
     document.getElementById('bkHomeTargetText').textContent = '(目标 ' + goal + ' 分钟)';
     document.getElementById('bkModalTime').textContent = timeStr;
@@ -676,41 +628,27 @@
 
   function renderLibrary() {
     var books = getBooks();
-    var recent = getRecentIds(books);
-    var currentId = recent[0];
+    var currentId = getRecentIds(books)[0];
     var listEl = document.getElementById('bkLibList');
 
     if (!books.length) {
-      listEl.innerHTML =
-        '<div class="bk-notes-empty">' +
-          '<div class="bk-notes-title">书库为空</div>' +
-          '<div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 电子书</div>' +
-        '</div>';
+      listEl.innerHTML = '<div class="bk-notes-empty"><div class="bk-notes-title">书库为空</div><div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 电子书</div></div>';
       return;
     }
 
     listEl.innerHTML = books.map(function (b) {
-      var isCurrent = b.id === currentId;
       var pct = Math.max(0, Math.min(100, parseInt(b.progress || 0, 10) || 0));
       return (
         '<div class="bk-lib-card bk-pressable" data-lib-book="' + b.id + '">' +
           '<div class="bk-lib-thumb">' + buildCoverHtml(b) + '</div>' +
           '<div class="bk-lib-info">' +
             '<div class="bk-lib-top">' +
-              '<div class="bk-lib-title-row">' +
-                '<div class="bk-lib-name">' + escapeHtml(b.title) + '</div>' +
-                (isCurrent ? '<span class="bk-lib-badge">在读</span>' : '') +
-              '</div>' +
+              '<div class="bk-lib-title-row"><div class="bk-lib-name">' + escapeHtml(b.title) + '</div>' + (b.id === currentId ? '<span class="bk-lib-badge">在读</span>' : '') + '</div>' +
               '<div class="bk-lib-author">' + escapeHtml(b.author || '本地导入') + '</div>' +
             '</div>' +
             '<div class="bk-lib-bottom">' +
-              '<div class="bk-lib-progress">' +
-                '<div class="bk-lib-bar"><div class="bk-lib-bar-fill" style="width:' + pct + '%;"></div></div>' +
-                '<span class="bk-lib-pct">' + pct + '%</span>' +
-              '</div>' +
-              '<div class="bk-lib-more bk-icon-btn" data-more-book="' + b.id + '" title="更多">' +
-                '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>' +
-              '</div>' +
+              '<div class="bk-lib-progress"><div class="bk-lib-bar"><div class="bk-lib-bar-fill" style="width:' + pct + '%;"></div></div><span class="bk-lib-pct">' + pct + '%</span></div>' +
+              '<div class="bk-lib-more bk-icon-btn" data-more-book="' + b.id + '"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></div>' +
             '</div>' +
           '</div>' +
         '</div>'
@@ -728,17 +666,13 @@
     hist[todayKey] = getTodayMinutes();
 
     var totalMins = 0;
-    Object.keys(hist).forEach(function (k) {
-      if (typeof hist[k] === 'number' && hist[k] > 0) totalMins += hist[k];
-    });
+    Object.keys(hist).forEach(function (k) { if (typeof hist[k] === 'number' && hist[k] > 0) totalMins += hist[k]; });
 
     var streak = 0;
     var cursor = new Date(today);
-    while (true) {
-      if ((hist[dateKey(cursor)] || 0) > 0) {
-        streak++;
-        cursor.setDate(cursor.getDate() - 1);
-      } else break;
+    while ((hist[dateKey(cursor)] || 0) > 0) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
     }
 
     var dayOfWeek = today.getDay();
@@ -758,61 +692,29 @@
       weekDays.push({ label: weekLabels[i], mins: mins, isToday: dk === todayKey });
     }
 
-    var goalLineBottom = Math.round((goal / maxVal) * 100);
-    var todayPct = Math.min(100, Math.round((getTodayMinutes() / goal) * 100));
-    var avgWeek = Math.round(weekTotal / 7);
-
     var barsHtml = weekDays.map(function (wd) {
       var hPct = wd.mins > 0 ? Math.max(6, Math.round((wd.mins / maxVal) * 100)) : 4;
       var cls = 'bk-bar-col' + (wd.isToday ? ' is-today' : '') + (wd.mins > 0 ? ' has-val' : '');
-      return (
-        '<div class="' + cls + '">' +
-          '<div class="bk-bar-track"><div class="bk-bar-fill" style="height:' + hPct + '%;"></div></div>' +
-          '<div class="bk-bar-day">' + wd.label + '</div>' +
-        '</div>'
-      );
+      return '<div class="' + cls + '"><div class="bk-bar-track"><div class="bk-bar-fill" style="height:' + hPct + '%;"></div></div><div class="bk-bar-day">' + wd.label + '</div></div>';
     }).join('');
 
     document.getElementById('bkStatsContent').innerHTML =
       '<div class="bk-stats-pair">' +
-        '<div class="bk-stat-kpi">' +
-          '<div class="bk-stat-kpi-label">连续阅读</div>' +
-          '<div class="bk-stat-kpi-val">' + streak + ' 天</div>' +
-          '<div class="bk-stat-kpi-sub">每日坚持打卡</div>' +
-        '</div>' +
-        '<div class="bk-stat-kpi">' +
-          '<div class="bk-stat-kpi-label">累计阅读</div>' +
-          '<div class="bk-stat-kpi-val">' + formatTotalHours(totalMins) + '</div>' +
-          '<div class="bk-stat-kpi-sub">书库共 ' + books.length + ' 本</div>' +
-        '</div>' +
+        '<div class="bk-stat-kpi"><div class="bk-stat-kpi-label">连续阅读</div><div class="bk-stat-kpi-val">' + streak + ' 天</div><div class="bk-stat-kpi-sub">每日坚持打卡</div></div>' +
+        '<div class="bk-stat-kpi"><div class="bk-stat-kpi-label">累计阅读</div><div class="bk-stat-kpi-val">' + formatTotalHours(totalMins) + '</div><div class="bk-stat-kpi-sub">书库共 ' + books.length + ' 本</div></div>' +
       '</div>' +
       '<div class="bk-chart-card">' +
-        '<div class="bk-chart-head">' +
-          '<div class="bk-chart-title">本周阅读</div>' +
-          '<div class="bk-chart-pill">共 ' + weekTotal + ' 分钟</div>' +
-        '</div>' +
-        '<div class="bk-chart-area">' +
-          '<div class="bk-chart-goal-line" style="bottom:' + goalLineBottom + '%;">' +
-            '<span class="bk-chart-goal-tag">目标 ' + goal + 'm</span>' +
-          '</div>' +
-          barsHtml +
-        '</div>' +
+        '<div class="bk-chart-head"><div class="bk-chart-title">本周阅读</div><div class="bk-chart-pill">共 ' + weekTotal + ' 分钟</div></div>' +
+        '<div class="bk-chart-area"><div class="bk-chart-goal-line" style="bottom:' + Math.round((goal / maxVal) * 100) + '%;"><span class="bk-chart-goal-tag">目标 ' + goal + 'm</span></div>' + barsHtml + '</div>' +
       '</div>' +
       '<div class="bk-habit-card">' +
-        '<div class="bk-habit-row"><div class="bk-habit-label">今日目标达成</div><div class="bk-habit-val">' + todayPct + '%</div></div>' +
-        '<div class="bk-habit-row"><div class="bk-habit-label">本周日均阅读</div><div class="bk-habit-val">' + avgWeek + ' 分钟</div></div>' +
-        '<div class="bk-habit-row bk-pressable" id="bkStatsGoalRow" style="cursor:pointer;">' +
-          '<div class="bk-habit-label">每日阅读目标</div>' +
-          '<div class="bk-habit-val"><span>' + goal + ' 分钟</span><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg></div>' +
-        '</div>' +
+        '<div class="bk-habit-row"><div class="bk-habit-label">今日目标达成</div><div class="bk-habit-val">' + Math.min(100, Math.round((getTodayMinutes() / goal) * 100)) + '%</div></div>' +
+        '<div class="bk-habit-row"><div class="bk-habit-label">本周日均阅读</div><div class="bk-habit-val">' + Math.round(weekTotal / 7) + ' 分钟</div></div>' +
+        '<div class="bk-habit-row bk-pressable" id="bkStatsGoalRow" style="cursor:pointer;"><div class="bk-habit-label">每日阅读目标</div><div class="bk-habit-val"><span>' + goal + ' 分钟</span><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg></div></div>' +
       '</div>';
 
     var goalRow = document.getElementById('bkStatsGoalRow');
-    if (goalRow) {
-      goalRow.addEventListener('click', function () {
-        document.getElementById('bkOpenAdjustModal').click();
-      });
-    }
+    if (goalRow) goalRow.addEventListener('click', openAdjustWheel);
   }
 
   function renderNotes() {
@@ -825,9 +727,7 @@
       var name = n.bookTitle || '未归类';
       if (bookNames.indexOf(name) === -1) bookNames.push(name);
     });
-    if (noteFilterBook !== 'all' && bookNames.indexOf(noteFilterBook) === -1) {
-      noteFilterBook = 'all';
-    }
+    if (noteFilterBook !== 'all' && bookNames.indexOf(noteFilterBook) === -1) noteFilterBook = 'all';
 
     if (bookNames.length) {
       var chips = ['<div class="bk-filter-chip bk-pressable' + (noteFilterBook === 'all' ? ' active' : '') + '" data-note-filter="all">全部 (' + notes.length + ')</div>'];
@@ -862,13 +762,8 @@
       return (
         '<div class="bk-note-card bk-pressable" data-note-id="' + n.id + '">' +
           '<div class="bk-note-head">' +
-            '<div class="bk-note-meta">' +
-              '<span class="bk-note-book-tag">' + escapeHtml(n.bookTitle || '未归类') + '</span>' +
-              '<span class="bk-note-date">' + formatNoteDate(n.createdAt) + '</span>' +
-            '</div>' +
-            '<div class="bk-note-more bk-icon-btn" data-more-note="' + n.id + '">' +
-              '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>' +
-            '</div>' +
+            '<div class="bk-note-meta"><span class="bk-note-book-tag">' + escapeHtml(n.bookTitle || '未归类') + '</span><span class="bk-note-date">' + formatNoteDate(n.createdAt) + '</span></div>' +
+            '<div class="bk-note-more bk-icon-btn" data-more-note="' + n.id + '"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></div>' +
           '</div>' +
           (n.quote ? '<div class="bk-note-quote">' + escapeHtml(n.quote) + '</div>' : '') +
           (n.thought ? '<div class="bk-note-thought">' + escapeHtml(n.thought) + '</div>' : '') +
@@ -877,7 +772,65 @@
     }).join('');
   }
 
-  // 打开新建/编辑笔记弹窗（支持阅读器传参）
+  // iOS 垂直滑动滚轮逻辑
+  var adjustModal = document.getElementById('bkAdjustModal');
+  var wheelScroller = document.getElementById('bkWheelScroller');
+  var wheelTimer = null;
+
+  function highlightWheelIndex(idx) {
+    var clamped = Math.max(0, Math.min(WHEEL_OPTIONS.length - 1, idx));
+    tempGoalMinutes = WHEEL_OPTIONS[clamped];
+    wheelScroller.querySelectorAll('.bk-wheel-item').forEach(function (el, i) {
+      el.classList.toggle('active', i === clamped);
+    });
+  }
+
+  function openAdjustWheel() {
+    var cur = getGoalMinutes();
+    var idx = WHEEL_OPTIONS.indexOf(cur);
+    if (idx < 0) idx = 11;
+    adjustModal.classList.add('open');
+    wheelScroller.scrollTop = idx * WHEEL_ITEM_H;
+    highlightWheelIndex(idx);
+  }
+
+  wheelScroller.addEventListener('scroll', function () {
+    var idx = Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H);
+    highlightWheelIndex(idx);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(function () {
+      var snapIdx = Math.max(0, Math.min(WHEEL_OPTIONS.length - 1, Math.round(wheelScroller.scrollTop / WHEEL_ITEM_H)));
+      highlightWheelIndex(snapIdx);
+    }, 90);
+  }, { passive: true });
+
+  wheelScroller.addEventListener('click', function (e) {
+    var item = e.target.closest('.bk-wheel-item');
+    if (!item) return;
+    var idx = parseInt(item.getAttribute('data-w-idx'), 10) || 0;
+    wheelScroller.scrollTo({ top: idx * WHEEL_ITEM_H, behavior: 'smooth' });
+    highlightWheelIndex(idx);
+  });
+
+  document.getElementById('bkOpenAdjustModal').addEventListener('click', openAdjustWheel);
+  document.getElementById('bkCloseAdjustModal').addEventListener('click', function () { adjustModal.classList.remove('open'); });
+  document.getElementById('bkSaveGoalBtn').addEventListener('click', function () {
+    localStorage.setItem('phone_books_goal_min', String(tempGoalMinutes));
+    adjustModal.classList.remove('open');
+    renderShelfAndGoal(false);
+    renderStats();
+    showToast('每日目标已设为 ' + tempGoalMinutes + ' 分钟');
+  });
+
+  // 底部抽屉点击蒙层空白处关闭
+  ['bkAdjustModal', 'bkBookMenuModal', 'bkNoteMenuModal'].forEach(function (id) {
+    var m = document.getElementById(id);
+    m.addEventListener('click', function (e) {
+      if (e.target === m) m.classList.remove('open');
+    });
+  });
+
+  // 笔记弹窗
   var noteModal = document.getElementById('bkNoteModal');
   var noteBookSelect = document.getElementById('bkNoteBookSelect');
   var noteCustomWrap = document.getElementById('bkNoteCustomBookWrap');
@@ -892,15 +845,12 @@
     document.getElementById('bkNoteModalTitle').textContent = editingNoteId ? '编辑笔记' : '记一笔';
 
     var books = getBooks();
-    var optionsHtml = books.map(function (b) {
+    noteBookSelect.innerHTML = books.map(function (b) {
       return '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.title) + '</option>';
     }).join('') + '<option value="__custom__">自定义书名…</option>';
-    noteBookSelect.innerHTML = optionsHtml;
 
-    var targetBookId = opts.bookId || '';
-    var hasInList = targetBookId && books.some(function (b) { return b.id === targetBookId; });
-    if (hasInList) {
-      noteBookSelect.value = targetBookId;
+    if (opts.bookId && books.some(function (b) { return b.id === opts.bookId; })) {
+      noteBookSelect.value = opts.bookId;
       noteCustomWrap.style.display = 'none';
       noteCustomInput.value = '';
     } else if (opts.bookTitle) {
@@ -925,18 +875,11 @@
   noteBookSelect.addEventListener('change', function () {
     noteCustomWrap.style.display = this.value === '__custom__' ? 'block' : 'none';
   });
-
-  document.getElementById('bkCloseNoteModal').addEventListener('click', function () {
-    noteModal.classList.remove('open');
-  });
-
+  document.getElementById('bkCloseNoteModal').addEventListener('click', function () { noteModal.classList.remove('open'); });
   document.getElementById('bkSaveNoteBtn').addEventListener('click', function () {
     var quote = (noteQuoteInput.value || '').trim();
     var thought = (noteThoughtInput.value || '').trim();
-    if (!quote && !thought) {
-      showToast('原文摘录或想法至少写一项哦');
-      return;
-    }
+    if (!quote && !thought) { showToast('原文摘录或想法至少写一项哦'); return; }
     var selVal = noteBookSelect.value;
     var bookId = '';
     var bookTitle = '';
@@ -947,28 +890,14 @@
       bookId = b ? b.id : '';
       bookTitle = b ? b.title : '随手书摘';
     }
-
     var notes = getNotes();
     if (editingNoteId) {
       notes.forEach(function (n) {
-        if (n.id === editingNoteId) {
-          n.bookId = bookId;
-          n.bookTitle = bookTitle;
-          n.quote = quote;
-          n.thought = thought;
-        }
+        if (n.id === editingNoteId) { n.bookId = bookId; n.bookTitle = bookTitle; n.quote = quote; n.thought = thought; }
       });
       showToast('笔记已更新');
     } else {
-      notes.unshift({
-        id: 'bkn_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-        bookId: bookId,
-        bookTitle: bookTitle,
-        quote: quote,
-        thought: thought,
-        jumpMeta: pendingNoteMeta || null,
-        createdAt: Date.now()
-      });
+      notes.unshift({ id: 'bkn_' + Date.now() + '_' + Math.floor(Math.random() * 1000), bookId: bookId, bookTitle: bookTitle, quote: quote, thought: thought, jumpMeta: pendingNoteMeta || null, createdAt: Date.now() });
       showToast('已保存到笔记');
     }
     saveNotes(notes);
@@ -976,46 +905,29 @@
     renderNotes();
   });
 
-  // 顶部右侧胶囊按钮（书库=导入 / 笔记=记一笔）
+  // 顶部右侧胶囊按钮与底栏 Tab 切换
   var topActionBtn = document.getElementById('bkTopActionBtn');
   var topActionLabel = document.getElementById('bkTopActionLabel');
-
-  function syncTopAction(tab) {
-    if (tab === 'library') {
-      topActionLabel.textContent = '导入';
-      topActionBtn.classList.add('show');
-    } else if (tab === 'notes') {
-      topActionLabel.textContent = '记一笔';
-      topActionBtn.classList.add('show');
-    } else {
-      topActionBtn.classList.remove('show');
-    }
-  }
-
-  topActionBtn.addEventListener('click', function () {
-    if (activeTab === 'library') {
-      txtReplaceBookId = '';
-      document.getElementById('bkInputTxt').click();
-    } else if (activeTab === 'notes') {
-      openNoteModal();
-    }
-  });
-
-  // 底栏 4 Tab 切换
   var indicator = document.getElementById('bkTabIndicator');
   var headerTitle = document.getElementById('bkHeaderTitle');
   var panelMap = { home: 'bkPanelHome', library: 'bkPanelLibrary', stats: 'bkPanelStats', notes: 'bkPanelNotes' };
+
+  topActionBtn.addEventListener('click', function () {
+    if (activeTab === 'library') { txtReplaceBookId = ''; document.getElementById('bkInputTxt').click(); }
+    else if (activeTab === 'notes') openNoteModal();
+  });
 
   root.querySelectorAll('.bk-tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
       var target = tab.getAttribute('data-bk-tab');
       activeTab = target;
-      var idx = TAB_INDEX[target] || 0;
       root.querySelectorAll('.bk-tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
-      indicator.style.transform = 'translateX(' + (idx * 100) + '%)';
+      indicator.style.transform = 'translateX(' + ((TAB_INDEX[target] || 0) * 100) + '%)';
       headerTitle.textContent = TAB_TITLES[target] || '主页';
-      syncTopAction(target);
+      if (target === 'library') { topActionLabel.textContent = '导入'; topActionBtn.classList.add('show'); }
+      else if (target === 'notes') { topActionLabel.textContent = '记一笔'; topActionBtn.classList.add('show'); }
+      else topActionBtn.classList.remove('show');
       Object.keys(panelMap).forEach(function (k) {
         document.getElementById(panelMap[k]).classList.toggle('active', k === target);
       });
@@ -1030,10 +942,7 @@
   var shelfWrap = document.getElementById('bkShelfWrap');
   var touchStartX = 0;
   var touchStartY = 0;
-  shelfWrap.addEventListener('touchstart', function (e) {
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-  }, { passive: true });
+  shelfWrap.addEventListener('touchstart', function (e) { touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }, { passive: true });
   shelfWrap.addEventListener('touchend', function (e) {
     var dx = e.changedTouches[0].clientX - touchStartX;
     var dy = e.changedTouches[0].clientY - touchStartY;
@@ -1051,29 +960,16 @@
 
   root.addEventListener('click', function (e) {
     var filterChip = e.target.closest('[data-note-filter]');
-    if (filterChip) {
-      noteFilterBook = filterChip.getAttribute('data-note-filter');
-      renderNotes();
-      return;
-    }
+    if (filterChip) { noteFilterBook = filterChip.getAttribute('data-note-filter'); renderNotes(); return; }
 
     var moreNote = e.target.closest('[data-more-note]');
-    if (moreNote) {
-      e.stopPropagation();
-      activeNoteId = moreNote.getAttribute('data-more-note');
-      noteMenuModal.classList.add('open');
-      return;
-    }
+    if (moreNote) { e.stopPropagation(); activeNoteId = moreNote.getAttribute('data-more-note'); noteMenuModal.classList.add('open'); return; }
 
     var noteCard = e.target.closest('[data-note-id]');
     if (noteCard) {
-      var nid = noteCard.getAttribute('data-note-id');
-      var note = getNotes().find(function (x) { return x.id === nid; });
-      if (note && note.bookId && getBookById(note.bookId)) {
-        openBookInReader(note.bookId, note.jumpMeta || null);
-      } else if (note) {
-        openNoteModal({ editId: note.id, bookId: note.bookId, bookTitle: note.bookTitle, quote: note.quote, thought: note.thought, jumpMeta: note.jumpMeta });
-      }
+      var note = getNotes().find(function (x) { return x.id === noteCard.getAttribute('data-note-id'); });
+      if (note && note.bookId && getBookById(note.bookId)) openBookInReader(note.bookId, note.jumpMeta || null);
+      else if (note) openNoteModal({ editId: note.id, bookId: note.bookId, bookTitle: note.bookTitle, quote: note.quote, thought: note.thought, jumpMeta: note.jumpMeta });
       return;
     }
 
@@ -1090,11 +986,7 @@
     var shelfBook = e.target.closest('[data-shelf-book]');
     if (shelfBook) {
       var sid = shelfBook.getAttribute('data-shelf-book');
-      var currentTop = getRecentIds(getBooks())[0];
-      if (sid === currentTop) {
-        openBookInReader(sid);
-        return;
-      }
+      if (sid === getRecentIds(getBooks())[0]) { openBookInReader(sid); return; }
       setRecentTop(sid);
       renderShelfAndGoal(true);
       renderLibrary();
@@ -1102,9 +994,7 @@
     }
 
     var libBook = e.target.closest('[data-lib-book]');
-    if (libBook) {
-      openBookInReader(libBook.getAttribute('data-lib-book'));
-    }
+    if (libBook) openBookInReader(libBook.getAttribute('data-lib-book'));
   });
 
   // 图书菜单操作
@@ -1131,39 +1021,23 @@
     var na = (document.getElementById('bkEditAuthorInput').value || '').trim();
     if (!nt) { showToast('书名不能为空'); return; }
     var books = getBooks();
-    books.forEach(function (b) {
-      if (b.id === activeActionBookId) {
-        b.title = nt;
-        b.author = na || '佚名';
-      }
-    });
+    books.forEach(function (b) { if (b.id === activeActionBookId) { b.title = nt; b.author = na || '佚名'; } });
     saveBooks(books);
     editBookModal.classList.remove('open');
     renderShelfAndGoal(false);
     renderLibrary();
     showToast('图书信息已更新');
   });
-  document.getElementById('bkMenuEditCover').addEventListener('click', function () {
-    bookMenuModal.classList.remove('open');
-    document.getElementById('bkInputCover').click();
-  });
-  document.getElementById('bkMenuImportTxt').addEventListener('click', function () {
-    bookMenuModal.classList.remove('open');
-    txtReplaceBookId = activeActionBookId;
-    document.getElementById('bkInputTxt').click();
-  });
+  document.getElementById('bkMenuEditCover').addEventListener('click', function () { bookMenuModal.classList.remove('open'); document.getElementById('bkInputCover').click(); });
+  document.getElementById('bkMenuImportTxt').addEventListener('click', function () { bookMenuModal.classList.remove('open'); txtReplaceBookId = activeActionBookId; document.getElementById('bkInputTxt').click(); });
   document.getElementById('bkMenuDeleteBook').addEventListener('click', function () {
     var b = getBookById(activeActionBookId);
     if (!b) return;
     bookMenuModal.classList.remove('open');
     if (!confirm('确定删除《' + b.title + '》吗？读书笔记仍会保留。')) return;
-    var books = getBooks().filter(function (x) { return x.id !== b.id; });
-    saveBooks(books);
+    saveBooks(getBooks().filter(function (x) { return x.id !== b.id; }));
     delete customCoverMap[b.id];
-    if (window.PhoneDB && PhoneDB.del) {
-      PhoneDB.del('book_cover_' + b.id);
-      PhoneDB.del('book_text_' + b.id);
-    }
+    if (window.PhoneDB && PhoneDB.del) { PhoneDB.del('book_cover_' + b.id); PhoneDB.del('book_text_' + b.id); }
     renderShelfAndGoal(false);
     renderLibrary();
     renderStats();
@@ -1175,8 +1049,7 @@
   document.getElementById('bkNoteMenuEdit').addEventListener('click', function () {
     var n = getNotes().find(function (x) { return x.id === activeNoteId; });
     noteMenuModal.classList.remove('open');
-    if (!n) return;
-    openNoteModal({ editId: n.id, bookId: n.bookId, bookTitle: n.bookTitle, quote: n.quote, thought: n.thought, jumpMeta: n.jumpMeta });
+    if (n) openNoteModal({ editId: n.id, bookId: n.bookId, bookTitle: n.bookTitle, quote: n.quote, thought: n.thought, jumpMeta: n.jumpMeta });
   });
   document.getElementById('bkNoteMenuShare').addEventListener('click', function () {
     var n = getNotes().find(function (x) { return x.id === activeNoteId; });
@@ -1190,63 +1063,23 @@
   });
   document.getElementById('bkNoteMenuDelete').addEventListener('click', function () {
     noteMenuModal.classList.remove('open');
-    var notes = getNotes().filter(function (x) { return x.id !== activeNoteId; });
-    saveNotes(notes);
+    saveNotes(getNotes().filter(function (x) { return x.id !== activeNoteId; }));
     renderNotes();
     showToast('已删除笔记');
   });
 
-  // 主页「继续阅读」
   document.getElementById('bkContinueBtn').addEventListener('click', function () {
     var books = getBooks();
-    var topId = getRecentIds(books)[0] || (books[0] && books[0].id);
-    openBookInReader(topId);
+    openBookInReader(getRecentIds(books)[0] || (books[0] && books[0].id));
   });
 
-  // 目标详情全屏弹窗 & 调整目标弹窗
   var goalModal = document.getElementById('bkGoalModal');
-  document.getElementById('bkOpenGoalModal').addEventListener('click', function () {
-    renderShelfAndGoal(false);
-    goalModal.classList.add('open');
-  });
-  document.getElementById('bkCloseGoalModal').addEventListener('click', function () {
-    goalModal.classList.remove('open');
-  });
+  document.getElementById('bkOpenGoalModal').addEventListener('click', function () { renderShelfAndGoal(false); goalModal.classList.add('open'); });
+  document.getElementById('bkCloseGoalModal').addEventListener('click', function () { goalModal.classList.remove('open'); });
   document.getElementById('bkShareBtn').addEventListener('click', function () {
-    var text = '今日阅读进度：' + getTodayMinutes() + ' / ' + getGoalMinutes() + ' 分钟';
-    shareTextNative('今日阅读进度', text, '已复制阅读进度');
+    shareTextNative('今日阅读进度', '今日阅读进度：' + getTodayMinutes() + ' / ' + getGoalMinutes() + ' 分钟', '已复制阅读进度');
   });
 
-  var adjustModal = document.getElementById('bkAdjustModal');
-  function syncAdjustUI() {
-    document.getElementById('bkStepVal').textContent = tempGoalMinutes + ' 分钟';
-    document.querySelectorAll('#bkPresets .bk-preset-chip').forEach(function (chip) {
-      chip.classList.toggle('active', parseInt(chip.getAttribute('data-min'), 10) === tempGoalMinutes);
-    });
-  }
-  document.getElementById('bkOpenAdjustModal').addEventListener('click', function () {
-    tempGoalMinutes = getGoalMinutes();
-    syncAdjustUI();
-    adjustModal.classList.add('open');
-  });
-  document.getElementById('bkCloseAdjustModal').addEventListener('click', function () { adjustModal.classList.remove('open'); });
-  document.getElementById('bkStepMinus').addEventListener('click', function () { tempGoalMinutes = Math.max(5, tempGoalMinutes - 5); syncAdjustUI(); });
-  document.getElementById('bkStepPlus').addEventListener('click', function () { tempGoalMinutes = Math.min(240, tempGoalMinutes + 5); syncAdjustUI(); });
-  document.getElementById('bkPresets').addEventListener('click', function (e) {
-    var chip = e.target.closest('.bk-preset-chip');
-    if (!chip) return;
-    tempGoalMinutes = parseInt(chip.getAttribute('data-min'), 10);
-    syncAdjustUI();
-  });
-  document.getElementById('bkSaveGoalBtn').addEventListener('click', function () {
-    localStorage.setItem('phone_books_goal_min', String(tempGoalMinutes));
-    adjustModal.classList.remove('open');
-    renderShelfAndGoal(false);
-    renderStats();
-    showToast('每日目标已设为 ' + tempGoalMinutes + ' 分钟');
-  });
-
-  // 自定义封面上传（Canvas 压缩后存 PhoneDB）
   document.getElementById('bkInputCover').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file || !activeActionBookId) return;
@@ -1261,7 +1094,6 @@
     this.value = '';
   });
 
-  // 导入本地 TXT（支持自动识别 UTF-8 / GB18030，支持新建或替换正文）
   document.getElementById('bkInputTxt').addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
@@ -1291,7 +1123,6 @@
     this.value = '';
   });
 
-  // 暴露接口给 apps/books-reader.js
   window.PhoneBooks = {
     getBooks: getBooks,
     getBookById: getBookById,
@@ -1300,26 +1131,17 @@
     getNotes: getNotes,
     saveNotes: saveNotes,
     openNoteModal: openNoteModal,
-    refreshAll: function () {
-      renderShelfAndGoal(false);
-      renderLibrary();
-      renderStats();
-      renderNotes();
-    },
+    decodeTxtBuffer: decodeTxtBuffer,
+    refreshAll: function () { renderShelfAndGoal(false); renderLibrary(); renderStats(); renderNotes(); },
     showToast: showToast,
     bindPress: bindPress
   };
 
-  function loadCustomCovers() {
-    var books = getBooks();
-    return Promise.all(books.map(function (b) {
-      return PhoneDB.get('book_cover_' + b.id).then(function (url) {
-        if (url) customCoverMap[b.id] = url;
-      });
-    }));
-  }
-
-  loadCustomCovers().then(function () {
+  Promise.all(getBooks().map(function (b) {
+    return PhoneDB.get('book_cover_' + b.id).then(function (url) {
+      if (url) customCoverMap[b.id] = url;
+    });
+  })).then(function () {
     renderShelfAndGoal(false);
     renderLibrary();
     renderStats();
