@@ -2,19 +2,6 @@
   var shell = document.getElementById('bkShell');
   if (!shell || !window.PhoneBooks) return;
 
-  var SAMPLE_EXCERPTS = {
-    bk_little_prince:
-      '第一章\n\n当我还只有六岁的时候，在一本描写原始森林的名叫《真实的故事》的书里，看到了一幅精彩的插画，画的是一条蟒蛇正在吞食一只大野兽。\n\n这本书里写道：“这些蟒蛇把它们的猎物不加咀嚼地囫囵吞下，尔后就不能再动弹了；它们就在长长的六个月的睡眠中消化这些食物。”\n\n当时，我对丛林中的奇遇想得很多，于是，我也用彩色铅笔画出了我的第一幅图画。\n\n第二章\n\n就这样，我孤独地生活着，没有一个能真正谈得来的人，一直到六年前在撒哈拉沙漠中发生了那次故障。\n\n第一天晚上，我就睡在这片远离人烟的大沙漠上。可想而知，当拂晓时分，一个奇特的小声音把我叫醒时，我是多么吃惊。\n\n“请给我画一只绵羊吧！”',
-    bk_moon_sixpence:
-      '第一章\n\n老实说，我从没想过查尔斯·思特里克兰德会成为众人津津乐道的传奇人物。\n\n人们常常在谈起他时带着一种近乎敬畏的口吻，仿佛他天生就注定要走一条与世俗背道而驰的道路。可在我最初认识他的时候，他不过是一个再普通不过的证券经纪人，安静、木讷，甚至有些乏味。\n\n第二章\n\n满地都是六便士，他却抬头看见了月亮。\n\n很多人一辈子都在低头寻找脚下的安稳与体面，却鲜少有人敢在人到中年时，抛下一切奔赴一场毫无退路的炽热。',
-    bk_pride_prejudice:
-      '第一章\n\n凡是有钱的单身汉，总想娶位太太，这已经成了一条举世公认的真理。\n\n这样的单身汉，每逢新搬到一个地方，四邻八舍虽然完全不了解他的性情如何，见解如何，可是，既然这样的一条真理早已在人们心目中根深蒂固，因此人们总是把他看作自己某一个女儿理所应得的一笔财产。\n\n“我亲爱的贝内特先生，”有一天他的太太对他说，“你听说过没有，尼日斐花园终于租出去了？”',
-    bk_walden:
-      '第一章 经济篇\n\n我写作这些文字的时候，正独居在马萨诸塞州康科德城瓦尔登湖畔的树林里，离任何邻居都有一英里远，住在我自己亲手盖起的木屋里，完全靠双手的劳动养活自己。\n\n我步入丛林，因为我希望生活得有意义，我希望活得深刻，吸取生命中所有的精华，把非生命的一切都击溃，以免当我生命终结时，才发现自己从没有活过。',
-    bk_1984:
-      '第一章\n\n四月间，天气寒冷晴朗，钟敲了十三下。\n\n温斯顿·史密斯为了躲避寒风，把下巴缩进胸口，匆匆穿过胜利大厦的玻璃门，不过动作还是不够快，没能挡住一阵裹挟着沙尘的旋风跟着他卷了进来。\n\n门厅里弥漫着一股煮卷心菜和旧地毯的气味。正面墙上贴着一张巨大的彩色招贴画，画着一张足有一米多宽的脸，无论你走到哪里，那双眼睛似乎都在注视着你。'
-  };
-
   var DEFAULT_CFG = { theme: 'auto', fontDelta: 2, lineHeight: 1.85 };
 
   var currentBook = null;
@@ -42,6 +29,12 @@
     var clean = String(rel || '').split('#')[0].split('?')[0];
     try { clean = decodeURIComponent(clean); } catch (e) {}
     return normalizePath((baseDir ? baseDir + '/' : '') + clean);
+  }
+
+  function encodeFilePath(path) {
+    return String(path || '').split('/').map(function (seg) {
+      return encodeURIComponent(seg);
+    }).join('/');
   }
 
   function indexZip(buffer) {
@@ -505,35 +498,46 @@
     if (document.visibilityState === 'hidden') flushReadingTime();
   });
 
-  // 优先读取 EPUB 结构化章节 → 本地 TXT → 仓库 books/*.txt → 简短试读
+  // 优先读取本地缓存章节 → 本地 TXT → 按需拉取仓库内置 EPUB/TXT 并写入缓存
   function loadBookChapters(book) {
     return PhoneDB.get('book_chapters_' + book.id).then(function (chList) {
       if (Array.isArray(chList) && chList.length) return chList;
       return PhoneDB.get('book_text_' + book.id).then(function (localText) {
         if (localText && String(localText).trim()) return parseChapters(localText, book.title);
         if (book.file) {
-          return fetch(encodeURI(book.file)).then(function (res) {
-            if (!res.ok) throw new Error('missing');
+          return fetch(encodeFilePath(book.file)).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.arrayBuffer();
           }).then(function (buf) {
-            return parseChapters(window.PhoneBooks.decodeTxtBuffer(buf), book.title);
-          }).catch(function () {
-            return parseChapters(SAMPLE_EXCERPTS[book.id] || '', book.title);
+            if (/\.epub$/i.test(book.file)) {
+              return parseEpubBuffer(buf, book.title).then(function (parsed) {
+                PhoneDB.set('book_chapters_' + book.id, parsed.chapters);
+                if (parsed.coverDataUrl && window.PhoneBooks.setBookCover) {
+                  window.PhoneBooks.setBookCover(book.id, parsed.coverDataUrl);
+                }
+                return parsed.chapters;
+              });
+            }
+            var txt = window.PhoneBooks.decodeTxtBuffer(buf);
+            PhoneDB.set('book_text_' + book.id, txt);
+            return parseChapters(txt, book.title);
           });
         }
-        return parseChapters(SAMPLE_EXCERPTS[book.id] || '', book.title);
+        return parseChapters('', book.title);
       });
     });
   }
 
   function openReader(book, jumpMeta) {
     currentBook = book;
+    chapters = [];
     applyReaderStyle();
     overlay.classList.remove('chrome-open');
     overlay.classList.add('open');
     stage.innerHTML = '<div style="padding:60px 0;text-align:center;color:#8e8e93;">正在打开…</div>';
 
     loadBookChapters(book).then(function (loaded) {
+      if (!currentBook || currentBook.id !== book.id || !overlay.classList.contains('open')) return;
       chapters = loaded;
       if (jumpMeta && typeof jumpMeta.chapIdx === 'number') {
         renderChapter(jumpMeta.chapIdx, jumpMeta.pIdx);
@@ -543,6 +547,10 @@
         else renderChapter(0);
       }
       startTimer();
+    }).catch(function (err) {
+      if (!currentBook || currentBook.id !== book.id || !overlay.classList.contains('open')) return;
+      chapters = [{ title: book.title || '加载失败', paras: ['未能加载内置图书（' + ((err && err.message) || '文件未找到') + '），请检查文件路径或网络后重试。'] }];
+      renderChapter(0);
     });
   }
 
