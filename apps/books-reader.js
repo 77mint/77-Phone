@@ -24,18 +24,250 @@
   var readSeconds = 0;
   var timerId = null;
 
-  function loadCfg() {
-    try {
-      var c = JSON.parse(localStorage.getItem('phone_books_reader_cfg_v1') || 'null');
-      return Object.assign({}, DEFAULT_CFG, c || {});
-    } catch (e) {
-      return Object.assign({}, DEFAULT_CFG);
-    }
+  /* =======================================================
+     纯原生 ZIP 解压 + EPUB 解析（零外部 CDN 依赖）
+     ======================================================= */
+  function normalizePath(path) {
+    var parts = String(path || '').replace(/\\/g, '/').split('/');
+    var out = [];
+    parts.forEach(function (p) {
+      if (!p || p === '.') return;
+      if (p === '..') out.pop();
+      else out.push(p);
+    });
+    return out.join('/');
   }
 
-  function saveCfg(cfg) {
-    localStorage.setItem('phone_books_reader_cfg_v1', JSON.stringify(cfg));
+  function resolvePath(baseDir, rel) {
+    var clean = String(rel || '').split('#')[0].split('?')[0];
+    try { clean = decodeURIComponent(clean); } catch (e) {}
+    return normalizePath((baseDir ? baseDir + '/' : '') + clean);
   }
+
+  function indexZip(buffer) {
+    var view = new DataView(buffer);
+    var len = buffer.byteLength;
+    var eocd = -1;
+    var minOff = Math.max(0, len - 65557);
+    for (var i = len - 22; i >= minOff; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('无效的 EPUB 压缩包');
+
+    var total = view.getUint16(eocd + 10, true);
+    var cdOffset = view.getUint32(eocd + 16, true);
+    var dec = new TextDecoder('utf-8');
+    var entries = {};
+    var pos = cdOffset;
+
+    for (var n = 0; n < total; n++) {
+      if (pos + 46 > len || view.getUint32(pos, true) !== 0x02014b50) break;
+      var method = view.getUint16(pos + 10, true);
+      var compSize = view.getUint32(pos + 20, true);
+      var nameLen = view.getUint16(pos + 28, true);
+      var extraLen = view.getUint16(pos + 30, true);
+      var commentLen = view.getUint16(pos + 32, true);
+      var localOff = view.getUint32(pos + 42, true);
+      var name = normalizePath(dec.decode(new Uint8Array(buffer, pos + 46, nameLen)));
+      entries[name] = { method: method, compSize: compSize, localOff: localOff };
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+
+    function readBytes(path) {
+      var key = normalizePath(path);
+      var ent = entries[key];
+      if (!ent) {
+        var lower = key.toLowerCase();
+        var hit = Object.keys(entries).find(function (k) { return k.toLowerCase() === lower; });
+        if (hit) ent = entries[hit];
+      }
+      if (!ent) return Promise.resolve(null);
+      var lo = ent.localOff;
+      if (view.getUint32(lo, true) !== 0x04034b50) return Promise.resolve(null);
+      var lNameLen = view.getUint16(lo + 26, true);
+      var lExtraLen = view.getUint16(lo + 28, true);
+      var dataStart = lo + 30 + lNameLen + lExtraLen;
+      var raw = new Uint8Array(buffer, dataStart, ent.compSize);
+
+      if (ent.method === 0) return Promise.resolve(raw);
+      if (ent.method === 8) {
+        if (typeof DecompressionStream === 'undefined') {
+          return Promise.reject(new Error('当前浏览器版本不支持原生 EPUB 解压'));
+        }
+        var stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+      }
+      return Promise.reject(new Error('暂不支持该 EPUB 压缩方式'));
+    }
+
+    function readText(path) {
+      return readBytes(path).then(function (u8) {
+        return u8 ? new TextDecoder('utf-8').decode(u8) : '';
+      });
+    }
+
+    return { entries: entries, readBytes: readBytes, readText: readText };
+  }
+
+  function extractChapterFromHtml(htmlStr, fallbackTitle) {
+    var doc = new DOMParser().parseFromString(htmlStr || '', 'text/html');
+    var headingEl = doc.querySelector('h1, h2, h3, title');
+    var title = (headingEl && headingEl.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!title || title.length > 48) title = fallbackTitle;
+
+    var paras = [];
+    var body = doc.body || doc.documentElement;
+    if (body) {
+      var blocks = body.querySelectorAll('p, h1, h2, h3, h4, blockquote, li, div');
+      blocks.forEach(function (el) {
+        if (el.tagName === 'DIV' && el.querySelector('p, div, h1, h2, h3, h4, blockquote, li')) return;
+        var t = (el.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+        if (t) paras.push(t);
+      });
+      if (!paras.length) {
+        var raw = (body.textContent || '').trim();
+        if (raw) {
+          raw.split(/\n+/).forEach(function (line) {
+            var s = line.trim();
+            if (s) paras.push(s);
+          });
+        }
+      }
+    }
+    return { title: title || fallbackTitle, paras: paras };
+  }
+
+  function parseEpubBuffer(buffer, fallbackTitle) {
+    var zip = indexZip(buffer);
+    return zip.readText('META-INF/encryption.xml').then(function (encXml) {
+      if (encXml && /EncryptedData/i.test(encXml) && !/font/i.test(encXml)) {
+        throw new Error('该 EPUB 带版权加密（DRM），暂无法解析');
+      }
+      return zip.readText('META-INF/container.xml');
+    }).then(function (containerXml) {
+      if (!containerXml) throw new Error('未找到 EPUB 目录结构');
+      var cDoc = new DOMParser().parseFromString(containerXml, 'application/xml');
+      var rootEl = cDoc.querySelector('rootfile');
+      var opfPath = normalizePath(rootEl && rootEl.getAttribute('full-path') || '');
+      if (!opfPath) throw new Error('EPUB 缺少 OPF 清单');
+      var opfDir = opfPath.indexOf('/') !== -1 ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+
+      return zip.readText(opfPath).then(function (opfXml) {
+        if (!opfXml) throw new Error('无法读取 EPUB 元数据');
+        var oDoc = new DOMParser().parseFromString(opfXml, 'application/xml');
+        var titleEl = oDoc.querySelector('metadata title, title');
+        var authorEl = oDoc.querySelector('metadata creator, creator');
+        var bookTitle = (titleEl && titleEl.textContent || '').trim() || fallbackTitle;
+        var bookAuthor = (authorEl && authorEl.textContent || '').trim() || 'EPUB 导入';
+
+        var manifest = {};
+        var coverId = '';
+        var ncxId = '';
+        var navHref = '';
+        var metaCover = oDoc.querySelector('meta[name="cover"]');
+        if (metaCover) coverId = metaCover.getAttribute('content') || '';
+
+        oDoc.querySelectorAll('manifest item').forEach(function (it) {
+          var id = it.getAttribute('id') || '';
+          var href = it.getAttribute('href') || '';
+          var mt = it.getAttribute('media-type') || '';
+          var props = it.getAttribute('properties') || '';
+          manifest[id] = { href: href, mediaType: mt, properties: props };
+          if (props.indexOf('cover-image') !== -1) coverId = id;
+          if (props.indexOf('nav') !== -1) navHref = href;
+          if (mt === 'application/x-dtbncx+xml') ncxId = id;
+        });
+
+        if (!coverId) {
+          var guess = Object.keys(manifest).find(function (k) {
+            var m = manifest[k];
+            return /^image\//i.test(m.mediaType) && /cover/i.test(k + ' ' + m.href);
+          });
+          if (guess) coverId = guess;
+        }
+
+        var spineItems = [];
+        oDoc.querySelectorAll('spine itemref').forEach(function (ref) {
+          var idref = ref.getAttribute('idref') || '';
+          if (manifest[idref] && manifest[idref].href) {
+            spineItems.push(resolvePath(opfDir, manifest[idref].href));
+          }
+        });
+
+        // 读取目录标题映射（nav 或 toc.ncx）
+        var tocMap = {};
+        var tocPromise = Promise.resolve();
+        if (navHref) {
+          var navPath = resolvePath(opfDir, navHref);
+          var navDir = navPath.indexOf('/') !== -1 ? navPath.slice(0, navPath.lastIndexOf('/')) : '';
+          tocPromise = zip.readText(navPath).then(function (navHtml) {
+            if (!navHtml) return;
+            var nd = new DOMParser().parseFromString(navHtml, 'text/html');
+            nd.querySelectorAll('a[href]').forEach(function (a) {
+              var hp = resolvePath(navDir, a.getAttribute('href'));
+              var txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+              if (hp && txt && !tocMap[hp]) tocMap[hp] = txt;
+            });
+          });
+        } else if (ncxId && manifest[ncxId]) {
+          var ncxPath = resolvePath(opfDir, manifest[ncxId].href);
+          var ncxDir = ncxPath.indexOf('/') !== -1 ? ncxPath.slice(0, ncxPath.lastIndexOf('/')) : '';
+          tocPromise = zip.readText(ncxPath).then(function (ncxXml) {
+            if (!ncxXml) return;
+            var xd = new DOMParser().parseFromString(ncxXml, 'application/xml');
+            xd.querySelectorAll('navPoint').forEach(function (np) {
+              var lbl = (np.querySelector('navLabel text') && np.querySelector('navLabel text').textContent || '').trim();
+              var src = np.querySelector('content') && np.querySelector('content').getAttribute('src') || '';
+              var hp = resolvePath(ncxDir, src);
+              if (hp && lbl && !tocMap[hp]) tocMap[hp] = lbl;
+            });
+          });
+        }
+
+        // 读取并压缩封面
+        var coverPromise = Promise.resolve('');
+        if (coverId && manifest[coverId]) {
+          var covPath = resolvePath(opfDir, manifest[coverId].href);
+          var covMime = manifest[coverId].mediaType || 'image/jpeg';
+          coverPromise = zip.readBytes(covPath).then(function (u8) {
+            if (!u8 || !u8.length) return '';
+            return new Promise(function (resolve) {
+              var url = URL.createObjectURL(new Blob([u8], { type: covMime }));
+              window.PhoneBooks.compressImageSource(url, function (dataUrl) {
+                URL.revokeObjectURL(url);
+                resolve(dataUrl || '');
+              });
+            });
+          });
+        }
+
+        return Promise.all([tocPromise, coverPromise]).then(function (res) {
+          var coverDataUrl = res[1] || '';
+          return Promise.all(spineItems.map(function (sp, idx) {
+            return zip.readText(sp).then(function (htmlStr) {
+              var ch = extractChapterFromHtml(htmlStr, tocMap[sp] || ('第 ' + (idx + 1) + ' 章'));
+              if (tocMap[sp]) ch.title = tocMap[sp];
+              return ch;
+            });
+          })).then(function (list) {
+            var valid = list.filter(function (c) { return c.paras && c.paras.length > 0; });
+            if (!valid.length) throw new Error('未能提取到有效正文内容');
+            return { title: bookTitle, author: bookAuthor, coverDataUrl: coverDataUrl, chapters: valid };
+          });
+        });
+      });
+    });
+  }
+
+  /* =======================================================
+     阅读器配置、状态与渲染
+     ======================================================= */
+  function loadCfg() {
+    try { return Object.assign({}, DEFAULT_CFG, JSON.parse(localStorage.getItem('phone_books_reader_cfg_v1') || 'null') || {}); }
+    catch (e) { return Object.assign({}, DEFAULT_CFG); }
+  }
+
+  function saveCfg(cfg) { localStorage.setItem('phone_books_reader_cfg_v1', JSON.stringify(cfg)); }
 
   function getResolvedTheme(cfg) {
     if (cfg.theme && cfg.theme !== 'auto') return cfg.theme;
@@ -61,10 +293,6 @@
     catch (e) { return {}; }
   }
 
-  function saveHlMap(map) {
-    localStorage.setItem('phone_books_hl_v1', JSON.stringify(map));
-  }
-
   function isHighlighted(bookId, cIdx, pIdx) {
     var map = getHlMap();
     return !!(map[bookId] && map[bookId][cIdx + ':' + pIdx]);
@@ -76,22 +304,17 @@
     var key = cIdx + ':' + pIdx;
     if (flag) map[bookId][key] = true;
     else delete map[bookId][key];
-    saveHlMap(map);
+    localStorage.setItem('phone_books_hl_v1', JSON.stringify(map));
   }
 
   function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // 智能分章（识别中英文章节标题；无章节时按字数自动分节防长文卡顿）
   function parseChapters(rawText, bookTitle) {
     var text = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
     if (!text) {
-      return [{ title: bookTitle || '正文', paras: ['这本书还没有正文内容，可以在书库点击「···」导入本地 TXT 文件。'] }];
+      return [{ title: bookTitle || '正文', paras: ['这本书还没有正文内容，可以在书库点击「···」导入本地 TXT 或 EPUB 文件。'] }];
     }
 
     var lines = text.split('\n');
@@ -112,10 +335,8 @@
       }
     });
     if (curParas.length) found.push({ title: curTitle, paras: curParas });
-
     if (found.length >= 2) return found;
 
-    // 未识别到多章节，按 ~2800 字自动分节
     var allParas = found.length === 1 ? found[0].paras : lines.map(function (l) { return l.trim(); }).filter(Boolean);
     var chunks = [];
     var buf = [];
@@ -129,105 +350,40 @@
         charCount = 0;
       }
     });
-    if (buf.length) {
-      chunks.push({ title: chunks.length ? ('第 ' + (chunks.length + 1) + ' 节') : (bookTitle || '正文'), paras: buf });
-    }
+    if (buf.length) chunks.push({ title: chunks.length ? ('第 ' + (chunks.length + 1) + ' 节') : (bookTitle || '正文'), paras: buf });
     return chunks.length ? chunks : [{ title: bookTitle || '正文', paras: ['暂无正文内容'] }];
   }
 
-  // 创建阅读器 DOM
   var overlay = document.createElement('div');
   overlay.className = 'bkr-overlay';
   overlay.id = 'bkReaderOverlay';
   overlay.innerHTML =
-    '<div class="bkr-mini-top">' +
-      '<div class="bkr-mini-title" id="bkrMiniChap"></div>' +
-      '<div id="bkrMiniTime"></div>' +
-    '</div>' +
-
+    '<div class="bkr-mini-top"><div class="bkr-mini-title" id="bkrMiniChap"></div><div id="bkrMiniTime"></div></div>' +
     '<div class="bkr-scroll-stage" id="bkrStage"></div>' +
-
-    '<div class="bkr-mini-bottom">' +
-      '<div id="bkrMiniBook"></div>' +
-      '<div id="bkrMiniPct">0%</div>' +
-    '</div>' +
-
+    '<div class="bkr-mini-bottom"><div id="bkrMiniBook"></div><div id="bkrMiniPct">0%</div></div>' +
     '<div class="bkr-topbar">' +
-      '<div class="bk-back bk-icon-btn" id="bkrCloseBtn">' +
-        '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
-      '</div>' +
+      '<div class="bk-back bk-icon-btn" id="bkrCloseBtn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
       '<div class="bkr-topbar-title" id="bkrTopTitle"></div>' +
       '<div style="width:34px;"></div>' +
     '</div>' +
-
     '<div class="bkr-bottombar">' +
-      '<div class="bkr-slider-row">' +
-        '<span id="bkrChapCounter">1 / 1</span>' +
-        '<input type="range" class="bkr-slider" id="bkrSlider" min="0" max="0" value="0">' +
-        '<span id="bkrSliderPct">0%</span>' +
-      '</div>' +
+      '<div class="bkr-slider-row"><span id="bkrChapCounter">1 / 1</span><input type="range" class="bkr-slider" id="bkrSlider" min="0" max="0" value="0"><span id="bkrSliderPct">0%</span></div>' +
       '<div class="bkr-actions-row">' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnToc">' +
-          '<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>' +
-          '<span>目录</span>' +
-        '</div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnStyle">' +
-          '<svg viewBox="0 0 24 24"><path d="M4 20h16"></path><path d="M9.5 4h5L19 16"></path><path d="M5 16L9.5 4"></path><path d="M7 11h10"></path></svg>' +
-          '<span>排版</span>' +
-        '</div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNight">' +
-          '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>' +
-          '<span id="bkrNightLabel">夜间</span>' +
-        '</div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNote">' +
-          '<svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
-          '<span>记笔记</span>' +
-        '</div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnToc"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg><span>目录</span></div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnStyle"><svg viewBox="0 0 24 24"><path d="M4 20h16"></path><path d="M9.5 4h5L19 16"></path><path d="M5 16L9.5 4"></path><path d="M7 11h10"></path></svg><span>排版</span></div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNight"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><span id="bkrNightLabel">夜间</span></div>' +
+        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNote"><svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><span>记笔记</span></div>' +
       '</div>' +
     '</div>' +
-
-    '<div class="bkr-pop" id="bkrPop">' +
-      '<div class="bkr-pop-btn bk-pressable" id="bkrPopHl">划线</div>' +
-      '<div class="bkr-pop-btn bk-pressable" id="bkrPopNote">写笔记</div>' +
-      '<div class="bkr-pop-btn bk-pressable" id="bkrPopCopy">复制</div>' +
-    '</div>' +
-
-    '<div class="bkr-sheet-mask" id="bkrTocMask">' +
-      '<div class="bkr-sheet">' +
-        '<div class="bk-sheet-handle"></div>' +
-        '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">目录</div></div>' +
-        '<div class="bkr-toc-list" id="bkrTocList"></div>' +
-      '</div>' +
-    '</div>' +
-
+    '<div class="bkr-pop" id="bkrPop"><div class="bkr-pop-btn bk-pressable" id="bkrPopHl">划线</div><div class="bkr-pop-btn bk-pressable" id="bkrPopNote">写笔记</div><div class="bkr-pop-btn bk-pressable" id="bkrPopCopy">复制</div></div>' +
+    '<div class="bkr-sheet-mask" id="bkrTocMask"><div class="bkr-sheet"><div class="bk-sheet-handle"></div><div class="bk-sheet-bar"><div class="bk-sheet-bar-title">目录</div></div><div class="bkr-toc-list" id="bkrTocList"></div></div></div>' +
     '<div class="bkr-sheet-mask" id="bkrStyleMask">' +
       '<div class="bkr-sheet">' +
         '<div class="bk-sheet-handle"></div>' +
         '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">纸张与排版</div></div>' +
-        '<div class="bkr-set-row">' +
-          '<div class="bkr-set-label">纸张</div>' +
-          '<div class="bkr-seg-group">' +
-            '<div class="bkr-paper-dot bk-pressable" data-r-theme="light" style="background:#ffffff;"></div>' +
-            '<div class="bkr-paper-dot bk-pressable" data-r-theme="warm" style="background:#f5efe2;"></div>' +
-            '<div class="bkr-paper-dot bk-pressable" data-r-theme="dark" style="background:#141416;"></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="bkr-set-row">' +
-          '<div class="bkr-set-label">字号</div>' +
-          '<div class="bkr-seg-group">' +
-            '<div class="bkr-seg-btn bk-pressable" id="bkrFontDec">A-</div>' +
-            '<div class="bkr-seg-btn bk-pressable" id="bkrFontReset">默认</div>' +
-            '<div class="bkr-seg-btn bk-pressable" id="bkrFontInc">A+</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="bkr-set-row">' +
-          '<div class="bkr-set-label">行距</div>' +
-          '<div class="bkr-seg-group">' +
-            '<div class="bkr-seg-btn bk-pressable" data-r-lh="1.6">紧凑</div>' +
-            '<div class="bkr-seg-btn bk-pressable" data-r-lh="1.85">标准</div>' +
-            '<div class="bkr-seg-btn bk-pressable" data-r-lh="2.1">宽松</div>' +
-          '</div>' +
-        '</div>' +
+        '<div class="bkr-set-row"><div class="bkr-set-label">纸张</div><div class="bkr-seg-group"><div class="bkr-paper-dot bk-pressable" data-r-theme="light" style="background:#ffffff;"></div><div class="bkr-paper-dot bk-pressable" data-r-theme="warm" style="background:#f5efe2;"></div><div class="bkr-paper-dot bk-pressable" data-r-theme="dark" style="background:#141416;"></div></div></div>' +
+        '<div class="bkr-set-row"><div class="bkr-set-label">字号</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" id="bkrFontDec">A-</div><div class="bkr-seg-btn bk-pressable" id="bkrFontReset">默认</div><div class="bkr-seg-btn bk-pressable" id="bkrFontInc">A+</div></div></div>' +
+        '<div class="bkr-set-row"><div class="bkr-set-label">行距</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-lh="1.6">紧凑</div><div class="bkr-seg-btn bk-pressable" data-r-lh="1.85">标准</div><div class="bkr-seg-btn bk-pressable" data-r-lh="2.1">宽松</div></div></div>' +
       '</div>' +
     '</div>';
 
@@ -246,17 +402,11 @@
     overlay.classList.remove('theme-warm', 'theme-dark');
     if (th === 'warm') overlay.classList.add('theme-warm');
     if (th === 'dark') overlay.classList.add('theme-dark');
-
     stage.style.fontSize = 'calc(var(--app-font-size, 15px) + ' + (cfg.fontDelta || 0) + 'px)';
     stage.style.lineHeight = String(cfg.lineHeight || 1.85);
     document.getElementById('bkrNightLabel').textContent = th === 'dark' ? '日间' : '夜间';
-
-    styleMask.querySelectorAll('[data-r-theme]').forEach(function (dot) {
-      dot.classList.toggle('active', dot.getAttribute('data-r-theme') === th);
-    });
-    styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) {
-      btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 1.85)) < 0.05);
-    });
+    styleMask.querySelectorAll('[data-r-theme]').forEach(function (dot) { dot.classList.toggle('active', dot.getAttribute('data-r-theme') === th); });
+    styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) { btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 1.85)) < 0.05); });
   }
 
   function clearSelection() {
@@ -288,12 +438,11 @@
     document.getElementById('bkrMiniChap').textContent = chap.title || '';
     document.getElementById('bkrTopTitle').textContent = currentBook ? currentBook.title : '';
     document.getElementById('bkrMiniBook').textContent = currentBook ? currentBook.title : '';
-
     var now = new Date();
-    document.getElementById('bkrMiniTime').textContent =
-      String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('bkrMiniTime').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
-    var bodyHtml = '<div class="bkr-chapter-heading">' + escapeHtml(chap.title) + '</div>' +
+    stage.innerHTML =
+      '<div class="bkr-chapter-heading">' + escapeHtml(chap.title) + '</div>' +
       chap.paras.map(function (p, i) {
         var hlCls = (currentBook && isHighlighted(currentBook.id, chapIdx, i)) ? ' is-hl' : '';
         return '<p class="bkr-p' + hlCls + '" data-p-idx="' + i + '">' + escapeHtml(p) + '</p>';
@@ -303,18 +452,12 @@
         '<div class="bkr-chap-btn bk-pressable' + (chapIdx >= chapters.length - 1 ? ' disabled' : '') + '" id="bkrNextChap">下一章</div>' +
       '</div>';
 
-    stage.innerHTML = bodyHtml;
-
     if (typeof jumpPIdx === 'number' && jumpPIdx >= 0) {
       var targetEl = stage.querySelector('[data-p-idx="' + jumpPIdx + '"]');
       stage.scrollTop = targetEl ? Math.max(0, targetEl.offsetTop - 32) : 0;
-      if (targetEl) {
-        targetEl.classList.add('is-selected');
-        setTimeout(function () { targetEl.classList.remove('is-selected'); }, 1200);
-      }
+      if (targetEl) { targetEl.classList.add('is-selected'); setTimeout(function () { targetEl.classList.remove('is-selected'); }, 1200); }
     } else if (typeof savedRatio === 'number' && savedRatio > 0) {
-      var maxS = Math.max(0, stage.scrollHeight - stage.clientHeight);
-      stage.scrollTop = Math.round(maxS * savedRatio);
+      stage.scrollTop = Math.round(Math.max(0, stage.scrollHeight - stage.clientHeight) * savedRatio);
     } else {
       stage.scrollTop = 0;
     }
@@ -323,7 +466,6 @@
     var nextBtn = document.getElementById('bkrNextChap');
     if (prevBtn) prevBtn.addEventListener('click', function (e) { e.stopPropagation(); renderChapter(chapIdx - 1); });
     if (nextBtn) nextBtn.addEventListener('click', function (e) { e.stopPropagation(); renderChapter(chapIdx + 1); });
-
     updateProgressUI();
   }
 
@@ -336,7 +478,6 @@
     if (act) listEl.scrollTop = Math.max(0, act.offsetTop - 80);
   }
 
-  // 真实阅读计时
   function flushReadingTime() {
     if (readSeconds >= 60) {
       var mins = Math.floor(readSeconds / 60);
@@ -364,21 +505,24 @@
     if (document.visibilityState === 'hidden') flushReadingTime();
   });
 
-  // 按需加载正文：PhoneDB 本地导入 → 仓库 books/*.txt → 内置简短试读
-  function loadBookText(book) {
-    return PhoneDB.get('book_text_' + book.id).then(function (localText) {
-      if (localText && String(localText).trim()) return localText;
-      if (book.file) {
-        return fetch(encodeURI(book.file)).then(function (res) {
-          if (!res.ok) throw new Error('missing');
-          return res.arrayBuffer();
-        }).then(function (buf) {
-          return window.PhoneBooks.decodeTxtBuffer(buf);
-        }).catch(function () {
-          return SAMPLE_EXCERPTS[book.id] || '';
-        });
-      }
-      return SAMPLE_EXCERPTS[book.id] || '';
+  // 优先读取 EPUB 结构化章节 → 本地 TXT → 仓库 books/*.txt → 简短试读
+  function loadBookChapters(book) {
+    return PhoneDB.get('book_chapters_' + book.id).then(function (chList) {
+      if (Array.isArray(chList) && chList.length) return chList;
+      return PhoneDB.get('book_text_' + book.id).then(function (localText) {
+        if (localText && String(localText).trim()) return parseChapters(localText, book.title);
+        if (book.file) {
+          return fetch(encodeURI(book.file)).then(function (res) {
+            if (!res.ok) throw new Error('missing');
+            return res.arrayBuffer();
+          }).then(function (buf) {
+            return parseChapters(window.PhoneBooks.decodeTxtBuffer(buf), book.title);
+          }).catch(function () {
+            return parseChapters(SAMPLE_EXCERPTS[book.id] || '', book.title);
+          });
+        }
+        return parseChapters(SAMPLE_EXCERPTS[book.id] || '', book.title);
+      });
     });
   }
 
@@ -389,17 +533,14 @@
     overlay.classList.add('open');
     stage.innerHTML = '<div style="padding:60px 0;text-align:center;color:#8e8e93;">正在打开…</div>';
 
-    loadBookText(book).then(function (rawText) {
-      chapters = parseChapters(rawText, book.title);
+    loadBookChapters(book).then(function (loaded) {
+      chapters = loaded;
       if (jumpMeta && typeof jumpMeta.chapIdx === 'number') {
         renderChapter(jumpMeta.chapIdx, jumpMeta.pIdx);
       } else {
         var pos = getPosMap()[book.id];
-        if (pos && typeof pos.chapIdx === 'number') {
-          renderChapter(pos.chapIdx, null, pos.scrollRatio || 0);
-        } else {
-          renderChapter(0);
-        }
+        if (pos && typeof pos.chapIdx === 'number') renderChapter(pos.chapIdx, null, pos.scrollRatio || 0);
+        else renderChapter(0);
       }
       startTimer();
     });
@@ -416,28 +557,19 @@
     currentBook = null;
   }
 
-  // 事件绑定
   var scrollTick = null;
-  stage.addEventListener('scroll', function () {
-    clearTimeout(scrollTick);
-    scrollTick = setTimeout(updateProgressUI, 160);
-  }, { passive: true });
+  stage.addEventListener('scroll', function () { clearTimeout(scrollTick); scrollTick = setTimeout(updateProgressUI, 160); }, { passive: true });
 
   stage.addEventListener('click', function (e) {
     if (e.target.closest('.bkr-chap-btn')) return;
     var pEl = e.target.closest('.bkr-p');
     if (pEl && !overlay.classList.contains('chrome-open')) {
       var idx = parseInt(pEl.getAttribute('data-p-idx'), 10);
-      if (selectedPIdx === idx) {
-        clearSelection();
-        overlay.classList.toggle('chrome-open');
-        return;
-      }
+      if (selectedPIdx === idx) { clearSelection(); overlay.classList.toggle('chrome-open'); return; }
       clearSelection();
       selectedPIdx = idx;
       pEl.classList.add('is-selected');
-      var hl = currentBook && isHighlighted(currentBook.id, chapIdx, idx);
-      document.getElementById('bkrPopHl').textContent = hl ? '取消划线' : '划线';
+      document.getElementById('bkrPopHl').textContent = (currentBook && isHighlighted(currentBook.id, chapIdx, idx)) ? '取消划线' : '划线';
       popEl.classList.add('open');
       return;
     }
@@ -446,16 +578,8 @@
   });
 
   document.getElementById('bkrCloseBtn').addEventListener('click', closeReader);
-
-  slider.addEventListener('change', function () {
-    renderChapter(parseInt(this.value, 10) || 0);
-  });
-
-  document.getElementById('bkrBtnToc').addEventListener('click', function () {
-    renderToc();
-    tocMask.classList.add('open');
-  });
-
+  slider.addEventListener('change', function () { renderChapter(parseInt(this.value, 10) || 0); });
+  document.getElementById('bkrBtnToc').addEventListener('click', function () { renderToc(); tocMask.classList.add('open'); });
   document.getElementById('bkrTocList').addEventListener('click', function (e) {
     var item = e.target.closest('[data-toc-idx]');
     if (!item) return;
@@ -463,73 +587,32 @@
     overlay.classList.remove('chrome-open');
     renderChapter(parseInt(item.getAttribute('data-toc-idx'), 10) || 0);
   });
-
-  document.getElementById('bkrBtnStyle').addEventListener('click', function () {
-    applyReaderStyle();
-    styleMask.classList.add('open');
-  });
-
+  document.getElementById('bkrBtnStyle').addEventListener('click', function () { applyReaderStyle(); styleMask.classList.add('open'); });
   document.getElementById('bkrBtnNight').addEventListener('click', function () {
     var cfg = loadCfg();
-    var th = getResolvedTheme(cfg);
-    cfg.theme = th === 'dark' ? 'light' : 'dark';
+    cfg.theme = getResolvedTheme(cfg) === 'dark' ? 'light' : 'dark';
     saveCfg(cfg);
     applyReaderStyle();
   });
-
   document.getElementById('bkrBtnNote').addEventListener('click', function () {
     if (!currentBook) return;
     overlay.classList.remove('chrome-open');
-    window.PhoneBooks.openNoteModal({
-      bookId: currentBook.id,
-      bookTitle: currentBook.title,
-      jumpMeta: { chapIdx: chapIdx, pIdx: 0 }
-    });
+    window.PhoneBooks.openNoteModal({ bookId: currentBook.id, bookTitle: currentBook.title, jumpMeta: { chapIdx: chapIdx, pIdx: 0 } });
   });
 
   styleMask.addEventListener('click', function (e) {
     if (e.target === styleMask) { styleMask.classList.remove('open'); return; }
     var dot = e.target.closest('[data-r-theme]');
-    if (dot) {
-      var cfg = loadCfg();
-      cfg.theme = dot.getAttribute('data-r-theme');
-      saveCfg(cfg);
-      applyReaderStyle();
-      return;
-    }
+    if (dot) { var c1 = loadCfg(); c1.theme = dot.getAttribute('data-r-theme'); saveCfg(c1); applyReaderStyle(); return; }
     var lh = e.target.closest('[data-r-lh]');
-    if (lh) {
-      var cfg2 = loadCfg();
-      cfg2.lineHeight = parseFloat(lh.getAttribute('data-r-lh')) || 1.85;
-      saveCfg(cfg2);
-      applyReaderStyle();
-    }
+    if (lh) { var c2 = loadCfg(); c2.lineHeight = parseFloat(lh.getAttribute('data-r-lh')) || 1.85; saveCfg(c2); applyReaderStyle(); }
   });
+  tocMask.addEventListener('click', function (e) { if (e.target === tocMask) tocMask.classList.remove('open'); });
 
-  tocMask.addEventListener('click', function (e) {
-    if (e.target === tocMask) tocMask.classList.remove('open');
-  });
+  document.getElementById('bkrFontDec').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = Math.max(-2, (c.fontDelta || 2) - 1); saveCfg(c); applyReaderStyle(); });
+  document.getElementById('bkrFontReset').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = 2; saveCfg(c); applyReaderStyle(); });
+  document.getElementById('bkrFontInc').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = Math.min(8, (c.fontDelta || 2) + 1); saveCfg(c); applyReaderStyle(); });
 
-  document.getElementById('bkrFontDec').addEventListener('click', function () {
-    var cfg = loadCfg();
-    cfg.fontDelta = Math.max(-2, (cfg.fontDelta || 2) - 1);
-    saveCfg(cfg);
-    applyReaderStyle();
-  });
-  document.getElementById('bkrFontReset').addEventListener('click', function () {
-    var cfg = loadCfg();
-    cfg.fontDelta = 2;
-    saveCfg(cfg);
-    applyReaderStyle();
-  });
-  document.getElementById('bkrFontInc').addEventListener('click', function () {
-    var cfg = loadCfg();
-    cfg.fontDelta = Math.min(8, (cfg.fontDelta || 2) + 1);
-    saveCfg(cfg);
-    applyReaderStyle();
-  });
-
-  // 段落气泡操作：划线 / 写笔记 / 复制
   document.getElementById('bkrPopHl').addEventListener('click', function () {
     if (!currentBook || selectedPIdx < 0) return;
     var next = !isHighlighted(currentBook.id, chapIdx, selectedPIdx);
@@ -548,12 +631,7 @@
     var pEl = stage.querySelector('[data-p-idx="' + pIdx + '"]');
     if (pEl) pEl.classList.add('is-hl');
     clearSelection();
-    window.PhoneBooks.openNoteModal({
-      bookId: currentBook.id,
-      bookTitle: currentBook.title,
-      quote: quote,
-      jumpMeta: { chapIdx: chapIdx, pIdx: pIdx }
-    });
+    window.PhoneBooks.openNoteModal({ bookId: currentBook.id, bookTitle: currentBook.title, quote: quote, jumpMeta: { chapIdx: chapIdx, pIdx: pIdx } });
   });
 
   document.getElementById('bkrPopCopy').addEventListener('click', function () {
@@ -567,5 +645,5 @@
     }
   });
 
-  window.PhoneBooksReader = { open: openReader, close: closeReader };
+  window.PhoneBooksReader = { open: openReader, close: closeReader, parseEpub: parseEpubBuffer };
 })();
