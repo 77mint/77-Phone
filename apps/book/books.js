@@ -7,23 +7,13 @@
     'bk_moon_sixpence',
     'bk_pride_prejudice',
     'bk_walden',
-    'bk_1984'
+    'bk_1984',
+    'bk_builtin_jiaolv'
   ];
 
-  var BUILTIN_BOOKS = [
-    {
-      id: 'bk_builtin_jiaolv',
-      title: '焦虑的人',
-      author: '[瑞典] 弗雷德里克·巴克曼',
-      cover: '',
-      progress: 0,
-      file: 'apps/book/焦虑的人 = Folk Med Ångest ([瑞典] 弗雷德里克 · 巴克曼 (Fredrik Backman) 著 孙璐 译) (z-library.sk, 1lib.sk, z-lib.sk).epub'
-    }
-  ];
-
-  // 一次性清理旧版预置的 5 本占位书（保留用户自己导入的图书）
-  (function clearLegacyDefaultsOnce() {
-    if (localStorage.getItem('phone_books_cleared_defaults_v1')) return;
+  // 一次性清理旧版预置占位书与已取消的内置书（保留用户自己导入的图书）
+  (function clearLegacyAndCanceledOnce() {
+    if (localStorage.getItem('phone_books_clear_builtin_v2')) return;
     try {
       var saved = JSON.parse(localStorage.getItem('phone_books_list') || 'null');
       if (Array.isArray(saved)) {
@@ -36,22 +26,13 @@
         localStorage.setItem('phone_books_recent', JSON.stringify(keptRec));
       }
     } catch (e) {}
+    if (window.PhoneDB && PhoneDB.del) {
+      PhoneDB.del('book_cover_bk_builtin_jiaolv');
+      PhoneDB.del('book_text_bk_builtin_jiaolv');
+      PhoneDB.del('book_chapters_bk_builtin_jiaolv');
+    }
     localStorage.setItem('phone_books_cleared_defaults_v1', '1');
-  })();
-
-  // 一次性注入默认内置书（用户手动删除后不会反复复活）
-  (function seedBuiltinBooksOnce() {
-    if (localStorage.getItem('phone_books_builtin_v1')) return;
-    var cur = [];
-    try {
-      var parsed = JSON.parse(localStorage.getItem('phone_books_list') || 'null');
-      if (Array.isArray(parsed)) cur = parsed;
-    } catch (e) {}
-    BUILTIN_BOOKS.forEach(function (b) {
-      if (!cur.some(function (x) { return x.id === b.id; })) cur.push(b);
-    });
-    localStorage.setItem('phone_books_list', JSON.stringify(cur));
-    localStorage.setItem('phone_books_builtin_v1', '1');
+    localStorage.setItem('phone_books_clear_builtin_v2', '1');
   })();
 
   var ARC_LEN = 339.292;
