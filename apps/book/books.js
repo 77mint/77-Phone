@@ -41,7 +41,7 @@
   for (var wm = 5; wm <= 240; wm += 5) WHEEL_OPTIONS.push(wm);
 
   var TAB_INDEX = { home: 0, library: 1, stats: 2, notes: 3 };
-  var TAB_TITLES = { home: '主页', library: '书库', stats: '统计', notes: '笔记' };
+  var TAB_TITLES = { home: '首页', library: '书库', stats: '统计', notes: '笔记' };
 
   var customCoverMap = {};
   var activeTab = 'home';
@@ -308,9 +308,9 @@
           '<div class="bk-back bk-icon-btn" data-close-app>' +
             '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
           '</div>' +
-          '<div class="bk-title" id="bkHeaderTitle">主页</div>' +
+          '<div class="bk-title" id="bkHeaderTitle">首页</div>' +
         '</div>' +
-        '<div class="bk-top-pill bk-pressable" id="bkTopActionBtn">' +
+        '<div class="bk-top-pill bk-pressable show" id="bkTopActionBtn">' +
           '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
           '<span id="bkTopActionLabel">导入</span>' +
         '</div>' +
@@ -340,9 +340,9 @@
                 '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="bk-primary-btn bk-pressable" id="bkContinueBtn">' +
-              '<div class="bk-continue-main" id="bkContinueMain">导入图书</div>' +
-              '<div class="bk-continue-sub" id="bkContinueTitle">支持 TXT · EPUB</div>' +
+            '<div class="bk-primary-btn bk-pressable" id="bkContinueBtn" style="display:none;">' +
+              '<div class="bk-continue-main" id="bkContinueMain">继续阅读</div>' +
+              '<div class="bk-continue-sub" id="bkContinueTitle"></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -354,10 +354,22 @@
 
       '<div class="bk-bottom-bar" id="bkBottomBar">' +
         '<div class="bk-tab-indicator" id="bkTabIndicator"></div>' +
-        '<div class="bk-tab active" data-bk-tab="home">主页</div>' +
-        '<div class="bk-tab" data-bk-tab="library">书库</div>' +
-        '<div class="bk-tab" data-bk-tab="stats">统计</div>' +
-        '<div class="bk-tab" data-bk-tab="notes">笔记</div>' +
+        '<div class="bk-tab active" data-bk-tab="home">' +
+          '<svg viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
+          '<span>首页</span>' +
+        '</div>' +
+        '<div class="bk-tab" data-bk-tab="library">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>' +
+          '<span>书库</span>' +
+        '</div>' +
+        '<div class="bk-tab" data-bk-tab="stats">' +
+          '<svg viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14.639V21"/><path d="M20 10.656V21"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18.463V21"/><path d="M8 14.656V21"/></svg>' +
+          '<span>统计</span>' +
+        '</div>' +
+        '<div class="bk-tab" data-bk-tab="notes">' +
+          '<svg viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></svg>' +
+          '<span>笔记</span>' +
+        '</div>' +
       '</div>' +
 
       '<div class="bk-goal-modal" id="bkGoalModal">' +
@@ -530,11 +542,7 @@
 
   function openBookInReader(bookId, jumpMeta) {
     var book = getBookById(bookId);
-    if (!book) {
-      txtReplaceBookId = '';
-      document.getElementById('bkInputTxt').click();
-      return;
-    }
+    if (!book) return;
     setRecentTop(book.id);
     renderShelfAndGoal(false);
     renderLibrary();
@@ -560,7 +568,7 @@
     }).filter(Boolean);
 
     if (!five.length) {
-      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，导入一本 TXT 或 EPUB 吧</div>';
+      shelfEl.innerHTML = '<div class="bk-shelf-empty">书架空空的，点击右上角导入 TXT 或 EPUB</div>';
     } else {
       var ordered = five.length >= 5
         ? [
@@ -596,14 +604,20 @@
     }
 
     var topBook = five[0] || books[0];
+    var continueBtn = document.getElementById('bkContinueBtn');
     var mainEl = document.getElementById('bkContinueMain');
     var titleEl = document.getElementById('bkContinueTitle');
-    mainEl.textContent = topBook ? '继续阅读' : '导入图书';
-    titleEl.style.opacity = '0';
-    setTimeout(function () {
-      titleEl.textContent = topBook ? topBook.title : '支持 TXT · EPUB';
-      titleEl.style.opacity = '1';
-    }, animateFlip ? 100 : 0);
+    if (topBook) {
+      continueBtn.style.display = 'flex';
+      mainEl.textContent = '继续阅读';
+      titleEl.style.opacity = '0';
+      setTimeout(function () {
+        titleEl.textContent = topBook.title;
+        titleEl.style.opacity = '1';
+      }, animateFlip ? 100 : 0);
+    } else {
+      continueBtn.style.display = 'none';
+    }
 
     var goal = getGoalMinutes();
     var today = getTodayMinutes();
@@ -636,10 +650,7 @@
         '<div class="bk-notes-empty">' +
           '<div class="bk-notes-title">书库为空</div>' +
           '<div class="bk-notes-sub">点击右上角「导入」添加本地 TXT 或 EPUB 电子书</div>' +
-          '<div class="bk-empty-cta bk-pressable" id="bkEmptyImportBtn">立即导入</div>' +
         '</div>';
-      var impBtn = document.getElementById('bkEmptyImportBtn');
-      if (impBtn) impBtn.addEventListener('click', function () { txtReplaceBookId = ''; document.getElementById('bkInputTxt').click(); });
       return;
     }
 
@@ -911,7 +922,7 @@
   var panelMap = { home: 'bkPanelHome', library: 'bkPanelLibrary', stats: 'bkPanelStats', notes: 'bkPanelNotes' };
 
   topActionBtn.addEventListener('click', function () {
-    if (activeTab === 'library') { txtReplaceBookId = ''; document.getElementById('bkInputTxt').click(); }
+    if (activeTab === 'home' || activeTab === 'library') { txtReplaceBookId = ''; document.getElementById('bkInputTxt').click(); }
     else if (activeTab === 'notes') openNoteModal();
   });
 
@@ -922,8 +933,8 @@
       root.querySelectorAll('.bk-tab').forEach(function (t) { t.classList.remove('active'); });
       tab.classList.add('active');
       indicator.style.transform = 'translateX(' + ((TAB_INDEX[target] || 0) * 100) + '%)';
-      headerTitle.textContent = TAB_TITLES[target] || '主页';
-      if (target === 'library') { topActionLabel.textContent = '导入'; topActionBtn.classList.add('show'); }
+      headerTitle.textContent = TAB_TITLES[target] || '首页';
+      if (target === 'home' || target === 'library') { topActionLabel.textContent = '导入'; topActionBtn.classList.add('show'); }
       else if (target === 'notes') { topActionLabel.textContent = '记一笔'; topActionBtn.classList.add('show'); }
       else topActionBtn.classList.remove('show');
       Object.keys(panelMap).forEach(function (k) {
@@ -1069,7 +1080,7 @@
   document.getElementById('bkContinueBtn').addEventListener('click', function () {
     var books = getBooks();
     var topId = getRecentIds(books)[0] || (books[0] && books[0].id);
-    openBookInReader(topId);
+    if (topId) openBookInReader(topId);
   });
 
   var goalModal = document.getElementById('bkGoalModal');
