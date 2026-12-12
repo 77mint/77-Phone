@@ -1408,7 +1408,7 @@
 }
 
 /* =========================================================
-   全屏阅读器（仿 Apple Books 极简悬浮交互）
+   全屏阅读器（仿 Apple Books 极简悬浮 + 底部横向展开列）
    ========================================================= */
 .bkr-overlay {
   position: absolute;
@@ -1548,7 +1548,7 @@
   opacity: 0;
 }
 
-/* 顶部悬浮按钮栏（左上角 × + 中间小字 + 右上角书签/笔记） */
+/* 顶部悬浮按钮栏（左上角 × + 中间小字 + 右上角书签） */
 .bkr-topbar {
   position: absolute;
   top: 0;
@@ -1637,17 +1637,82 @@
   z-index: 10;
 }
 
-.bkr-overlay.chrome-open .bkr-bottombar {
+.bkr-overlay.chrome-open:not(.more-open) .bkr-bottombar {
   display: flex;
   animation: bkFadeIn 0.18s ease;
 }
 
-.bkr-overlay.theme-warm .bkr-bottombar {
+.bkr-overlay.theme-warm .bkr-bottombar,
+.bkr-overlay.theme-warm .bkr-tools-dock {
   background: linear-gradient(0deg, rgba(245, 239, 226, 0.96) 56%, rgba(245, 239, 226, 0) 100%);
 }
 
-.bkr-overlay.theme-dark .bkr-bottombar {
+.bkr-overlay.theme-dark .bkr-bottombar,
+.bkr-overlay.theme-dark .bkr-tools-dock {
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.94) 56%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* 点 ··· 后原地横向展开的一列按钮 */
+.bkr-tools-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20px 18px max(16px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 10px));
+  display: none;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(0deg, rgba(255, 255, 255, 0.96) 56%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 11;
+}
+
+.bkr-overlay.chrome-open.more-open .bkr-tools-dock {
+  display: flex;
+  animation: bkFadeIn 0.18s ease;
+}
+
+.bkr-dock-pill {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  border-radius: 999px;
+  padding: 4px 6px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 0.5px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  pointer-events: auto;
+}
+
+.bkr-dock-btn {
+  height: 100%;
+  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: calc(var(--app-font-size, 15px) - 4px);
+  line-height: 1.1;
+  font-weight: 600;
+  color: #111111;
+  cursor: pointer;
+}
+
+.bkr-dock-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 .bkr-prog-wrap {
@@ -1825,15 +1890,21 @@
   border-color: #2c2c2e;
 }
 
-.bkr-overlay.theme-warm .bkr-circle-btn {
+.bkr-overlay.theme-warm .bkr-circle-btn,
+.bkr-overlay.theme-warm .bkr-dock-pill {
   background: rgba(250, 246, 237, 0.9);
 }
 
-.bkr-overlay.theme-dark .bkr-circle-btn {
+.bkr-overlay.theme-dark .bkr-circle-btn,
+.bkr-overlay.theme-dark .bkr-dock-pill {
   background: rgba(44, 44, 46, 0.88);
   border-color: rgba(255, 255, 255, 0.12);
   color: #f5f5f7;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.bkr-overlay.theme-dark .bkr-dock-btn {
+  color: #f5f5f7;
 }
 
 .bkr-overlay.theme-dark .bkr-slider {
@@ -1851,16 +1922,6 @@
 
 .bkr-overlay.theme-dark .bk-sheet-bar-title {
   color: #f5f5f7;
-}
-
-.bkr-overlay.theme-dark .bk-menu-btn {
-  background: #2c2c2e;
-  color: #f5f5f7;
-}
-
-.bkr-overlay.theme-dark .bk-menu-btn.is-cancel {
-  background: transparent;
-  color: #98989f;
 }
 
 .bkr-overlay.theme-dark .bkr-toc-item {
