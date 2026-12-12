@@ -351,24 +351,35 @@
   overlay.className = 'bkr-overlay';
   overlay.id = 'bkReaderOverlay';
   overlay.innerHTML =
-    '<div class="bkr-mini-top"><div class="bkr-mini-title" id="bkrMiniChap"></div><div id="bkrMiniTime"></div></div>' +
+    '<div class="bkr-mini-top"><div class="bkr-mini-title" id="bkrMiniChap"></div></div>' +
     '<div class="bkr-scroll-stage" id="bkrStage"></div>' +
-    '<div class="bkr-mini-bottom"><div id="bkrMiniBook"></div><div id="bkrMiniPct">0%</div></div>' +
+    '<div class="bkr-mini-bottom"><div id="bkrMiniPct">0%</div></div>' +
     '<div class="bkr-topbar">' +
-      '<div class="bk-back bk-icon-btn" id="bkrCloseBtn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
-      '<div class="bkr-topbar-title" id="bkrTopTitle"></div>' +
-      '<div style="width:34px;"></div>' +
+      '<div class="bkr-circle-btn bk-icon-btn" id="bkrCloseBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></div>' +
+      '<div class="bkr-top-hint" id="bkrTopHint"></div>' +
+      '<div class="bkr-circle-btn bk-icon-btn" id="bkrBtnNote"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg></div>' +
     '</div>' +
     '<div class="bkr-bottombar">' +
-      '<div class="bkr-slider-row"><span id="bkrChapCounter">1 / 1</span><input type="range" class="bkr-slider" id="bkrSlider" min="0" max="0" value="0"><span id="bkrSliderPct">0%</span></div>' +
-      '<div class="bkr-actions-row">' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnToc"><svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg><span>目录</span></div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnStyle"><svg viewBox="0 0 24 24"><path d="M4 20h16"></path><path d="M9.5 4h5L19 16"></path><path d="M5 16L9.5 4"></path><path d="M7 11h10"></path></svg><span>排版</span></div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNight"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg><span id="bkrNightLabel">夜间</span></div>' +
-        '<div class="bkr-tool-btn bk-pressable" id="bkrBtnNote"><svg viewBox="0 0 24 24"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg><span>记笔记</span></div>' +
+      '<div class="bkr-prog-wrap">' +
+        '<input type="range" class="bkr-slider" id="bkrSlider" min="0" max="0" value="0">' +
+        '<div class="bkr-prog-sub" id="bkrProgSub">第 1 章</div>' +
       '</div>' +
+      '<div class="bkr-circle-btn is-dots bk-icon-btn" id="bkrMoreBtn"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></div>' +
     '</div>' +
     '<div class="bkr-pop" id="bkrPop"><div class="bkr-pop-btn bk-pressable" id="bkrPopHl">划线</div><div class="bkr-pop-btn bk-pressable" id="bkrPopNote">写笔记</div><div class="bkr-pop-btn bk-pressable" id="bkrPopCopy">复制</div></div>' +
+    '<div class="bkr-sheet-mask" id="bkrMenuMask">' +
+      '<div class="bkr-sheet">' +
+        '<div class="bk-sheet-handle"></div>' +
+        '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title" id="bkrMenuBookTitle">阅读选项</div></div>' +
+        '<div class="bk-menu-list">' +
+          '<div class="bk-menu-btn bk-pressable" id="bkrBtnToc">目录</div>' +
+          '<div class="bk-menu-btn bk-pressable" id="bkrBtnStyle">纸张与排版</div>' +
+          '<div class="bk-menu-btn bk-pressable" id="bkrBtnNight">切换夜间模式</div>' +
+          '<div class="bk-menu-btn bk-pressable" id="bkrMenuNote">记一笔</div>' +
+          '<div class="bk-menu-btn is-cancel bk-pressable" id="bkrCloseMenu">取消</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
     '<div class="bkr-sheet-mask" id="bkrTocMask"><div class="bkr-sheet"><div class="bk-sheet-handle"></div><div class="bk-sheet-bar"><div class="bk-sheet-bar-title">目录</div></div><div class="bkr-toc-list" id="bkrTocList"></div></div></div>' +
     '<div class="bkr-sheet-mask" id="bkrStyleMask">' +
       '<div class="bkr-sheet">' +
@@ -386,6 +397,7 @@
   var stage = document.getElementById('bkrStage');
   var slider = document.getElementById('bkrSlider');
   var popEl = document.getElementById('bkrPop');
+  var menuMask = document.getElementById('bkrMenuMask');
   var tocMask = document.getElementById('bkrTocMask');
   var styleMask = document.getElementById('bkrStyleMask');
 
@@ -397,7 +409,7 @@
     if (th === 'dark') overlay.classList.add('theme-dark');
     stage.style.fontSize = 'calc(var(--app-font-size, 15px) + ' + (cfg.fontDelta || 0) + 'px)';
     stage.style.lineHeight = String(cfg.lineHeight || 1.85);
-    document.getElementById('bkrNightLabel').textContent = th === 'dark' ? '日间' : '夜间';
+    document.getElementById('bkrBtnNight').textContent = th === 'dark' ? '切换日间模式' : '切换夜间模式';
     styleMask.querySelectorAll('[data-r-theme]').forEach(function (dot) { dot.classList.toggle('active', dot.getAttribute('data-r-theme') === th); });
     styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) { btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 1.85)) < 0.05); });
   }
@@ -413,11 +425,14 @@
     var maxScroll = Math.max(1, stage.scrollHeight - stage.clientHeight);
     var ratio = stage.scrollHeight <= stage.clientHeight ? 1 : (stage.scrollTop / maxScroll);
     var totalPct = Math.max(0, Math.min(100, Math.round(((chapIdx + ratio) / chapters.length) * 100)));
+    var sliderPct = chapters.length > 1 ? Math.round((chapIdx / (chapters.length - 1)) * 100) : totalPct;
+
     document.getElementById('bkrMiniPct').textContent = totalPct + '%';
-    document.getElementById('bkrSliderPct').textContent = totalPct + '%';
-    document.getElementById('bkrChapCounter').textContent = (chapIdx + 1) + ' / ' + chapters.length;
+    document.getElementById('bkrTopHint').textContent = currentBook.title || '';
+    document.getElementById('bkrProgSub').textContent = '第 ' + (chapIdx + 1) + ' 章（共 ' + chapters.length + ' 章）· ' + totalPct + '%';
     slider.max = String(Math.max(0, chapters.length - 1));
     slider.value = String(chapIdx);
+    slider.style.setProperty('--bkr-pct', sliderPct + '%');
     savePos(currentBook.id, chapIdx, ratio);
     window.PhoneBooks.updateBookProgress(currentBook.id, totalPct);
   }
@@ -429,10 +444,7 @@
 
     var chap = chapters[chapIdx];
     document.getElementById('bkrMiniChap').textContent = chap.title || '';
-    document.getElementById('bkrTopTitle').textContent = currentBook ? currentBook.title : '';
-    document.getElementById('bkrMiniBook').textContent = currentBook ? currentBook.title : '';
-    var now = new Date();
-    document.getElementById('bkrMiniTime').textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('bkrMenuBookTitle').textContent = currentBook ? ('《' + currentBook.title + '》') : '阅读选项';
 
     stage.innerHTML =
       '<div class="bkr-chapter-heading">' + escapeHtml(chap.title) + '</div>' +
@@ -498,7 +510,6 @@
     if (document.visibilityState === 'hidden') flushReadingTime();
   });
 
-  // 优先读取本地缓存章节 → 本地 TXT → 按需拉取仓库内置 EPUB/TXT 并写入缓存
   function loadBookChapters(book) {
     return PhoneDB.get('book_chapters_' + book.id).then(function (chList) {
       if (Array.isArray(chList) && chList.length) return chList;
@@ -549,7 +560,7 @@
       startTimer();
     }).catch(function (err) {
       if (!currentBook || currentBook.id !== book.id || !overlay.classList.contains('open')) return;
-      chapters = [{ title: book.title || '加载失败', paras: ['未能加载内置图书（' + ((err && err.message) || '文件未找到') + '），请检查文件路径或网络后重试。'] }];
+      chapters = [{ title: book.title || '加载失败', paras: ['未能加载图书内容（' + ((err && err.message) || '文件未找到') + '），请重试。'] }];
       renderChapter(0);
     });
   }
@@ -558,6 +569,7 @@
     updateProgressUI();
     stopTimer();
     clearSelection();
+    menuMask.classList.remove('open');
     tocMask.classList.remove('open');
     styleMask.classList.remove('open');
     overlay.classList.remove('chrome-open');
@@ -586,8 +598,22 @@
   });
 
   document.getElementById('bkrCloseBtn').addEventListener('click', closeReader);
+  document.getElementById('bkrMoreBtn').addEventListener('click', function () { menuMask.classList.add('open'); });
+  document.getElementById('bkrCloseMenu').addEventListener('click', function () { menuMask.classList.remove('open'); });
+
+  slider.addEventListener('input', function () {
+    var val = parseInt(this.value, 10) || 0;
+    var pct = chapters.length > 1 ? Math.round((val / (chapters.length - 1)) * 100) : 0;
+    this.style.setProperty('--bkr-pct', pct + '%');
+    document.getElementById('bkrProgSub').textContent = '第 ' + (val + 1) + ' 章（共 ' + chapters.length + ' 章）';
+  });
   slider.addEventListener('change', function () { renderChapter(parseInt(this.value, 10) || 0); });
-  document.getElementById('bkrBtnToc').addEventListener('click', function () { renderToc(); tocMask.classList.add('open'); });
+
+  document.getElementById('bkrBtnToc').addEventListener('click', function () {
+    menuMask.classList.remove('open');
+    renderToc();
+    tocMask.classList.add('open');
+  });
   document.getElementById('bkrTocList').addEventListener('click', function (e) {
     var item = e.target.closest('[data-toc-idx]');
     if (!item) return;
@@ -595,18 +621,27 @@
     overlay.classList.remove('chrome-open');
     renderChapter(parseInt(item.getAttribute('data-toc-idx'), 10) || 0);
   });
-  document.getElementById('bkrBtnStyle').addEventListener('click', function () { applyReaderStyle(); styleMask.classList.add('open'); });
+  document.getElementById('bkrBtnStyle').addEventListener('click', function () {
+    menuMask.classList.remove('open');
+    applyReaderStyle();
+    styleMask.classList.add('open');
+  });
   document.getElementById('bkrBtnNight').addEventListener('click', function () {
     var cfg = loadCfg();
     cfg.theme = getResolvedTheme(cfg) === 'dark' ? 'light' : 'dark';
     saveCfg(cfg);
     applyReaderStyle();
+    menuMask.classList.remove('open');
   });
-  document.getElementById('bkrBtnNote').addEventListener('click', function () {
+
+  function openReaderNote() {
     if (!currentBook) return;
+    menuMask.classList.remove('open');
     overlay.classList.remove('chrome-open');
     window.PhoneBooks.openNoteModal({ bookId: currentBook.id, bookTitle: currentBook.title, jumpMeta: { chapIdx: chapIdx, pIdx: 0 } });
-  });
+  }
+  document.getElementById('bkrBtnNote').addEventListener('click', openReaderNote);
+  document.getElementById('bkrMenuNote').addEventListener('click', openReaderNote);
 
   styleMask.addEventListener('click', function (e) {
     if (e.target === styleMask) { styleMask.classList.remove('open'); return; }
@@ -615,6 +650,7 @@
     var lh = e.target.closest('[data-r-lh]');
     if (lh) { var c2 = loadCfg(); c2.lineHeight = parseFloat(lh.getAttribute('data-r-lh')) || 1.85; saveCfg(c2); applyReaderStyle(); }
   });
+  menuMask.addEventListener('click', function (e) { if (e.target === menuMask) menuMask.classList.remove('open'); });
   tocMask.addEventListener('click', function (e) { if (e.target === tocMask) tocMask.classList.remove('open'); });
 
   document.getElementById('bkrFontDec').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = Math.max(-2, (c.fontDelta || 2) - 1); saveCfg(c); applyReaderStyle(); });
