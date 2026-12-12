@@ -2,7 +2,33 @@
   var shell = document.getElementById('bkShell');
   if (!shell || !window.PhoneBooks) return;
 
-  var DEFAULT_CFG = { theme: 'auto', fontDelta: 2, lineHeight: 1.85 };
+  var THEMES = {
+    original: { label: '原始', isDark: false, lineHeight: 1.85, font: 'sans', bold: false },
+    quiet:    { label: '安静', isDark: true,  lineHeight: 1.88, font: 'sans', bold: false },
+    paper:    { label: '纸张', isDark: false, lineHeight: 1.88, font: 'serif', bold: false },
+    bold:     { label: '易读', isDark: false, lineHeight: 1.9,  font: 'sans', bold: true },
+    calm:     { label: '平静', isDark: false, lineHeight: 1.9,  font: 'serif', bold: false },
+    focus:    { label: '专注', isDark: false, lineHeight: 2.02, font: 'sans', bold: false }
+  };
+
+  var FONT_STACKS = {
+    sans:  'var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif)',
+    serif: '"Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif',
+    kai:   '"Kaiti SC", "STKaiti", "BiauKai", "KaiTi", serif',
+    round: '"Yuanti SC", "STYuanti", "PingFang SC", "Hiragino Maru Gothic ProN", sans-serif'
+  };
+
+  var DEFAULT_CFG = {
+    theme: 'auto',
+    lastLightTheme: 'original',
+    fontDelta: 2,
+    brightness: 100,
+    fontFamily: 'auto',
+    lineHeight: 0,
+    marginX: 22,
+    boldMode: 'auto',
+    indent: true
+  };
 
   var currentBook = null;
   var chapters = [];
@@ -254,18 +280,30 @@
      阅读器配置、状态与渲染
      ======================================================= */
   function loadCfg() {
-    try { return Object.assign({}, DEFAULT_CFG, JSON.parse(localStorage.getItem('phone_books_reader_cfg_v1') || 'null') || {}); }
-    catch (e) { return Object.assign({}, DEFAULT_CFG); }
+    try {
+      var raw = JSON.parse(localStorage.getItem('phone_books_reader_cfg_v1') || 'null') || {};
+      var cfg = Object.assign({}, DEFAULT_CFG, raw);
+      if (cfg.theme === 'light') cfg.theme = 'original';
+      if (cfg.theme === 'warm') cfg.theme = 'calm';
+      if (cfg.theme === 'dark') cfg.theme = 'quiet';
+      return cfg;
+    } catch (e) {
+      return Object.assign({}, DEFAULT_CFG);
+    }
   }
 
   function saveCfg(cfg) { localStorage.setItem('phone_books_reader_cfg_v1', JSON.stringify(cfg)); }
 
-  function getResolvedTheme(cfg) {
-    if (cfg.theme && cfg.theme !== 'auto') return cfg.theme;
+  function isAppDark() {
     var dt = document.documentElement.getAttribute('data-theme');
-    if (dt === 'dark') return 'dark';
-    if (dt === 'light') return 'light';
-    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    if (dt === 'dark') return true;
+    if (dt === 'light') return false;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  function getResolvedTheme(cfg) {
+    if (cfg.theme && THEMES[cfg.theme]) return cfg.theme;
+    return isAppDark() ? 'quiet' : 'original';
   }
 
   function getPosMap() {
@@ -345,6 +383,16 @@
     return chunks.length ? chunks : [{ title: bookTitle || '正文', paras: ['暂无正文内容'] }];
   }
 
+  var THEME_CARDS_HTML = Object.keys(THEMES).map(function (key) {
+    return (
+      '<div class="bkr-theme-card is-' + key + ' bk-pressable" data-r-theme="' + key + '">' +
+        '<span class="bkr-tc-star">*</span>' +
+        '<div class="bkr-tc-aa"><span class="is-big">大</span><span class="is-sm">小</span></div>' +
+        '<div class="bkr-tc-name">' + THEMES[key].label + '</div>' +
+      '</div>'
+    );
+  }).join('');
+
   var overlay = document.createElement('div');
   overlay.className = 'bkr-overlay';
   overlay.id = 'bkReaderOverlay';
@@ -352,6 +400,7 @@
     '<div class="bkr-mini-top"><div class="bkr-mini-title" id="bkrMiniChap"></div></div>' +
     '<div class="bkr-scroll-stage" id="bkrStage"></div>' +
     '<div class="bkr-mini-bottom"><div id="bkrMiniPct">0%</div></div>' +
+    '<div class="bkr-dim-layer" id="bkrDimLayer"></div>' +
     '<div class="bkr-topbar">' +
       '<div class="bkr-circle-btn bk-icon-btn" id="bkrCloseBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></div>' +
       '<div class="bkr-top-hint" id="bkrTopHint"></div>' +
@@ -374,14 +423,56 @@
       '<div class="bkr-circle-btn bk-icon-btn" id="bkrDockCloseBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></div>' +
     '</div>' +
     '<div class="bkr-pop" id="bkrPop"><div class="bkr-pop-btn bk-pressable" id="bkrPopHl">划线</div><div class="bkr-pop-btn bk-pressable" id="bkrPopNote">写笔记</div><div class="bkr-pop-btn bk-pressable" id="bkrPopCopy">复制</div></div>' +
-    '<div class="bkr-sheet-mask" id="bkrTocMask"><div class="bkr-sheet"><div class="bk-sheet-handle"></div><div class="bk-sheet-bar"><div class="bk-sheet-bar-title">目录</div></div><div class="bkr-toc-list" id="bkrTocList"></div></div></div>' +
+    '<div class="bkr-sheet-mask" id="bkrTocMask">' +
+      '<div class="bkr-sheet bkr-toc-sheet">' +
+        '<div class="bkr-sheet-head">' +
+          '<div class="bkr-sheet-close bk-icon-btn" id="bkrTocCloseBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></div>' +
+          '<div class="bkr-sheet-title">目录</div>' +
+        '</div>' +
+        '<div class="bkr-toc-list" id="bkrTocList"></div>' +
+      '</div>' +
+    '</div>' +
     '<div class="bkr-sheet-mask" id="bkrStyleMask">' +
-      '<div class="bkr-sheet">' +
-        '<div class="bk-sheet-handle"></div>' +
-        '<div class="bk-sheet-bar"><div class="bk-sheet-bar-title">纸张与排版</div></div>' +
-        '<div class="bkr-set-row"><div class="bkr-set-label">纸张</div><div class="bkr-seg-group"><div class="bkr-paper-dot bk-pressable" data-r-theme="light" style="background:#ffffff;"></div><div class="bkr-paper-dot bk-pressable" data-r-theme="warm" style="background:#f5efe2;"></div><div class="bkr-paper-dot bk-pressable" data-r-theme="dark" style="background:#141416;"></div></div></div>' +
-        '<div class="bkr-set-row"><div class="bkr-set-label">字号</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" id="bkrFontDec">A-</div><div class="bkr-seg-btn bk-pressable" id="bkrFontReset">默认</div><div class="bkr-seg-btn bk-pressable" id="bkrFontInc">A+</div></div></div>' +
-        '<div class="bkr-set-row"><div class="bkr-set-label">行距</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-lh="1.6">紧凑</div><div class="bkr-seg-btn bk-pressable" data-r-lh="1.85">标准</div><div class="bkr-seg-btn bk-pressable" data-r-lh="2.1">宽松</div></div></div>' +
+      '<div class="bkr-style-sheet">' +
+        '<div class="bkr-style-view" id="bkrStyleMain">' +
+          '<div class="bkr-sheet-head">' +
+            '<div class="bkr-sheet-close bk-icon-btn" id="bkrStyleCloseBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></div>' +
+            '<div class="bkr-sheet-title">主题与设定</div>' +
+          '</div>' +
+          '<div class="bkr-ctrl-row">' +
+            '<div class="bkr-pill-seg">' +
+              '<div class="bkr-seg-half is-sm-txt bk-pressable" id="bkrFontDec">小</div>' +
+              '<div class="bkr-seg-div"></div>' +
+              '<div class="bkr-seg-half is-lg-txt bk-pressable" id="bkrFontInc">大</div>' +
+            '</div>' +
+            '<div class="bkr-pill-seg">' +
+              '<div class="bkr-seg-half bk-pressable" id="bkrIndentBtn" title="段落缩进"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></svg></div>' +
+              '<div class="bkr-seg-half bk-pressable" id="bkrContrastBtn" title="日夜切换"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"></path></svg></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="bkr-bright-row">' +
+            '<svg class="bkr-sun-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"></circle><path d="M12 4v2M12 18v2M4 12h2M18 12h2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4"></path></svg>' +
+            '<input type="range" class="bkr-bright-slider" id="bkrBrightSlider" min="35" max="100" value="100">' +
+            '<svg class="bkr-sun-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"></path></svg>' +
+          '</div>' +
+          '<div class="bkr-theme-grid">' + THEME_CARDS_HTML + '</div>' +
+          '<div class="bkr-custom-btn bk-pressable" id="bkrCustomOpenBtn">' +
+            '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>' +
+            '<span>自定义</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bkr-style-view bkr-custom-view" id="bkrStyleCustom">' +
+          '<div class="bkr-sheet-head">' +
+            '<div class="bkr-sheet-close bk-icon-btn" id="bkrCustomBackBtn"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
+            '<div class="bkr-sheet-title">自定义</div>' +
+            '<div class="bkr-sheet-reset bk-pressable" id="bkrCustomResetBtn">重置</div>' +
+          '</div>' +
+          '<div class="bkr-set-row"><div class="bkr-set-label">字体</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-font="auto">默认</div><div class="bkr-seg-btn bk-pressable" data-r-font="sans">黑体</div><div class="bkr-seg-btn bk-pressable" data-r-font="serif">宋体</div><div class="bkr-seg-btn bk-pressable" data-r-font="kai">楷体</div><div class="bkr-seg-btn bk-pressable" data-r-font="round">圆体</div></div></div>' +
+          '<div class="bkr-set-row"><div class="bkr-set-label">行距</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-lh="0">默认</div><div class="bkr-seg-btn bk-pressable" data-r-lh="1.6">紧凑</div><div class="bkr-seg-btn bk-pressable" data-r-lh="1.9">适中</div><div class="bkr-seg-btn bk-pressable" data-r-lh="2.2">宽松</div></div></div>' +
+          '<div class="bkr-set-row"><div class="bkr-set-label">边距</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-mx="14">窄</div><div class="bkr-seg-btn bk-pressable" data-r-mx="22">标准</div><div class="bkr-seg-btn bk-pressable" data-r-mx="32">宽</div></div></div>' +
+          '<div class="bkr-set-row"><div class="bkr-set-label">字重</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-bold="auto">默认</div><div class="bkr-seg-btn bk-pressable" data-r-bold="normal">标准</div><div class="bkr-seg-btn bk-pressable" data-r-bold="bold">加粗</div></div></div>' +
+          '<div class="bkr-set-row"><div class="bkr-set-label">段落</div><div class="bkr-seg-group"><div class="bkr-seg-btn bk-pressable" data-r-indent="1">首行缩进</div><div class="bkr-seg-btn bk-pressable" data-r-indent="0">现代段距</div></div></div>' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -390,21 +481,88 @@
 
   var stage = document.getElementById('bkrStage');
   var slider = document.getElementById('bkrSlider');
+  var brightSlider = document.getElementById('bkrBrightSlider');
+  var dimLayer = document.getElementById('bkrDimLayer');
   var popEl = document.getElementById('bkrPop');
   var tocMask = document.getElementById('bkrTocMask');
   var styleMask = document.getElementById('bkrStyleMask');
+  var styleMain = document.getElementById('bkrStyleMain');
+  var styleCustom = document.getElementById('bkrStyleCustom');
+
+  function setStyleSubView(showCustom) {
+    styleMain.style.display = showCustom ? 'none' : 'flex';
+    styleCustom.style.display = showCustom ? 'flex' : 'none';
+  }
 
   function applyReaderStyle() {
     var cfg = loadCfg();
-    var th = getResolvedTheme(cfg);
-    overlay.classList.remove('theme-warm', 'theme-dark');
-    if (th === 'warm') overlay.classList.add('theme-warm');
-    if (th === 'dark') overlay.classList.add('theme-dark');
+    var thKey = getResolvedTheme(cfg);
+    var th = THEMES[thKey] || THEMES.original;
+
+    overlay.classList.remove(
+      'theme-original', 'theme-quiet', 'theme-paper', 'theme-bold', 'theme-calm', 'theme-focus',
+      'theme-warm', 'theme-dark', 'is-dark-ui', 'is-no-indent'
+    );
+    overlay.classList.add('theme-' + thKey);
+    if (th.isDark) overlay.classList.add('theme-dark', 'is-dark-ui');
+    if (cfg.indent === false) overlay.classList.add('is-no-indent');
+
+    var fontKey = (cfg.fontFamily && cfg.fontFamily !== 'auto') ? cfg.fontFamily : th.font;
+    var lh = (cfg.lineHeight && cfg.lineHeight > 0) ? cfg.lineHeight : th.lineHeight;
+    var mx = cfg.marginX || (thKey === 'focus' ? 28 : 22);
+    var isBold = cfg.boldMode === 'bold' ? true : (cfg.boldMode === 'normal' ? false : th.bold);
+    var bright = Math.max(35, Math.min(100, typeof cfg.brightness === 'number' ? cfg.brightness : 100));
+
+    stage.style.fontFamily = FONT_STACKS[fontKey] || FONT_STACKS.sans;
     stage.style.fontSize = 'calc(var(--app-font-size, 15px) + ' + (cfg.fontDelta || 0) + 'px)';
-    stage.style.lineHeight = String(cfg.lineHeight || 1.85);
-    document.getElementById('bkrNightLabel').textContent = th === 'dark' ? '日间' : '夜间';
-    styleMask.querySelectorAll('[data-r-theme]').forEach(function (dot) { dot.classList.toggle('active', dot.getAttribute('data-r-theme') === th); });
-    styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) { btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 1.85)) < 0.05); });
+    stage.style.lineHeight = String(lh);
+    stage.style.fontWeight = isBold ? '500' : '400';
+    stage.style.paddingLeft = mx + 'px';
+    stage.style.paddingRight = mx + 'px';
+
+    dimLayer.style.opacity = String(((100 - bright) / 65 * 0.56).toFixed(3));
+    brightSlider.value = String(bright);
+    brightSlider.style.setProperty('--bkr-bright', Math.round(((bright - 35) / 65) * 100) + '%');
+
+    document.getElementById('bkrNightLabel').textContent = th.isDark ? '日间' : '夜间';
+    document.getElementById('bkrFontDec').classList.toggle('is-disabled', (cfg.fontDelta || 0) <= -2);
+    document.getElementById('bkrFontInc').classList.toggle('is-disabled', (cfg.fontDelta || 0) >= 10);
+    document.getElementById('bkrIndentBtn').classList.toggle('is-active', cfg.indent === false);
+    document.getElementById('bkrContrastBtn').classList.toggle('is-active', th.isDark);
+
+    styleMask.querySelectorAll('[data-r-theme]').forEach(function (card) {
+      card.classList.toggle('active', card.getAttribute('data-r-theme') === thKey);
+    });
+    styleMask.querySelectorAll('[data-r-font]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-r-font') === (cfg.fontFamily || 'auto'));
+    });
+    styleMask.querySelectorAll('[data-r-lh]').forEach(function (btn) {
+      btn.classList.toggle('active', Math.abs(parseFloat(btn.getAttribute('data-r-lh')) - (cfg.lineHeight || 0)) < 0.05);
+    });
+    styleMask.querySelectorAll('[data-r-mx]').forEach(function (btn) {
+      btn.classList.toggle('active', parseInt(btn.getAttribute('data-r-mx'), 10) === (cfg.marginX || 22));
+    });
+    styleMask.querySelectorAll('[data-r-bold]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-r-bold') === (cfg.boldMode || 'auto'));
+    });
+    styleMask.querySelectorAll('[data-r-indent]').forEach(function (btn) {
+      btn.classList.toggle('active', (btn.getAttribute('data-r-indent') === '1') === (cfg.indent !== false));
+    });
+  }
+
+  function toggleDarkMode() {
+    var cfg = loadCfg();
+    var cur = getResolvedTheme(cfg);
+    if (THEMES[cur] && THEMES[cur].isDark) {
+      cfg.theme = (cfg.lastLightTheme && THEMES[cfg.lastLightTheme] && !THEMES[cfg.lastLightTheme].isDark)
+        ? cfg.lastLightTheme
+        : 'original';
+    } else {
+      cfg.lastLightTheme = cur;
+      cfg.theme = 'quiet';
+    }
+    saveCfg(cfg);
+    applyReaderStyle();
   }
 
   function clearSelection() {
@@ -471,8 +629,10 @@
     listEl.innerHTML = chapters.map(function (c, i) {
       return '<div class="bkr-toc-item bk-pressable' + (i === chapIdx ? ' active' : '') + '" data-toc-idx="' + i + '">' + escapeHtml(c.title) + '</div>';
     }).join('');
-    var act = listEl.querySelector('.bkr-toc-item.active');
-    if (act) listEl.scrollTop = Math.max(0, act.offsetTop - 80);
+    requestAnimationFrame(function () {
+      var act = listEl.querySelector('.bkr-toc-item.active');
+      if (act) listEl.scrollTop = Math.max(0, act.offsetTop - 90);
+    });
   }
 
   function flushReadingTime() {
@@ -534,6 +694,7 @@
   function openReader(book, jumpMeta) {
     currentBook = book;
     chapters = [];
+    setStyleSubView(false);
     applyReaderStyle();
     overlay.classList.remove('chrome-open', 'more-open');
     overlay.classList.add('open');
@@ -605,9 +766,10 @@
   slider.addEventListener('change', function () { renderChapter(parseInt(this.value, 10) || 0); });
 
   document.getElementById('bkrBtnToc').addEventListener('click', function () {
-    renderToc();
     tocMask.classList.add('open');
+    renderToc();
   });
+  document.getElementById('bkrTocCloseBtn').addEventListener('click', function () { tocMask.classList.remove('open'); });
   document.getElementById('bkrTocList').addEventListener('click', function (e) {
     var item = e.target.closest('[data-toc-idx]');
     if (!item) return;
@@ -615,15 +777,76 @@
     overlay.classList.remove('chrome-open', 'more-open');
     renderChapter(parseInt(item.getAttribute('data-toc-idx'), 10) || 0);
   });
+  tocMask.addEventListener('click', function (e) { if (e.target === tocMask) tocMask.classList.remove('open'); });
+
   document.getElementById('bkrBtnStyle').addEventListener('click', function () {
+    setStyleSubView(false);
     applyReaderStyle();
     styleMask.classList.add('open');
   });
-  document.getElementById('bkrBtnNight').addEventListener('click', function () {
-    var cfg = loadCfg();
-    cfg.theme = getResolvedTheme(cfg) === 'dark' ? 'light' : 'dark';
-    saveCfg(cfg);
+  document.getElementById('bkrStyleCloseBtn').addEventListener('click', function () { styleMask.classList.remove('open'); });
+  document.getElementById('bkrCustomOpenBtn').addEventListener('click', function () { setStyleSubView(true); });
+  document.getElementById('bkrCustomBackBtn').addEventListener('click', function () { setStyleSubView(false); });
+  document.getElementById('bkrCustomResetBtn').addEventListener('click', function () {
+    saveCfg(Object.assign({}, DEFAULT_CFG));
     applyReaderStyle();
+    window.PhoneBooks.showToast('已恢复默认排版');
+  });
+
+  document.getElementById('bkrBtnNight').addEventListener('click', toggleDarkMode);
+  document.getElementById('bkrContrastBtn').addEventListener('click', toggleDarkMode);
+  document.getElementById('bkrIndentBtn').addEventListener('click', function () {
+    var c = loadCfg();
+    c.indent = c.indent === false;
+    saveCfg(c);
+    applyReaderStyle();
+    window.PhoneBooks.showToast(c.indent ? '已切回首行缩进' : '已切换现代段距');
+  });
+
+  brightSlider.addEventListener('input', function () {
+    var val = Math.max(35, Math.min(100, parseInt(this.value, 10) || 100));
+    var c = loadCfg();
+    c.brightness = val;
+    saveCfg(c);
+    dimLayer.style.opacity = String(((100 - val) / 65 * 0.56).toFixed(3));
+    this.style.setProperty('--bkr-bright', Math.round(((val - 35) / 65) * 100) + '%');
+  });
+
+  document.getElementById('bkrFontDec').addEventListener('click', function () {
+    var c = loadCfg();
+    c.fontDelta = Math.max(-2, (c.fontDelta || 0) - 1);
+    saveCfg(c);
+    applyReaderStyle();
+  });
+  document.getElementById('bkrFontInc').addEventListener('click', function () {
+    var c = loadCfg();
+    c.fontDelta = Math.min(10, (c.fontDelta || 0) + 1);
+    saveCfg(c);
+    applyReaderStyle();
+  });
+
+  styleMask.addEventListener('click', function (e) {
+    if (e.target === styleMask) { styleMask.classList.remove('open'); return; }
+    var card = e.target.closest('[data-r-theme]');
+    if (card) {
+      var tk = card.getAttribute('data-r-theme');
+      var c1 = loadCfg();
+      c1.theme = tk;
+      if (THEMES[tk] && !THEMES[tk].isDark) c1.lastLightTheme = tk;
+      saveCfg(c1);
+      applyReaderStyle();
+      return;
+    }
+    var fBtn = e.target.closest('[data-r-font]');
+    if (fBtn) { var c2 = loadCfg(); c2.fontFamily = fBtn.getAttribute('data-r-font'); saveCfg(c2); applyReaderStyle(); return; }
+    var lhBtn = e.target.closest('[data-r-lh]');
+    if (lhBtn) { var c3 = loadCfg(); c3.lineHeight = parseFloat(lhBtn.getAttribute('data-r-lh')) || 0; saveCfg(c3); applyReaderStyle(); return; }
+    var mxBtn = e.target.closest('[data-r-mx]');
+    if (mxBtn) { var c4 = loadCfg(); c4.marginX = parseInt(mxBtn.getAttribute('data-r-mx'), 10) || 22; saveCfg(c4); applyReaderStyle(); return; }
+    var bBtn = e.target.closest('[data-r-bold]');
+    if (bBtn) { var c5 = loadCfg(); c5.boldMode = bBtn.getAttribute('data-r-bold'); saveCfg(c5); applyReaderStyle(); return; }
+    var iBtn = e.target.closest('[data-r-indent]');
+    if (iBtn) { var c6 = loadCfg(); c6.indent = iBtn.getAttribute('data-r-indent') === '1'; saveCfg(c6); applyReaderStyle(); }
   });
 
   function openReaderNote() {
@@ -633,19 +856,6 @@
   }
   document.getElementById('bkrBtnNote').addEventListener('click', openReaderNote);
   document.getElementById('bkrDockNote').addEventListener('click', openReaderNote);
-
-  styleMask.addEventListener('click', function (e) {
-    if (e.target === styleMask) { styleMask.classList.remove('open'); return; }
-    var dot = e.target.closest('[data-r-theme]');
-    if (dot) { var c1 = loadCfg(); c1.theme = dot.getAttribute('data-r-theme'); saveCfg(c1); applyReaderStyle(); return; }
-    var lh = e.target.closest('[data-r-lh]');
-    if (lh) { var c2 = loadCfg(); c2.lineHeight = parseFloat(lh.getAttribute('data-r-lh')) || 1.85; saveCfg(c2); applyReaderStyle(); }
-  });
-  tocMask.addEventListener('click', function (e) { if (e.target === tocMask) tocMask.classList.remove('open'); });
-
-  document.getElementById('bkrFontDec').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = Math.max(-2, (c.fontDelta || 2) - 1); saveCfg(c); applyReaderStyle(); });
-  document.getElementById('bkrFontReset').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = 2; saveCfg(c); applyReaderStyle(); });
-  document.getElementById('bkrFontInc').addEventListener('click', function () { var c = loadCfg(); c.fontDelta = Math.min(8, (c.fontDelta || 2) + 1); saveCfg(c); applyReaderStyle(); });
 
   document.getElementById('bkrPopHl').addEventListener('click', function () {
     if (!currentBook || selectedPIdx < 0) return;
