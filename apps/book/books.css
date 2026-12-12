@@ -140,7 +140,7 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 16px calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 74px);
+  padding: 6px 16px calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 82px);
 }
 
 .bk-panel {
@@ -333,7 +333,7 @@
   position: relative;
   width: 246px;
   height: 146px;
-  margin: 0 auto 16px;
+  margin: 0 auto 22px;
 }
 
 .bk-arc-svg {
@@ -399,7 +399,7 @@
   stroke-linejoin: round;
 }
 
-/* 柔和炭灰主按钮（告别生硬死黑块） */
+/* 柔和炭灰主按钮 */
 .bk-primary-btn {
   width: 100%;
   padding: 13px 20px;
@@ -915,14 +915,14 @@
   cursor: pointer;
 }
 
-/* 底部 4 格液态玻璃胶囊 */
+/* 底部 4 格液态玻璃胶囊（图标 + 文字） */
 #app-books .bk-bottom-bar {
   position: absolute;
   left: 50%;
   bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
   transform: translateX(-50%);
-  width: min(316px, calc(100% - 32px));
-  height: 52px;
+  width: min(332px, calc(100% - 28px));
+  height: 58px;
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -956,15 +956,29 @@
   flex: 1;
   height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--app-font-size, 15px) - 1px);
+  gap: 2px;
+  font-size: calc(var(--app-font-size, 15px) - 4px);
+  line-height: 1.1;
   font-weight: 600;
   color: #6e6e73;
   cursor: pointer;
   z-index: 2;
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.48, 0.64, 1);
+}
+
+#app-books .bk-tab svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 #app-books .bk-tab.active {
@@ -1374,7 +1388,7 @@
 .bk-toast {
   position: absolute;
   left: 50%;
-  bottom: calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 66px);
+  bottom: calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 72px);
   transform: translateX(-50%) translateY(8px);
   background: rgba(28, 28, 30, 0.9);
   color: #ffffff;
