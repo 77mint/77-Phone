@@ -1,4 +1,4 @@
-/* ===== 转换器 App (Converter) ===== */
+/* ===== 转换器 App (apps/converter/converter.css) ===== */
 #app-converter {
   background: #efefef;
   color: #111111;
@@ -86,11 +86,23 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
 }
 
+#app-converter .cv-wrap .cv-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
 #app-converter .cv-wrap .cv-label {
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
   color: #6e6e73 !important;
   margin-bottom: 10px;
+}
+
+#app-converter .cv-wrap .cv-card-head .cv-label {
+  margin-bottom: 0;
 }
 
 /* 滑动胶囊分段控制器 */
@@ -241,7 +253,7 @@
   border: 1px dashed rgba(0, 0, 0, 0.16) !important;
   border-radius: 18px !important;
   background: #f2f2f5 !important;
-  padding: 24px 16px;
+  padding: 22px 16px;
   text-align: center;
   cursor: pointer;
   display: flex;
@@ -258,8 +270,8 @@
 }
 
 #app-converter .cv-wrap .cv-drop-icon {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   background: #ffffff !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
@@ -314,7 +326,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 表单输入 */
+/* 表单输入与多行文本 */
 #app-converter .cv-wrap .cv-field {
   margin-top: 14px;
 }
@@ -338,7 +350,28 @@
   color: #111111 !important;
 }
 
-#app-converter .cv-wrap .cv-input::placeholder {
+#app-converter .cv-wrap .cv-textarea {
+  width: 100%;
+  min-height: 86px;
+  border: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+  outline: none !important;
+  border-radius: 14px !important;
+  background: #f2f2f5 !important;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: max(16px, var(--app-font-size, 15px)) !important;
+  line-height: 1.5;
+  color: #111111 !important;
+  resize: none;
+  display: block;
+}
+
+#app-converter .cv-wrap .cv-textarea.is-tall {
+  min-height: 180px;
+}
+
+#app-converter .cv-wrap .cv-input::placeholder,
+#app-converter .cv-wrap .cv-textarea::placeholder {
   color: #8e8e93 !important;
 }
 
@@ -423,7 +456,7 @@
   opacity: 0.8;
 }
 
-/* 结果展示卡 */
+/* 结果展示卡与最近记录 */
 #app-converter .cv-wrap .cv-preview-wrap {
   display: flex;
   align-items: center;
@@ -464,14 +497,20 @@
   stroke-linejoin: round;
 }
 
-#app-converter .cv-wrap .cv-font-preview {
+#app-converter .cv-wrap .cv-font-preview-input {
+  width: 100%;
+  min-height: 64px;
+  border: none !important;
+  outline: none !important;
   background: #f2f2f5 !important;
   border-radius: 14px !important;
-  padding: 14px;
+  padding: 12px 14px;
   margin-bottom: 10px;
   color: #111111 !important;
-  font-size: calc(var(--app-font-size, 15px) + 2px);
-  line-height: 1.6;
+  font-size: max(16px, calc(var(--app-font-size, 15px) + 2px)) !important;
+  line-height: 1.55;
+  resize: none;
+  display: block;
 }
 
 #app-converter .cv-wrap .cv-result-meta {
@@ -531,9 +570,121 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+#app-converter .cv-wrap .cv-copy-btn.is-full {
+  grid-column: 1 / -1;
+}
+
 #app-converter .cv-wrap .cv-copy-btn.is-pressed {
   transform: scale(0.96);
   opacity: 0.85;
+}
+
+/* 最近直链记录 */
+#app-converter .cv-wrap .cv-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#app-converter .cv-wrap .cv-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 2px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+#app-converter .cv-wrap .cv-history-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+#app-converter .cv-wrap .cv-history-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+#app-converter .cv-wrap .cv-history-name {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  color: #111111 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-converter .cv-wrap .cv-history-url {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: #8e8e93 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* ST 面板专用布局 */
+#app-converter .cv-wrap .cv-st-cover-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+#app-converter .cv-wrap .cv-st-cover-box {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #f2f2f5 !important;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8e8e93 !important;
+}
+
+#app-converter .cv-wrap .cv-st-cover-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-converter .cv-wrap .cv-st-cover-box svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app-converter .cv-wrap .cv-st-field-list {
+  display: flex;
+  flex-direction: column;
+}
+
+#app-converter .cv-wrap .cv-st-field-item {
+  padding: 12px 0;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+
+#app-converter .cv-wrap .cv-st-field-item:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+#app-converter .cv-wrap .cv-st-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f2f2f5 !important;
+  color: #6e6e73 !important;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* 底部悬浮行（对齐音乐 App：52px 高度 + 统一贴底距离 + 左右 16px + 10px 分体间距） */
@@ -579,7 +730,7 @@
   position: absolute;
   top: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 3);
+  width: calc((100% - 10px) / 4);
   height: calc(100% - 10px);
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.06);
@@ -593,6 +744,10 @@
 
 #app-converter .cv-bottom-bar.is-novel .cv-tab-indicator {
   transform: translateX(200%);
+}
+
+#app-converter .cv-bottom-bar.is-st .cv-tab-indicator {
+  transform: translateX(300%);
 }
 
 #app-converter .cv-tab {
@@ -855,10 +1010,12 @@ html[data-theme="dark"] #app-converter .cv-title,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-drop-title,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-range-val,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-result-name,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-history-name,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-status-text,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-modal-title,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-input,
-html[data-theme="dark"] #app-converter .cv-wrap .cv-font-preview {
+html[data-theme="dark"] #app-converter .cv-wrap .cv-textarea,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-font-preview-input {
   color: #f2f2f7 !important;
 }
 
@@ -872,14 +1029,17 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-modal-card {
 html[data-theme="dark"] #app-converter .cv-wrap .cv-seg,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-drop,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-input-box,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-textarea,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-url-box,
-html[data-theme="dark"] #app-converter .cv-wrap .cv-font-preview,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-font-preview-input,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-copy-btn,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-secondary-btn,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-mini-btn,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-modal-close,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-thumb,
-html[data-theme="dark"] #app-converter .cv-wrap .cv-gh-avatar {
+html[data-theme="dark"] #app-converter .cv-wrap .cv-gh-avatar,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-st-cover-box,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-st-badge {
   background: #2c2c2e !important;
   color: #f2f2f7 !important;
   border-color: rgba(255, 255, 255, 0.08) !important;
@@ -919,12 +1079,17 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-label,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-hint,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-drop-sub,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-result-sub,
-html[data-theme="dark"] #app-converter .cv-wrap .cv-status-action {
+html[data-theme="dark"] #app-converter .cv-wrap .cv-history-url,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-status-action,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-st-badge {
   color: #8e8e93 !important;
 }
 
 html[data-theme="dark"] #app-converter .cv-wrap .cv-status-row,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-range-row,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-history-row,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-st-cover-row,
+html[data-theme="dark"] #app-converter .cv-wrap .cv-st-field-item,
 html[data-theme="dark"] #app-converter .cv-gh-profile {
   border-color: rgba(255, 255, 255, 0.09) !important;
 }
@@ -953,7 +1118,6 @@ html[data-theme="dark"] #app-converter .cv-tab {
   color: #8e8e93;
 }
 
-html[data-theme="dark"] #app-converter .cv-tab.active,
 html[data-theme="dark"] #app-converter .cv-dock-row .cv-account-btn.lg-bottom-bar {
   color: #d1d1d6;
 }
@@ -979,10 +1143,12 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-drop-title,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-range-val,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-result-name,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-history-name,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-status-text,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-modal-title,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-input,
-  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-font-preview {
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-textarea,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-font-preview-input {
     color: #f2f2f7 !important;
   }
 
@@ -996,14 +1162,17 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-seg,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-drop,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-input-box,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-textarea,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-url-box,
-  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-font-preview,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-font-preview-input,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-copy-btn,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-secondary-btn,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-mini-btn,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-modal-close,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-thumb,
-  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-gh-avatar {
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-gh-avatar,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-st-cover-box,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-st-badge {
     background: #2c2c2e !important;
     color: #f2f2f7 !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
@@ -1043,12 +1212,17 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-hint,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-drop-sub,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-result-sub,
-  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-status-action {
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-history-url,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-status-action,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-st-badge {
     color: #8e8e93 !important;
   }
 
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-status-row,
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-range-row,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-history-row,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-st-cover-row,
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-st-field-item,
   html:not([data-theme="light"]) #app-converter .cv-gh-profile {
     border-color: rgba(255, 255, 255, 0.09) !important;
   }
