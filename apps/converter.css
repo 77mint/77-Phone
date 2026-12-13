@@ -61,7 +61,7 @@
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 16px calc(env(safe-area-inset-bottom) + 104px);
+  padding: 6px 16px calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 #app-converter .cv-wrap.cv-kb-open .cv-body {
@@ -536,16 +536,16 @@
   opacity: 0.85;
 }
 
-/* 底部悬浮行（对齐音乐 App：左侧液态玻璃三栏 + 右侧独立圆形液态玻璃账号键） */
+/* 底部悬浮行（对齐音乐 App：52px 高度 + 统一贴底距离 + 左右 16px + 10px 分体间距） */
 #app-converter .cv-dock-row {
   position: absolute;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
   left: 16px;
   right: 16px;
-  bottom: calc(env(safe-area-inset-bottom) + 14px);
   display: flex;
   align-items: center;
   gap: 10px;
-  z-index: 20;
+  z-index: 30;
   pointer-events: none;
 }
 
@@ -554,26 +554,35 @@
 }
 
 /* 仅写定位/尺寸/圆角/flex/滑动指示器，绝不覆写 .lg-bottom-bar 的 background / backdrop-filter / border */
-#app-converter .cv-bottom-bar {
-  position: relative;
-  flex: 1;
-  height: 58px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  padding: 4px;
+#app-converter .cv-dock-row .cv-bottom-bar.lg-bottom-bar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  border-radius: 999px !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 5px !important;
   pointer-events: auto;
   overflow: hidden;
 }
 
 #app-converter .cv-tab-indicator {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 3);
-  height: calc(100% - 8px);
+  top: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 3);
+  height: calc(100% - 10px);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
+  background: rgba(0, 0, 0, 0.06);
   transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
   pointer-events: none;
 }
@@ -596,24 +605,24 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  color: #6e6e73;
+  gap: 1.5px;
+  color: #76767a;
   font-family: inherit;
   cursor: pointer;
   z-index: 2;
-  transition: color 0.2s ease, transform 0.16s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: color 0.2s ease, transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
 #app-converter .cv-tab svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   flex-shrink: 0;
 }
 
 #app-converter .cv-tab-label {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 500;
   line-height: 1.1;
 }
 
@@ -621,29 +630,45 @@
   color: #111111;
 }
 
-#app-converter .cv-tab.is-pressed {
-  transform: scale(0.93);
+#app-converter .cv-tab.active .cv-tab-label {
+  font-weight: 700;
 }
 
-/* 右侧独立圆形账号键（保留 .lg-bottom-bar 液态玻璃） */
-#app-converter .cv-account-btn {
-  position: relative;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  color: #111111;
+#app-converter .cv-tab.is-pressed {
+  transform: scale(0.9);
+  transition-duration: 0.09s;
+}
+
+/* 右侧独立圆形账号键（保留 .lg-bottom-bar 液态玻璃，重置居中定位防重叠） */
+#app-converter .cv-dock-row .cv-account-btn.lg-bottom-bar {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  flex: 0 0 52px !important;
+  width: 52px !important;
+  min-width: 52px !important;
+  max-width: 52px !important;
+  height: 52px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  color: #3a3a3c;
   cursor: pointer;
   pointer-events: auto;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  overflow: hidden;
+  transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
 
-#app-converter .cv-account-btn.is-pressed {
-  transform: scale(0.92);
+#app-converter .cv-dock-row .cv-account-btn.lg-bottom-bar.is-pressed {
+  transform: scale(0.89) !important;
+  transition-duration: 0.09s;
 }
 
 #app-converter .cv-account-btn svg {
@@ -783,7 +808,7 @@
 #app-converter .cv-wrap .cv-toast {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 88px);
+  bottom: calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 64px);
   transform: translateX(-50%);
   background: rgba(28, 28, 30, 0.92) !important;
   color: #ffffff !important;
@@ -921,7 +946,7 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-mini-btn.is-danger {
 }
 
 html[data-theme="dark"] #app-converter .cv-tab-indicator {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.13);
 }
 
 html[data-theme="dark"] #app-converter .cv-tab {
@@ -929,8 +954,12 @@ html[data-theme="dark"] #app-converter .cv-tab {
 }
 
 html[data-theme="dark"] #app-converter .cv-tab.active,
-html[data-theme="dark"] #app-converter .cv-account-btn {
-  color: #ffffff;
+html[data-theme="dark"] #app-converter .cv-dock-row .cv-account-btn.lg-bottom-bar {
+  color: #d1d1d6;
+}
+
+html[data-theme="dark"] #app-converter .cv-tab.active {
+  color: #f5f5f7;
 }
 
 html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
@@ -1041,16 +1070,19 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
   }
 
   html:not([data-theme="light"]) #app-converter .cv-tab-indicator {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.13);
   }
 
   html:not([data-theme="light"]) #app-converter .cv-tab {
     color: #8e8e93;
   }
 
-  html:not([data-theme="light"]) #app-converter .cv-tab.active,
-  html:not([data-theme="light"]) #app-converter .cv-account-btn {
-    color: #ffffff;
+  html:not([data-theme="light"]) #app-converter .cv-dock-row .cv-account-btn.lg-bottom-bar {
+    color: #d1d1d6;
+  }
+
+  html:not([data-theme="light"]) #app-converter .cv-tab.active {
+    color: #f5f5f7;
   }
 
   html:not([data-theme="light"]) #app-converter .cv-wrap .cv-toast {
