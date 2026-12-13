@@ -22,9 +22,9 @@
   color: #111111 !important;
 }
 
-/* 顶栏 */
+/* 顶栏（对齐图书/音乐：safe-area + 12px 顶距、34px 纯白圆钮） */
 #app-converter .cv-header {
-  padding: calc(env(safe-area-inset-top) + 10px) 18px 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,12 +39,40 @@
   min-width: 0;
 }
 
-#app-converter .cv-back {
+#app-converter .cv-wrap .cv-back {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+  color: #1c1c1e !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   flex-shrink: 0;
+  cursor: pointer;
   transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.18s ease;
 }
 
-#app-converter .cv-back.is-pressed {
+#app-converter .cv-wrap .cv-back svg {
+  width: 16px !important;
+  height: 16px !important;
+  stroke: #1c1c1e !important;
+  fill: none !important;
+  stroke-width: 2.2 !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+
+#app-converter .cv-wrap .cv-back.is-pressed {
   transform: scale(0.92);
 }
 
@@ -1006,6 +1034,17 @@ html[data-theme="dark"] #app-converter .cv-wrap {
   color: #f2f2f7 !important;
 }
 
+html[data-theme="dark"] #app-converter .cv-wrap .cv-back {
+  background: #1c1c1e !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
+  color: #f5f5f7 !important;
+}
+
+html[data-theme="dark"] #app-converter .cv-wrap .cv-back svg {
+  stroke: #f5f5f7 !important;
+}
+
 html[data-theme="dark"] #app-converter .cv-title,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-drop-title,
 html[data-theme="dark"] #app-converter .cv-wrap .cv-range-val,
@@ -1137,6 +1176,17 @@ html[data-theme="dark"] #app-converter .cv-wrap .cv-toast {
   html:not([data-theme="light"]) #app-converter .cv-wrap {
     background: #000000 !important;
     color: #f2f2f7 !important;
+  }
+
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-back {
+    background: #1c1c1e !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
+    color: #f5f5f7 !important;
+  }
+
+  html:not([data-theme="light"]) #app-converter .cv-wrap .cv-back svg {
+    stroke: #f5f5f7 !important;
   }
 
   html:not([data-theme="light"]) #app-converter .cv-title,
