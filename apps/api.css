@@ -1,4 +1,4 @@
-/* API 配置应用 - 黑白极简三态版 (?v=6) */
+/* API 配置应用 - 黑白极简三态版 (?v=7) */
 #app-api {
   --api-bg: #efefef;
   --api-card: #ffffff;
@@ -628,21 +628,24 @@ html[data-theme="dark"] #app-api {
   cursor: pointer;
 }
 
-/* 黑白极简开关行（压过 dark.css 绿色覆写） */
+/* 黑白极简开关行（透明融入卡片，压过 dark.css 实色方框与绿色开关覆写） */
 .api-switch-list {
   display: flex;
   flex-direction: column;
 }
 
-.api-switch-row {
+#app-api .api-shell .api-switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 11px 2px;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
-.api-switch-row + .api-switch-row {
+#app-api .api-shell .api-switch-row + .api-switch-row {
   border-top: 1px solid var(--api-divider);
 }
 
