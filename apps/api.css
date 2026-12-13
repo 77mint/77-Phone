@@ -1,11 +1,96 @@
-/* =========================================================
-   API 配置 App — Monochrome Minimal + 3-State Dark + .lg-bottom-bar
-   ========================================================= */
+/* API 配置应用 - 黑白极简三态版 (?v=4) */
 #app-api {
-  background: #efefef;
-  color: #111111;
+  --api-bg: #efefef;
+  --api-card: #ffffff;
+  --api-surface: #f2f2f5;
+  --api-surface-soft: #f7f7f9;
+  --api-divider: rgba(0, 0, 0, 0.06);
+  --api-border: rgba(0, 0, 0, 0.08);
+  --api-text: #111111;
+  --api-text-sec: #5c5c61;
+  --api-text-muted: #8e8e93;
+  --api-accent: #2c2c2e;
+  --api-accent-text: #ffffff;
+  --api-active-bg: #ffffff;
+  --api-active-border: rgba(17, 17, 17, 0.34);
+  --api-switch-off: #d1d1d6;
+  --api-switch-on: #2c2c2e;
+  --api-switch-thumb: #ffffff;
+  --api-switch-thumb-on: #ffffff;
+  --api-range-fill: #2c2c2e;
+  --api-range-track: #dcdce0;
+  --api-pill-bg: #ffffff;
+  --api-pill-text: #111111;
+  --api-shadow: 0 2px 10px rgba(0, 0, 0, 0.035);
+  --api-btn-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --api-danger: #c9342b;
+  --api-halo: rgba(0, 0, 0, 0.07);
+  --api-tab-ind: rgba(0, 0, 0, 0.07);
+
+  background: var(--api-bg);
+  color: var(--api-text);
   font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
   font-size: var(--app-font-size, 15px);
+}
+
+html[data-theme="dark"] #app-api {
+  --api-bg: #000000;
+  --api-card: #1c1c1e;
+  --api-surface: #2c2c2e;
+  --api-surface-soft: #242426;
+  --api-divider: rgba(255, 255, 255, 0.08);
+  --api-border: rgba(255, 255, 255, 0.1);
+  --api-text: #f2f2f7;
+  --api-text-sec: #aeaeb2;
+  --api-text-muted: #7c7c82;
+  --api-accent: #e5e5ea;
+  --api-accent-text: #111111;
+  --api-active-bg: #2a2a2d;
+  --api-active-border: rgba(255, 255, 255, 0.28);
+  --api-switch-off: #3a3a3c;
+  --api-switch-on: #e5e5ea;
+  --api-switch-thumb: #e5e5ea;
+  --api-switch-thumb-on: #1c1c1e;
+  --api-range-fill: #e5e5ea;
+  --api-range-track: #3a3a3c;
+  --api-pill-bg: #2c2c2e;
+  --api-pill-text: #f2f2f7;
+  --api-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
+  --api-btn-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+  --api-danger: #ff6961;
+  --api-halo: rgba(255, 255, 255, 0.11);
+  --api-tab-ind: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-api {
+    --api-bg: #000000;
+    --api-card: #1c1c1e;
+    --api-surface: #2c2c2e;
+    --api-surface-soft: #242426;
+    --api-divider: rgba(255, 255, 255, 0.08);
+    --api-border: rgba(255, 255, 255, 0.1);
+    --api-text: #f2f2f7;
+    --api-text-sec: #aeaeb2;
+    --api-text-muted: #7c7c82;
+    --api-accent: #e5e5ea;
+    --api-accent-text: #111111;
+    --api-active-bg: #2a2a2d;
+    --api-active-border: rgba(255, 255, 255, 0.28);
+    --api-switch-off: #3a3a3c;
+    --api-switch-on: #e5e5ea;
+    --api-switch-thumb: #e5e5ea;
+    --api-switch-thumb-on: #1c1c1e;
+    --api-range-fill: #e5e5ea;
+    --api-range-track: #3a3a3c;
+    --api-pill-bg: #2c2c2e;
+    --api-pill-text: #f2f2f7;
+    --api-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
+    --api-btn-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+    --api-danger: #ff6961;
+    --api-halo: rgba(255, 255, 255, 0.11);
+    --api-tab-ind: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .api-shell {
@@ -15,8 +100,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #efefef;
-  color: #111111;
+  background: var(--api-bg);
 }
 
 .api-header {
@@ -40,9 +124,9 @@
 .api-header-title {
   font-size: calc(var(--app-font-size, 15px) + 8px);
   font-weight: 700;
-  letter-spacing: -0.4px;
-  line-height: 1.18;
-  color: #111111;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
+  color: var(--api-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,65 +134,32 @@
 
 .api-clear-top {
   display: none;
+  align-items: center;
+  justify-content: center;
   padding: 7px 14px;
+  border: none;
   border-radius: 999px;
-  background: #ffffff;
-  color: #111111;
+  background: var(--api-pill-bg);
+  color: var(--api-pill-text);
+  font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--api-shadow);
   cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .api-shell.is-subtab .api-clear-top {
   display: inline-flex;
-  align-items: center;
-}
-
-/* 触控按压与纯图标圆形底晕 */
-.api-pressable {
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.24s cubic-bezier(0.34, 1.48, 0.64, 1), opacity 0.16s ease, background-color 0.16s ease;
-}
-
-.api-pressable.is-pressed {
-  transform: scale(0.96);
-  opacity: 0.86;
-}
-
-.api-icon-btn {
-  position: relative;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.22s cubic-bezier(0.34, 1.48, 0.64, 1), background-color 0.16s ease;
-}
-
-.api-icon-btn::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.06);
-  opacity: 0;
-  transform: scale(0.8);
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.34, 1.48, 0.64, 1);
-}
-
-.api-icon-btn.is-pressed {
-  transform: scale(0.9);
-}
-
-.api-icon-btn.is-pressed::after {
-  opacity: 1;
-  transform: scale(1);
 }
 
 .api-body {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 16px calc(max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) + 82px);
+  padding: 6px 16px calc(env(safe-area-inset-bottom, 0px) + 98px);
 }
 
 .api-shell.api-kb-open .api-body {
@@ -124,16 +175,22 @@
   animation: apiFadeIn 0.2s ease;
 }
 
+@keyframes apiFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .api-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+/* 折叠主卡片 */
 .api-card {
-  background: #ffffff;
-  border-radius: 24px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  background: var(--api-card);
+  border-radius: 22px;
+  box-shadow: var(--api-shadow);
   overflow: hidden;
 }
 
@@ -144,6 +201,8 @@
   justify-content: space-between;
   gap: 12px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.16s ease;
 }
 
 .api-card-main {
@@ -160,33 +219,33 @@
 .api-card-title {
   font-size: calc(var(--app-font-size, 15px) + 1px);
   font-weight: 600;
-  color: #111111;
+  color: var(--api-text);
 }
 
 .api-card-tag {
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 500;
-  color: #8e8e93;
+  color: var(--api-text-muted);
   letter-spacing: 0.4px;
 }
 
 .api-card-sub {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
-  margin-top: 4px;
+  color: var(--api-text-muted);
+  margin-top: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .api-card-sub.configured {
-  color: #3a3a3c;
+  color: var(--api-text-sec);
 }
 
 .api-chevron {
   width: 16px;
   height: 16px;
-  stroke: #c7c7cc;
+  stroke: var(--api-text-muted);
   stroke-width: 2.2;
   fill: none;
   stroke-linecap: round;
@@ -197,55 +256,60 @@
 
 .api-card.open .api-chevron {
   transform: rotate(90deg);
-  stroke: #2c2c2e;
+  stroke: var(--api-text);
 }
 
-/* 原地展开面板 */
+/* 卡片展开内容：去嵌套套娃，用轻分割线与留白分层 */
 .api-card-body {
   display: none;
-  padding: 12px 18px 18px;
-  border-top: 1px solid #f0f0f2;
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--api-divider);
   flex-direction: column;
   gap: 14px;
 }
 
 .api-card.open .api-card-body {
   display: flex;
-  animation: apiFadeIn 0.18s ease;
+  animation: apiFadeIn 0.2s ease;
 }
 
-.api-slot-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.api-field-label {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  color: #6e6e73;
-  margin-bottom: 6px;
-}
-
-/* 单模块常用方案 & 打包配置组 */
-.api-mod-presets {
+.api-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border-radius: 18px;
-  background: #f7f7f9;
+  padding-top: 14px;
 }
 
-.api-mod-presets-head {
+.api-section + .api-section {
+  border-top: 1px solid var(--api-divider);
+}
+
+.api-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  color: #6e6e73;
+  gap: 8px;
 }
 
+.api-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.api-field-label {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  color: var(--api-text-sec);
+}
+
+.api-field-hint {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text-muted);
+  line-height: 1.4;
+}
+
+/* 已存方案（平铺轻分组，无黑套黑） */
 .api-preset-list {
   display: flex;
   flex-direction: column;
@@ -257,15 +321,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: #f2f2f5;
-  border-radius: 16px;
-  padding: 11px 12px;
+  background: var(--api-surface-soft);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 10px 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .api-preset-row.active {
-  background: #2c2c2e;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: var(--api-active-bg);
+  border-color: var(--api-active-border);
 }
 
 .api-preset-info {
@@ -276,6 +341,7 @@
 .api-preset-name {
   font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
+  color: var(--api-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -283,15 +349,11 @@
 
 .api-preset-meta {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
+  color: var(--api-text-muted);
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.api-preset-row.active .api-preset-meta {
-  color: rgba(255, 255, 255, 0.72);
 }
 
 .api-preset-btns {
@@ -301,51 +363,55 @@
   flex-shrink: 0;
 }
 
-.api-preset-use {
+.api-preset-btn {
   padding: 5px 10px;
+  border: none;
   border-radius: 999px;
-  background: #ffffff;
-  color: #111111;
+  background: var(--api-surface);
+  color: var(--api-text);
+  font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.api-preset-use.is-upd {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+.api-preset-btn.is-active {
+  background: var(--api-accent);
+  color: var(--api-accent-text);
 }
 
-.api-preset-row:not(.active) .api-preset-use.is-upd {
-  background: rgba(0, 0, 0, 0.06);
-  color: #3a3a3c;
-}
-
-.api-preset-del {
-  width: 26px;
-  height: 26px;
+.api-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: none;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.06);
-  color: #6e6e73;
-  display: flex;
+  background: transparent;
+  color: var(--api-text-muted);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.api-preset-del svg {
-  width: 13px;
-  height: 13px;
+.api-icon-btn svg {
+  width: 15px;
+  height: 15px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2.3;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.api-preset-row.active .api-preset-del {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+.api-icon-btn.is-pressed {
+  background: var(--api-halo);
+  color: var(--api-text);
+  transform: scale(0.9);
 }
 
 .api-preset-save-row {
@@ -354,155 +420,217 @@
   gap: 8px;
 }
 
+.api-preset-save-btn {
+  height: 44px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 13px;
+  background: var(--api-surface);
+  color: var(--api-text);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* 选项胶囊组 */
 .api-seg {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .api-seg-btn {
-  padding: 7px 12px;
+  padding: 7px 13px;
+  border: none;
   border-radius: 999px;
-  background: #f2f2f5;
-  font-size: calc(var(--app-font-size, 15px) - 3px);
+  background: var(--api-surface);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 500;
-  color: #3a3a3c;
+  color: var(--api-text-sec);
   cursor: pointer;
   white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .api-seg-btn.active {
-  background: #2c2c2e;
-  color: #ffffff;
+  background: var(--api-accent);
+  color: var(--api-accent-text);
   font-weight: 600;
 }
 
-/* 输入框锁定 >= 16px 防 iOS 自动放大 */
+/* 输入框与原生下拉框（字号 >= 16px 防 iOS 自动缩放） */
 .api-input-box {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #f2f2f5;
+  background: var(--api-surface);
   border-radius: 14px;
-  padding: 9px 12px;
+  padding: 0 12px;
+  min-height: 44px;
 }
 
 .api-input,
 .api-select {
   flex: 1;
   min-width: 0;
+  height: 44px;
   border: none;
   outline: none;
   background: transparent;
   font-family: inherit;
   font-size: max(16px, var(--app-font-size, 15px));
-  color: #111111;
+  color: var(--api-text);
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-/* 方圆饱满次级按钮（拉取 / 保存方案 / 保存当前） */
-.api-mini-action {
-  min-height: 32px;
-  padding: 6px 13px;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #111111;
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-  flex-shrink: 0;
+.api-input::placeholder {
+  color: var(--api-text-muted);
 }
 
-.api-eye-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+.api-select-wrap {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
+  background: var(--api-surface);
+  border-radius: 14px;
+  padding: 0 34px 0 12px;
+  min-height: 44px;
 }
 
-.api-eye-btn svg {
-  width: 16px;
-  height: 16px;
-  stroke: #6e6e73;
+.api-select-wrap .api-select {
+  width: 100%;
+  cursor: pointer;
+}
+
+.api-select-arrow {
+  position: absolute;
+  right: 12px;
+  width: 15px;
+  height: 15px;
+  stroke: var(--api-text-muted);
   fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  pointer-events: none;
 }
 
-.api-model-chips {
+/* 方圆拉取按钮 */
+.api-mini-action {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background: var(--api-card);
+  color: var(--api-text);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 已拉取模型紧凑选区 */
+.api-pulled-box {
   display: none;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--api-divider);
 }
 
-.api-model-chips.show {
+.api-pulled-box.show {
   display: flex;
 }
 
-.api-model-filter-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 1px 0;
-}
-
-.api-model-filter-row::-webkit-scrollbar {
-  display: none;
-}
-
-.api-model-chip {
-  flex-shrink: 0;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: #f2f2f5;
+.api-pulled-label {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  color: #555558;
-  cursor: pointer;
+  color: var(--api-text-muted);
 }
 
-.api-model-chip.active {
-  background: #2c2c2e;
-  color: #ffffff;
+/* 温度双段黑白滑条 */
+.api-range-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.api-range-val {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 700;
+  color: var(--api-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .api-range {
   width: 100%;
-  accent-color: #2c2c2e;
+  height: 6px;
+  border-radius: 999px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(
+    to right,
+    var(--api-range-fill) 0%,
+    var(--api-range-fill) var(--pct, 40%),
+    var(--api-range-track) var(--pct, 40%),
+    var(--api-range-track) 100%
+  );
+  margin: 6px 0 2px;
 }
 
-/* 开关行 */
+.api-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+/* 黑白极简开关行（无套娃卡片，轻分割） */
+.api-switch-list {
+  display: flex;
+  flex-direction: column;
+}
+
 .api-switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 11px 14px;
-  background: #f2f2f5;
-  border-radius: 16px;
+  gap: 12px;
+  padding: 11px 2px;
+}
+
+.api-switch-row + .api-switch-row {
+  border-top: 1px solid var(--api-divider);
 }
 
 .api-switch-text {
   font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
-  color: #111111;
+  color: var(--api-text);
 }
 
 .api-switch-sub {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #8e8e93;
+  color: var(--api-text-muted);
   margin-top: 2px;
   line-height: 1.35;
 }
@@ -510,125 +638,133 @@
 .api-switch {
   width: 46px;
   height: 28px;
+  border: none;
   border-radius: 999px;
-  background: #d1d1d6;
+  background: var(--api-switch-off);
   padding: 2px;
-  box-sizing: border-box;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background 0.22s ease;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .api-switch.on {
-  background: #2c2c2e;
+  background: var(--api-switch-on);
 }
 
 .api-switch-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
-  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  background: var(--api-switch-thumb);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
 }
 
 .api-switch.on .api-switch-thumb {
   transform: translateX(18px);
+  background: var(--api-switch-thumb-on);
 }
 
+/* 副 API 折叠区 */
 .api-sub-section {
   display: none;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
-  border-radius: 18px;
-  border: 1px solid #e5e5ea;
-  background: #fafafa;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--api-border);
+  background: var(--api-surface-soft);
 }
 
 .api-sub-section.open {
   display: flex;
-  animation: apiFadeIn 0.18s ease;
+  animation: apiFadeIn 0.2s ease;
 }
 
 .api-sub-badge {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
+  font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 700;
-  color: #111111;
+  color: var(--api-text);
 }
 
+/* 底部操作按钮 */
 .api-actions {
   display: flex;
   gap: 8px;
-  padding-top: 4px;
+  padding-top: 2px;
+}
+
+.api-btn-secondary,
+.api-btn-primary {
+  height: 42px;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .api-btn-secondary {
   flex: 1;
-  height: 42px;
-  border-radius: 999px;
-  background: #f2f2f5;
-  color: #111111;
-  font-size: calc(var(--app-font-size, 15px) - 1px);
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  background: var(--api-surface);
+  color: var(--api-text);
 }
 
 .api-btn-primary {
   flex: 1.15;
-  height: 42px;
-  border-radius: 999px;
-  background: #2c2c2e;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  font-size: calc(var(--app-font-size, 15px) - 1px);
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
+  background: var(--api-accent);
+  color: var(--api-accent-text);
+  box-shadow: var(--api-btn-shadow);
 }
 
 .api-test-msg {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: #6e6e73;
+  color: var(--api-text-sec);
   text-align: center;
   line-height: 1.45;
   display: none;
-  word-break: break-all;
+  word-break: break-word;
 }
 
 .api-test-msg.show {
   display: block;
 }
 
-.api-test-msg.ok {
-  color: #111111;
-  font-weight: 600;
-}
-
 .api-test-msg.err {
-  color: #d70015;
+  color: var(--api-danger);
 }
 
-/* 第二页：最近 30 条日志 */
-.api-logs-page {
+/* 日志卡片 */
+.api-log-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
+.api-log-empty {
+  text-align: center;
+  padding: 56px 20px;
+  color: var(--api-text-muted);
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+}
+
 .api-log-card {
-  background: #ffffff;
-  border-radius: 22px;
-  padding: 14px 16px;
+  background: var(--api-card);
+  border-radius: 20px;
+  padding: 15px 16px;
+  box-shadow: var(--api-shadow);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  gap: 9px;
 }
 
 .api-log-top {
@@ -636,19 +772,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: calc(var(--app-font-size, 15px) - 2px);
 }
 
-.api-log-mod {
+.api-log-status {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 700;
-  color: #111111;
+  color: var(--api-text);
 }
 
-.api-log-mod.err {
-  color: #d70015;
+.api-log-status.err {
+  color: var(--api-danger);
 }
 
-.api-log-right {
+.api-log-meta {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -656,26 +792,31 @@
 }
 
 .api-log-time {
-  color: #8e8e93;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.api-log-copy {
+.api-copy-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 4px 10px;
+  border: none;
   border-radius: 999px;
-  background: #f2f2f5;
-  color: #3a3a3c;
-  font-size: calc(var(--app-font-size, 15px) - 4px);
+  background: var(--api-surface);
+  color: var(--api-text);
+  font-family: inherit;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.api-log-copy svg {
-  width: 12px;
-  height: 12px;
+.api-copy-btn svg {
+  width: 13px;
+  height: 13px;
   stroke: currentColor;
   fill: none;
   stroke-width: 2;
@@ -683,272 +824,119 @@
   stroke-linejoin: round;
 }
 
-.api-log-source {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: #6e6e73;
+.api-log-src {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text-sec);
   word-break: break-all;
+  line-height: 1.4;
 }
 
 .api-log-raw {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: #3a3a3c;
-  background: #f2f2f5;
+  background: var(--api-surface);
   border-radius: 12px;
   padding: 9px 11px;
-  word-break: break-all;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text);
   line-height: 1.45;
+  word-break: break-all;
 }
 
-.api-log-row {
+.api-log-line {
   font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: #111111;
+  color: var(--api-text-sec);
   line-height: 1.5;
 }
 
-.api-log-tag {
-  font-weight: 700;
-  margin-right: 4px;
+.api-log-line strong {
+  color: var(--api-text);
+  font-weight: 600;
 }
 
-.api-log-empty-card {
-  background: #ffffff;
-  border-radius: 24px;
-  text-align: center;
-  color: #8e8e93;
-  padding: 44px 20px;
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-}
-
-/* 底部双格液态玻璃胶囊（保留 .lg-bottom-bar 全站液态玻璃材质） */
-#app-api .api-bottom-bar {
-  position: absolute;
+/* 底部液态玻璃导航栏（严格保留 .lg-bottom-bar 材质，不覆写实色背景） */
+.api-dock.lg-bottom-bar {
+  position: fixed;
   left: 50%;
-  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
   transform: translateX(-50%);
-  width: min(226px, calc(100% - 28px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  width: min(244px, calc(100% - 48px));
   height: 58px;
+  padding: 4px;
   border-radius: 999px;
   display: flex;
   align-items: center;
-  padding: 4px;
-  z-index: 20;
+  z-index: 30;
+  transition: opacity 0.18s ease, transform 0.2s ease;
 }
 
-.api-shell.api-kb-open .api-bottom-bar {
-  display: none !important;
+.api-shell.api-kb-open .api-dock.lg-bottom-bar {
+  display: none;
 }
 
-#app-api .api-tab-indicator {
+.api-tab-indicator {
   position: absolute;
   top: 4px;
   left: 4px;
   width: calc(50% - 4px);
   height: calc(100% - 8px);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  background: var(--api-tab-ind);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 
-#app-api .api-bottom-bar.is-logs .api-tab-indicator {
+.api-dock.tab-logs .api-tab-indicator {
   transform: translateX(100%);
 }
 
-#app-api .api-tab {
+.api-tab-btn {
   position: relative;
+  z-index: 1;
   flex: 1;
   height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--api-text-muted);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: calc(var(--app-font-size, 15px) - 4px);
-  line-height: 1.1;
+  font-family: inherit;
+  font-size: 11px;
   font-weight: 600;
-  color: #6e6e73;
   cursor: pointer;
-  z-index: 2;
-  transition: color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.48, 0.64, 1);
+  transition: color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
 }
 
-#app-api .api-tab svg {
-  width: 19px;
-  height: 19px;
+.api-tab-btn svg {
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.9;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  flex-shrink: 0;
 }
 
-#app-api .api-tab.active {
-  color: #111111;
+.api-tab-btn.active {
+  color: var(--api-text);
 }
 
-@keyframes apiFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* 通用触控按压反馈 */
+.api-btn-primary.is-pressed,
+.api-btn-secondary.is-pressed,
+.api-seg-btn.is-pressed,
+.api-mini-action.is-pressed,
+.api-preset-btn.is-pressed,
+.api-preset-save-btn.is-pressed,
+.api-clear-top.is-pressed,
+.api-copy-btn.is-pressed,
+.api-tab-btn.is-pressed {
+  transform: scale(0.95);
+  opacity: 0.82;
 }
 
-/* =========================================================
-   三态暗黑模式（手动 dark + 跟随系统 dark）
-   ========================================================= */
-html[data-theme="dark"] #app-api,
-html[data-theme="dark"] .api-shell {
-  background: #000000;
-  color: #f5f5f7;
-}
-
-html[data-theme="dark"] .api-header-title,
-html[data-theme="dark"] .api-card-title,
-html[data-theme="dark"] .api-switch-text,
-html[data-theme="dark"] .api-sub-badge,
-html[data-theme="dark"] .api-log-mod,
-html[data-theme="dark"] .api-log-row,
-html[data-theme="dark"] .api-test-msg.ok {
-  color: #f5f5f7;
-}
-
-html[data-theme="dark"] .api-clear-top,
-html[data-theme="dark"] .api-card,
-html[data-theme="dark"] .api-log-card,
-html[data-theme="dark"] .api-log-empty-card {
-  background: #1c1c1e;
-  color: #f5f5f7;
-  box-shadow: none;
-}
-
-html[data-theme="dark"] .api-card-body { border-top-color: rgba(255, 255, 255, 0.08); }
-html[data-theme="dark"] .api-card-sub.configured { color: #aeaeb2; }
-html[data-theme="dark"] .api-card.open .api-chevron { stroke: #f5f5f7; }
-
-html[data-theme="dark"] .api-mod-presets,
-html[data-theme="dark"] .api-sub-section {
-  background: #141416;
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="dark"] .api-preset-row,
-html[data-theme="dark"] .api-seg-btn,
-html[data-theme="dark"] .api-input-box,
-html[data-theme="dark"] .api-model-chip,
-html[data-theme="dark"] .api-switch-row,
-html[data-theme="dark"] .api-btn-secondary,
-html[data-theme="dark"] .api-log-raw,
-html[data-theme="dark"] .api-log-copy {
-  background: #2c2c2e;
-  color: #f5f5f7;
-}
-
-html[data-theme="dark"] .api-input,
-html[data-theme="dark"] .api-select { color: #f5f5f7; }
-html[data-theme="dark"] .api-mini-action { background: #3a3a3c; color: #f5f5f7; }
-
-html[data-theme="dark"] .api-preset-row.active,
-html[data-theme="dark"] .api-seg-btn.active,
-html[data-theme="dark"] .api-model-chip.active,
-html[data-theme="dark"] .api-btn-primary {
-  background: #f2f2f5;
-  color: #111111;
-  box-shadow: none;
-}
-
-html[data-theme="dark"] .api-preset-row.active .api-preset-meta { color: rgba(17, 17, 17, 0.66); }
-html[data-theme="dark"] .api-preset-use { background: #3a3a3c; color: #f5f5f7; }
-html[data-theme="dark"] .api-preset-row.active .api-preset-use { background: #111111; color: #ffffff; }
-html[data-theme="dark"] .api-preset-row.active .api-preset-use.is-upd { background: rgba(17, 17, 17, 0.14); color: #111111; }
-html[data-theme="dark"] .api-preset-row:not(.active) .api-preset-use.is-upd { background: rgba(255, 255, 255, 0.1); color: #d1d1d6; }
-html[data-theme="dark"] .api-preset-del { background: rgba(255, 255, 255, 0.1); color: #aeaeb2; }
-html[data-theme="dark"] .api-preset-row.active .api-preset-del { background: rgba(17, 17, 17, 0.14); color: #111111; }
-html[data-theme="dark"] .api-switch { background: #3a3a3c; }
-html[data-theme="dark"] .api-switch.on { background: #f2f2f5; }
-html[data-theme="dark"] .api-switch.on .api-switch-thumb { background: #111111; }
-html[data-theme="dark"] .api-range { accent-color: #f2f2f5; }
-html[data-theme="dark"] .api-log-mod.err,
-html[data-theme="dark"] .api-test-msg.err { color: #ff6961; }
-html[data-theme="dark"] .api-icon-btn::after { background: rgba(255, 255, 255, 0.12); }
-html[data-theme="dark"] #app-api .api-tab-indicator { background: rgba(255, 255, 255, 0.14); }
-html[data-theme="dark"] #app-api .api-tab { color: #98989f; }
-html[data-theme="dark"] #app-api .api-tab.active { color: #ffffff; }
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) #app-api,
-  html:not([data-theme="light"]) .api-shell {
-    background: #000000;
-    color: #f5f5f7;
-  }
-
-  html:not([data-theme="light"]) .api-header-title,
-  html:not([data-theme="light"]) .api-card-title,
-  html:not([data-theme="light"]) .api-switch-text,
-  html:not([data-theme="light"]) .api-sub-badge,
-  html:not([data-theme="light"]) .api-log-mod,
-  html:not([data-theme="light"]) .api-log-row,
-  html:not([data-theme="light"]) .api-test-msg.ok {
-    color: #f5f5f7;
-  }
-
-  html:not([data-theme="light"]) .api-clear-top,
-  html:not([data-theme="light"]) .api-card,
-  html:not([data-theme="light"]) .api-log-card,
-  html:not([data-theme="light"]) .api-log-empty-card {
-    background: #1c1c1e;
-    color: #f5f5f7;
-    box-shadow: none;
-  }
-
-  html:not([data-theme="light"]) .api-card-body { border-top-color: rgba(255, 255, 255, 0.08); }
-  html:not([data-theme="light"]) .api-card-sub.configured { color: #aeaeb2; }
-  html:not([data-theme="light"]) .api-card.open .api-chevron { stroke: #f5f5f7; }
-
-  html:not([data-theme="light"]) .api-mod-presets,
-  html:not([data-theme="light"]) .api-sub-section {
-    background: #141416;
-    border-color: rgba(255, 255, 255, 0.08);
-  }
-
-  html:not([data-theme="light"]) .api-preset-row,
-  html:not([data-theme="light"]) .api-seg-btn,
-  html:not([data-theme="light"]) .api-input-box,
-  html:not([data-theme="light"]) .api-model-chip,
-  html:not([data-theme="light"]) .api-switch-row,
-  html:not([data-theme="light"]) .api-btn-secondary,
-  html:not([data-theme="light"]) .api-log-raw,
-  html:not([data-theme="light"]) .api-log-copy {
-    background: #2c2c2e;
-    color: #f5f5f7;
-  }
-
-  html:not([data-theme="light"]) .api-input,
-  html:not([data-theme="light"]) .api-select { color: #f5f5f7; }
-  html:not([data-theme="light"]) .api-mini-action { background: #3a3a3c; color: #f5f5f7; }
-
-  html:not([data-theme="light"]) .api-preset-row.active,
-  html:not([data-theme="light"]) .api-seg-btn.active,
-  html:not([data-theme="light"]) .api-model-chip.active,
-  html:not([data-theme="light"]) .api-btn-primary {
-    background: #f2f2f5;
-    color: #111111;
-    box-shadow: none;
-  }
-
-  html:not([data-theme="light"]) .api-preset-row.active .api-preset-meta { color: rgba(17, 17, 17, 0.66); }
-  html:not([data-theme="light"]) .api-preset-use { background: #3a3a3c; color: #f5f5f7; }
-  html:not([data-theme="light"]) .api-preset-row.active .api-preset-use { background: #111111; color: #ffffff; }
-  html:not([data-theme="light"]) .api-preset-row.active .api-preset-use.is-upd { background: rgba(17, 17, 17, 0.14); color: #111111; }
-  html:not([data-theme="light"]) .api-preset-row:not(.active) .api-preset-use.is-upd { background: rgba(255, 255, 255, 0.1); color: #d1d1d6; }
-  html:not([data-theme="light"]) .api-preset-del { background: rgba(255, 255, 255, 0.1); color: #aeaeb2; }
-  html:not([data-theme="light"]) .api-preset-row.active .api-preset-del { background: rgba(17, 17, 17, 0.14); color: #111111; }
-  html:not([data-theme="light"]) .api-switch { background: #3a3a3c; }
-  html:not([data-theme="light"]) .api-switch.on { background: #f2f2f5; }
-  html:not([data-theme="light"]) .api-switch.on .api-switch-thumb { background: #111111; }
-  html:not([data-theme="light"]) .api-range { accent-color: #f2f2f5; }
-  html:not([data-theme="light"]) .api-log-mod.err,
-  html:not([data-theme="light"]) .api-test-msg.err { color: #ff6961; }
-  html:not([data-theme="light"]) .api-icon-btn::after { background: rgba(255, 255, 255, 0.12); }
-  html:not([data-theme="light"]) #app-api .api-tab-indicator { background: rgba(255, 255, 255, 0.14); }
-  html:not([data-theme="light"]) #app-api .api-tab { color: #98989f; }
-  html:not([data-theme="light"]) #app-api .api-tab.active { color: #ffffff; }
+.api-card-head.is-pressed {
+  opacity: 0.72;
 }
