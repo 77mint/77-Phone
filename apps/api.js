@@ -1,4 +1,4 @@
-/* API 配置应用 (?v=6) */
+/* API 配置应用 (?v=7) */
 (function () {
   const CFG_KEY = 'phone_api_config_v2';
   const BUNDLE_KEY = 'phone_api_bundle_presets';
@@ -258,7 +258,7 @@
       const lang = (LANGS.find(l => l[0] === c.targetLang) || LANGS[0])[1];
       return { text: providerLabel('translate', c.mode) + ' · ' + lang, ok: true };
     }
-    const configured = !!(c.key || c.model);
+    const configured = mod === 'voice' ? !!(c.key || c.voiceId) : !!c.key;
     if (!configured) return { text: '未配置', ok: false };
     const parts = [providerLabel(mod, c.provider)];
     if (c.model) parts.push(c.model);
