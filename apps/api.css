@@ -1,4 +1,4 @@
-/* API 配置应用 - 黑白极简三态版 (?v=5) */
+/* API 配置应用 - 黑白极简三态版 (?v=6) */
 #app-api {
   --api-bg: #efefef;
   --api-card: #ffffff;
@@ -309,7 +309,7 @@ html[data-theme="dark"] #app-api {
   line-height: 1.4;
 }
 
-/* 已存方案（平铺轻分组，压过 dark.css 旧纯白覆写） */
+/* 已存方案（整行点击切换，压过 dark.css 旧纯白覆写） */
 .api-preset-list {
   display: flex;
   flex-direction: column;
@@ -325,14 +325,21 @@ html[data-theme="dark"] #app-api {
   color: var(--api-text) !important;
   border: 1px solid transparent !important;
   border-radius: 14px;
-  padding: 10px 12px;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  padding: 11px 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background 0.2s ease, opacity 0.16s ease;
 }
 
 #app-api .api-shell .api-preset-row.active {
   background: var(--api-active-bg) !important;
   color: var(--api-text) !important;
   border-color: var(--api-active-border) !important;
+}
+
+#app-api .api-shell .api-preset-row.is-pressed {
+  transform: scale(0.985);
+  opacity: 0.85;
 }
 
 .api-preset-info {
@@ -366,17 +373,15 @@ html[data-theme="dark"] #app-api {
 }
 
 #app-api .api-shell .api-preset-btn {
-  padding: 5px 10px;
+  padding: 5px 11px;
   border: none;
   border-radius: 999px;
   background: var(--api-surface) !important;
-  color: var(--api-text) !important;
+  color: var(--api-text-sec) !important;
   font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
-  -webkit-tap-highlight-color: transparent;
+  pointer-events: none;
 }
 
 #app-api .api-shell .api-preset-btn.is-active {
@@ -947,7 +952,6 @@ html[data-theme="dark"] #app-api {
 .api-btn-secondary.is-pressed,
 .api-seg-btn.is-pressed,
 .api-mini-action.is-pressed,
-.api-preset-btn.is-pressed,
 .api-preset-save-btn.is-pressed,
 .api-clear-top.is-pressed,
 .api-copy-btn.is-pressed,
