@@ -18,29 +18,29 @@
 
   var PROVIDERS = {
     llm: [
-      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1 或反代地址' },
-      { id: 'google', label: 'Google', placeholder: 'https://generativelanguage.googleapis.com 或反代' },
-      { id: 'anthropic', label: 'Anthropic', placeholder: 'https://api.anthropic.com 或反代地址' },
-      { id: 'custom', label: '自定义兼容', placeholder: '填写完整兼容接口地址（如 https://.../v1）' }
+      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1 或兼容地址' },
+      { id: 'google', label: 'Google', placeholder: 'https://generativelanguage.googleapis.com' },
+      { id: 'anthropic', label: 'Anthropic', placeholder: 'https://api.anthropic.com' },
+      { id: 'custom', label: '自定义兼容', placeholder: '输入兼容接口地址（如 https://.../v1）' }
     ],
     voice: [
-      { id: 'minimax', label: 'MiniMax', placeholder: 'https://api.minimaxi.com（或海外/反代地址）' },
+      { id: 'minimax', label: 'MiniMax', placeholder: 'https://api.minimaxi.com' },
       { id: 'elevenlabs', label: 'ElevenLabs', placeholder: 'https://api.elevenlabs.io' },
       { id: 'fishaudio', label: 'Fish Audio', placeholder: 'https://api.fish.audio' },
       { id: 'openai_tts', label: 'OpenAI TTS', placeholder: 'https://api.openai.com/v1' },
-      { id: 'custom', label: '自定义兼容', placeholder: '填写兼容语音接口地址' }
+      { id: 'custom', label: '自定义兼容', placeholder: '输入兼容语音接口地址' }
     ],
     image: [
-      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1 或反代地址' },
+      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1' },
       { id: 'google', label: 'Google', placeholder: 'https://generativelanguage.googleapis.com' },
-      { id: 'flux', label: 'Flux / Fal', placeholder: 'https://fal.run 或兼容生图地址' },
-      { id: 'custom', label: '自定义兼容', placeholder: '填写兼容生图接口地址' }
+      { id: 'flux', label: 'Flux / Fal', placeholder: 'https://fal.run' },
+      { id: 'custom', label: '自定义兼容', placeholder: '输入兼容生图接口地址' }
     ],
     translate: [
-      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1 或反代地址' },
+      { id: 'openai', label: 'OpenAI', placeholder: 'https://api.openai.com/v1' },
       { id: 'google', label: 'Google', placeholder: 'https://generativelanguage.googleapis.com' },
-      { id: 'anthropic', label: 'Anthropic', placeholder: 'https://api.anthropic.com 或反代地址' },
-      { id: 'custom', label: '自定义兼容', placeholder: '填写兼容翻译接口地址' }
+      { id: 'anthropic', label: 'Anthropic', placeholder: 'https://api.anthropic.com' },
+      { id: 'custom', label: '自定义兼容', placeholder: '输入兼容翻译接口地址' }
     ]
   };
 
@@ -124,9 +124,7 @@
     return out;
   }
 
-  function saveAllConfigs(cfg) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-  }
+  function saveAllConfigs(cfg) { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); }
 
   function loadModPresets() {
     try {
@@ -138,9 +136,7 @@
     }
   }
 
-  function saveModPresets(obj) {
-    localStorage.setItem(MOD_PRESETS_KEY, JSON.stringify(obj));
-  }
+  function saveModPresets(obj) { localStorage.setItem(MOD_PRESETS_KEY, JSON.stringify(obj)); }
 
   function loadBundlePresets() {
     var arr = [];
@@ -153,7 +149,7 @@
         var oldArr = JSON.parse(localStorage.getItem(OLD_LLM_PRESETS_KEY) || '[]');
         if (Array.isArray(oldArr) && oldArr.length) {
           arr = oldArr.map(function (o) {
-            return { id: o.id || ('b_' + Date.now()), name: o.name || '已保存配置', modules: { llm: normalizeModuleData('llm', o) } };
+            return { id: o.id || ('b_' + Date.now()), name: o.name || '默认方案', modules: { llm: normalizeModuleData('llm', o) } };
           });
           localStorage.setItem(PRESETS_KEY, JSON.stringify(arr));
         }
@@ -162,9 +158,7 @@
     return arr;
   }
 
-  function saveBundlePresets(list) {
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
-  }
+  function saveBundlePresets(list) { localStorage.setItem(PRESETS_KEY, JSON.stringify(list)); }
 
   function loadLogs() {
     try {
@@ -178,61 +172,61 @@
     var src = String(source || '');
     if (msg.indexOf('401') !== -1 || msg.indexOf('unauthorized') !== -1 || msg.indexOf('invalid api key') !== -1 || msg.indexOf('incorrect api key') !== -1) {
       return {
-        plain: '钥匙（API Key）无效、过期，或填写格式有误。',
-        howTo: '点开 Key 右侧眼睛检查是否有换行或错位，或去中转站后台重新复制/生成新 Key 粘贴后点保存。'
+        plain: 'API Key 无效、已过期或格式有误。',
+        howTo: '核对 Key 是否包含多余字符，或前往服务商后台重新生成并保存。'
       };
     }
     if (msg.indexOf('403') !== -1 || msg.indexOf('forbidden') !== -1 || msg.indexOf('quota') !== -1 || msg.indexOf('insufficient') !== -1) {
       return {
-        plain: '账号余额不足、当前 Key 没有该模型权限，或请求被服务器风控拦住了。',
-        howTo: '登录中转站查一下剩余额度、确认 Key 勾选了对应分组权限，或换个备用方案再试。'
+        plain: '账户额度不足、无当前模型权限，或请求被安全策略拦截。',
+        howTo: '检查账户余额与密钥权限分组，或切换至其他备用方案。'
       };
     }
     if (msg.indexOf('404') !== -1 || msg.indexOf('not found') !== -1) {
       if (src.indexOf('额度') !== -1) {
         return {
-          plain: '该站点没有开放接口查余额，属于正常现象。',
-          howTo: '直接打开你的中转站网页后台查看剩余额度就行，不影响正常使用。'
+          plain: '当前服务商未开放 API 余额查询接口。',
+          howTo: '请直接登录服务商网页端查看剩余额度，不影响正常调用。'
         };
       }
       if (src.indexOf('拉取') !== -1 || src.indexOf('测试') !== -1) {
         return {
-          plain: '找不到这个接口路径，或该中转站屏蔽了 /models 模型列表查询。',
-          howTo: '核对地址是否漏写或多写了 /v1；若确定地址没错，可以直接手动填写模型名并「保存配置」，去聊天里直接验证。'
+          plain: '请求路径不存在，或服务商屏蔽了 /models 列表接口。',
+          howTo: '核对地址结尾是否重复或遗漏 /v1；若地址无误，可直接手动填写模型名称并保存。'
         };
       }
       return {
-        plain: '接口路径不对，或填写的模型名称不存在。',
-        howTo: '检查地址结尾（例如多填或漏填了 /v1）以及模型名拼写是否与中转站一致。'
+        plain: '接口路径有误，或目标模型名称不存在。',
+        howTo: '检查接口地址格式及模型名称拼写。'
       };
     }
     if (msg.indexOf('429') !== -1 || msg.indexOf('rate limit') !== -1) {
       return {
-        plain: '请求太频繁，或者当前并发/额度达到上限被限流了。',
-        howTo: '等几秒再发送，或者在下方开启「副 API」并打开「失败自动重试」。'
+        plain: '请求频率过高或已达到并发上限。',
+        howTo: '请稍后重试，或开启副 API 与失败自动重试功能。'
       };
     }
     if (msg.indexOf('500') !== -1 || msg.indexOf('502') !== -1 || msg.indexOf('503') !== -1 || msg.indexOf('504') !== -1) {
       return {
-        plain: '中转站或上游官网服务器临时过载/抽风了，不是你填错。',
-        howTo: '稍等几十秒重试一次，或者切换另一条路线 / 备用方案。'
+        plain: '上游服务端临时异常或负载过高。',
+        howTo: '请稍后重试，或切换至备用接口方案。'
       };
     }
     if (msg.indexOf('failed to fetch') !== -1 || msg.indexOf('load failed') !== -1 || msg.indexOf('networkerror') !== -1) {
       return {
-        plain: '浏览器连不上这个地址，或者中转站没开跨域（CORS）允许网页直接访问。',
-        howTo: '检查网络开关、确认地址以 https:// 开头且没有错字；若网址能打开仍报此错，需联系站长开启跨域支持。'
+        plain: '网络连接失败，或目标接口未开启浏览器跨域（CORS）支持。',
+        howTo: '确认当前网络与代理节点可用、地址以 https:// 开头；若接口未放行跨域或启用了人机验证，浏览器端无法直接访问。'
       };
     }
     if (msg.indexOf('abort') !== -1 || msg.indexOf('timeout') !== -1 || msg.indexOf('超时') !== -1) {
       return {
-        plain: '请求超过 15 秒没有收到回复，连接超时了。',
-        howTo: '当前节点或反代线路较卡，建议重试一次或换一个响应更快的接口。'
+        plain: '请求超过 15 秒未收到响应，连接已超时。',
+        howTo: '当前线路响应较慢，建议重试或更换稳定节点。'
       };
     }
     return {
-      plain: '接口返回了未预期的错误，具体看上方原报错内容。',
-      howTo: '先检查地址、Key 和模型名是否正确；点右上角「复制」发给水小八帮你一起排查。'
+      plain: '接口返回异常，详情请参考上方原始错误。',
+      howTo: '请核对接口地址、Key 与模型名称配置是否正确。'
     };
   }
 
@@ -297,7 +291,7 @@
           .then(function (r) { return r.json(); })
           .then(function (res) {
             if (res && res.responseData && res.responseData.translatedText) return res.responseData.translatedText;
-            throw new Error('免费翻译接口暂不可用');
+            throw new Error('内置翻译服务暂不可用');
           });
       });
   }
@@ -339,22 +333,24 @@
       var presets = loadBundlePresets();
       var activePreset = presets.find(function (p) { return p.id === configs._activeBundleId; });
       return {
-        text: presets.length ? ('共 ' + presets.length + ' 组' + (activePreset ? (' · 当前：' + activePreset.name) : '')) : '暂无保存组（点击展开保存整套配置）',
+        text: presets.length ? ('共 ' + presets.length + ' 组' + (activePreset ? (' · 当前：' + activePreset.name) : '')) : '暂无配置组',
         configured: presets.length > 0
       };
     }
     var c = configs[modKey];
     var prov = getProviderObj(modKey, c.primary.type);
+    var activeModP = (loadModPresets()[modKey] || []).find(function (x) { return x.id === c._activePresetId; });
+    var suffix = activeModP ? (' · ' + activeModP.name) : '';
     if (modKey === 'translate') {
       var langName = getLangLabel(c.primary.targetLang);
       if (c.primary.mode === 'free') return { text: '免费内置 · ' + langName, configured: true };
       if (c.primary.mode === 'reuse_llm') return { text: '复用语言模型 · ' + langName, configured: true };
-      if (c.primary.url || c.primary.key) return { text: prov.label + ' · ' + langName, configured: true };
-      return { text: '自定义接口（未填地址）', configured: true };
+      if (c.primary.url || c.primary.key) return { text: prov.label + ' · ' + langName + suffix, configured: true };
+      return { text: '自定义接口（未配置）', configured: true };
     }
     if (c.primary.url || c.primary.key) {
       return {
-        text: prov.label + (c.primary.model ? ' · ' + c.primary.model : '') + (c.backupEnabled ? ' · 已开副API' : ''),
+        text: prov.label + (c.primary.model ? ' · ' + c.primary.model : '') + (c.backupEnabled ? ' · 已启用副 API' : '') + suffix,
         configured: true
       };
     }
@@ -365,7 +361,7 @@
     var list = loadModPresets()[modKey] || [];
     var activeId = configs[modKey] && configs[modKey]._activePresetId;
     var rowsHtml = !list.length
-      ? '<div class="api-switch-sub">填好上面参数后可在此单独保存多个常用方案，互不影响。</div>'
+      ? '<div class="api-switch-sub">可在此保存多个独立方案，随时切换。</div>'
       : '<div class="api-preset-list">' + list.map(function (p) {
           var isAct = activeId === p.id;
           var prov = getProviderObj(modKey, p.data && p.data.primary && p.data.primary.type);
@@ -384,14 +380,14 @@
 
     return (
       '<div class="api-mod-presets">' +
-        '<div class="api-mod-presets-head"><span>本模块常用方案（' + list.length + '）</span></div>' +
+        '<div class="api-mod-presets-head"><span>已存方案（' + list.length + '）</span></div>' +
+        rowsHtml +
         '<div class="api-preset-save-row">' +
           '<div class="api-input-box" style="flex:1;padding:8px 11px;">' +
-            '<input type="text" class="api-input" id="apiModPresetName_' + modKey + '" ' + INP_ATTRS + ' placeholder="方案名称（留空自动命名）">' +
+            '<input type="text" class="api-input" id="apiModPresetName_' + modKey + '" ' + INP_ATTRS + ' placeholder="输入方案名称">' +
           '</div>' +
-          '<div class="api-mini-action api-pressable" data-add-mod-preset="' + modKey + '" style="padding:9px 13px;border-radius:12px;">另存方案</div>' +
+          '<div class="api-mini-action api-pressable" data-add-mod-preset="' + modKey + '">保存方案</div>' +
         '</div>' +
-        rowsHtml +
       '</div>'
     );
   }
@@ -399,7 +395,7 @@
   function buildPresetsBodyHtml() {
     var presets = loadBundlePresets();
     var listHtml = !presets.length
-      ? '<div class="api-switch-sub" style="padding:4px 0;">填好上面的语言、语音或生图模型后，在这里起个名字就能打包存成一整组。</div>'
+      ? '<div class="api-switch-sub" style="padding:4px 0;">可将当前已配置的语言、语音、生图与翻译模块打包保存为一组。</div>'
       : '<div class="api-preset-list">' + presets.map(function (p) {
           var isAct = configs._activeBundleId === p.id;
           var mods = p.modules || {};
@@ -424,11 +420,11 @@
         }).join('') + '</div>';
 
     return (
-      '<div class="api-preset-save-row" style="padding-top:10px;">' +
+      '<div class="api-preset-save-row">' +
         '<div class="api-input-box" style="flex:1;">' +
           '<input type="text" class="api-input" id="apiBundleName" ' + INP_ATTRS + ' placeholder="输入配置组名称">' +
         '</div>' +
-        '<div class="api-mini-action api-pressable" id="apiSavePresetBtn" style="padding:10px 14px;border-radius:14px;">保存当前</div>' +
+        '<div class="api-mini-action api-pressable" id="apiSavePresetBtn">保存当前</div>' +
       '</div>' +
       listHtml +
       '<div class="api-test-msg" id="api_msg_presets"></div>'
@@ -454,7 +450,7 @@
       }
     }
     var filtered = filter === '全部' ? list : list.filter(function (id) { return new RegExp(filter, 'i').test(id); });
-    var opts = '<option value="">选择已拉取模型（' + filtered.length + ' 个）</option>' +
+    var opts = '<option value="">选择模型（' + filtered.length + ' 项）</option>' +
       filtered.map(function (id) {
         return '<option value="' + escapeHtml(id) + '"' + (currentModel === id ? ' selected' : '') + '>' + escapeHtml(id) + '</option>';
       }).join('');
@@ -472,10 +468,10 @@
       '<div class="api-slot-box">' +
         '<div><div class="api-field-label">1. 类型</div><div class="api-seg">' + segHtml + '</div></div>' +
         '<div><div class="api-field-label">2. 地址</div><div class="api-input-box"><input type="url" class="api-input" id="api_' + modKey + '_' + prefix + '_url" ' + INP_ATTRS + ' value="' + escapeHtml(slot.url) + '" placeholder="' + escapeHtml(prov.placeholder) + '"></div></div>' +
-        '<div><div class="api-field-label">3. Key</div><div class="api-input-box"><input type="password" class="api-input" id="api_' + modKey + '_' + prefix + '_key" ' + INP_ATTRS + ' value="' + escapeHtml(slot.key) + '" placeholder="粘贴 API Key"><div class="api-eye-btn api-icon-btn" data-eye="api_' + modKey + '_' + prefix + '_key">' + SVG_EYE + '</div></div></div>';
+        '<div><div class="api-field-label">3. Key</div><div class="api-input-box"><input type="password" class="api-input" id="api_' + modKey + '_' + prefix + '_key" ' + INP_ATTRS + ' value="' + escapeHtml(slot.key) + '" placeholder="输入 API Key"><div class="api-eye-btn api-icon-btn" data-eye="api_' + modKey + '_' + prefix + '_key">' + SVG_EYE + '</div></div></div>';
 
     if (modKey === 'voice') {
-      var voicePlaceholder = slot.type === 'fishaudio' ? '输入 reference_id' : '输入 voice_id（如 English_expressive_narrator）';
+      var voicePlaceholder = slot.type === 'fishaudio' ? '输入 reference_id' : '输入 voice_id';
       var modelPlaceholder = slot.type === 'minimax' ? 'speech-02-hd / speech-02-turbo' : (slot.type === 'elevenlabs' ? 'eleven_v4 / eleven_multilingual_v2' : (slot.type === 'fishaudio' ? 's2 / s1' : 'tts-1'));
       var speedHtml = VOICE_SPEEDS.map(function (sp) {
         return '<div class="api-seg-btn api-pressable' + (slot.speed === sp ? ' active' : '') + '" data-pick-prop="' + modKey + '" data-slot="' + prefix + '" data-prop="speed" data-val="' + sp + '">' + sp + 'x</div>';
@@ -485,7 +481,7 @@
         '<div><div class="api-field-label">5. 语音模型</div><div class="api-input-box"><input type="text" class="api-input" id="api_' + modKey + '_' + prefix + '_model" ' + INP_ATTRS + ' value="' + escapeHtml(slot.model) + '" placeholder="' + modelPlaceholder + '"></div></div>' +
         '<div><div class="api-field-label">6. 语速</div><div class="api-seg">' + speedHtml + '</div></div>';
       if (slot.type === 'minimax') {
-        html += '<div><div class="api-field-label">7. Group ID（MiniMax 选填）</div><div class="api-input-box"><input type="text" class="api-input" id="api_' + modKey + '_' + prefix + '_groupId" ' + INP_ATTRS + ' value="' + escapeHtml(slot.groupId) + '" placeholder="如接口需要则填写 Group ID"></div></div>';
+        html += '<div><div class="api-field-label">7. Group ID（选填）</div><div class="api-input-box"><input type="text" class="api-input" id="api_' + modKey + '_' + prefix + '_groupId" ' + INP_ATTRS + ' value="' + escapeHtml(slot.groupId) + '" placeholder="输入 Group ID"></div></div>';
       }
     } else {
       var canPull = modKey === 'llm' || modKey === 'translate' || modKey === 'image';
@@ -494,7 +490,7 @@
         '<div>' +
           '<div class="api-field-label">4. 模型</div>' +
           '<div class="api-input-box">' +
-            '<input type="text" class="api-input" id="api_' + modKey + '_' + prefix + '_model" ' + INP_ATTRS + ' value="' + escapeHtml(slot.model) + '" placeholder="手动填写或点右侧拉取">' +
+            '<input type="text" class="api-input" id="api_' + modKey + '_' + prefix + '_model" ' + INP_ATTRS + ' value="' + escapeHtml(slot.model) + '" placeholder="输入模型名称或点击拉取">' +
             (canPull ? '<div class="api-mini-action api-pressable" data-pull="' + modKey + '" data-slot="' + prefix + '">拉取</div>' : '') +
           '</div>' +
           '<div class="api-model-chips' + (pulledHtml ? ' show' : '') + '" id="api_' + modKey + '_' + prefix + '_chips">' + pulledHtml + '</div>' +
@@ -519,19 +515,20 @@
       return '<option value="' + lg.code + '"' + (getLangCode(slot.targetLang) === lg.code ? ' selected' : '') + '>' + lg.label + '</option>';
     }).join('');
 
-    var html =
+    var html = slot.mode === 'custom' ? buildModPresetsHtml('translate') : '';
+    html +=
       '<div class="api-slot-box">' +
         '<div><div class="api-field-label">1. 翻译方式</div><div class="api-seg">' + modeHtml + '</div></div>' +
         '<div><div class="api-field-label">2. 目标语言（自动识别源语言）</div><div class="api-input-box"><select class="api-select" id="apiTranslateLangSelect">' + langOptions + '</select></div></div>';
 
     if (slot.mode === 'free') {
       html +=
-        '<div class="api-switch-row"><div><div class="api-switch-text">已内置免费翻译引擎</div><div class="api-switch-sub">无需填写 Key，任意语言均可互译</div></div></div>' +
-        '<div><div class="api-field-label">试翻一句</div><div class="api-input-box"><input type="text" class="api-input" id="apiTranslateSampleInput" ' + INP_ATTRS + ' placeholder="输入任意外语或中文试试翻译"></div></div>';
+        '<div class="api-switch-row"><div><div class="api-switch-text">内置翻译引擎</div><div class="api-switch-sub">免密钥支持多语种互译</div></div></div>' +
+        '<div><div class="api-field-label">翻译测试</div><div class="api-input-box"><input type="text" class="api-input" id="apiTranslateSampleInput" ' + INP_ATTRS + ' placeholder="输入测试文本"></div></div>';
     } else if (slot.mode === 'reuse_llm') {
       var llmCfg = configs.llm && configs.llm.primary;
-      var llmTip = (llmCfg && llmCfg.url) ? ('当前将复用：' + getProviderObj('llm', llmCfg.type).label + (llmCfg.model ? ' · ' + llmCfg.model : '')) : '请先在上方「语言模型 LLM」填写地址与 Key';
-      html += '<div class="api-switch-row"><div><div class="api-switch-text">自动复用语言模型配置</div><div class="api-switch-sub">' + escapeHtml(llmTip) + '</div></div></div>';
+      var llmTip = (llmCfg && llmCfg.url) ? ('当前复用：' + getProviderObj('llm', llmCfg.type).label + (llmCfg.model ? ' · ' + llmCfg.model : '')) : '请先完成语言模型（LLM）配置';
+      html += '<div class="api-switch-row"><div><div class="api-switch-text">复用语言模型配置</div><div class="api-switch-sub">' + escapeHtml(llmTip) + '</div></div></div>';
     } else {
       html += buildSlotFields('translate', 'primary', slot);
     }
@@ -539,9 +536,8 @@
 
     if (slot.mode === 'custom') {
       html +=
-        '<div class="api-switch-row"><div><div class="api-switch-text">副 API</div><div class="api-switch-sub">开启后展开备用接口</div></div><div class="api-switch' + (c.backupEnabled ? ' on' : '') + '" data-toggle-backup="translate"><div class="api-switch-thumb"></div></div></div>' +
-        '<div class="api-sub-section' + (c.backupEnabled ? ' open' : '') + '"><div class="api-sub-badge">副 API 配置</div>' + buildSlotFields('translate', 'backup', c.backup) + '</div>' +
-        buildModPresetsHtml('translate');
+        '<div class="api-switch-row"><div><div class="api-switch-text">副 API</div><div class="api-switch-sub">开启后配置备用接口</div></div><div class="api-switch' + (c.backupEnabled ? ' on' : '') + '" data-toggle-backup="translate"><div class="api-switch-thumb"></div></div></div>' +
+        '<div class="api-sub-section' + (c.backupEnabled ? ' open' : '') + '"><div class="api-sub-badge">副 API 配置</div>' + buildSlotFields('translate', 'backup', c.backup) + '</div>';
     }
     return html;
   }
@@ -560,17 +556,17 @@
           '<div class="api-switch-row" style="flex-direction:column;align-items:stretch;gap:8px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;"><div class="api-switch-text">温度（Temperature）</div><div class="api-switch-text" id="apiLlmTempVal">' + tempVal + '</div></div>' +
             '<input type="range" class="api-range" id="apiLlmTempRange" min="0" max="2" step="0.1" value="' + tempVal + '">' +
-            '<div class="api-switch-sub" style="margin-top:0;">越低越严谨，越高越有想象力（推荐 0.7 ~ 1.0）</div>' +
+            '<div class="api-switch-sub" style="margin-top:0;">数值越低输出越稳定，越高越具发散性（推荐 0.7 – 1.0）</div>' +
           '</div>' +
-          '<div class="api-switch-row"><div><div class="api-switch-text">流式输出</div><div class="api-switch-sub">开启后回复实时逐字显示</div></div><div class="api-switch' + (c.stream ? ' on' : '') + '" data-toggle-stream="llm"><div class="api-switch-thumb"></div></div></div>';
+          '<div class="api-switch-row"><div><div class="api-switch-text">流式输出</div><div class="api-switch-sub">开启后回复内容实时逐字显示</div></div><div class="api-switch' + (c.stream ? ' on' : '') + '" data-toggle-stream="llm"><div class="api-switch-thumb"></div></div></div>';
       }
       bodyInner =
+        buildModPresetsHtml(modKey) +
         buildSlotFields(modKey, 'primary', c.primary) +
         llmExtra +
-        '<div class="api-switch-row"><div><div class="api-switch-text">副 API</div><div class="api-switch-sub">开启后展开备用接口</div></div><div class="api-switch' + (c.backupEnabled ? ' on' : '') + '" data-toggle-backup="' + modKey + '"><div class="api-switch-thumb"></div></div></div>' +
+        '<div class="api-switch-row"><div><div class="api-switch-text">副 API</div><div class="api-switch-sub">开启后配置备用接口</div></div><div class="api-switch' + (c.backupEnabled ? ' on' : '') + '" data-toggle-backup="' + modKey + '"><div class="api-switch-thumb"></div></div></div>' +
         '<div class="api-sub-section' + (c.backupEnabled ? ' open' : '') + '"><div class="api-sub-badge">副 API 配置</div>' + buildSlotFields(modKey, 'backup', c.backup) + '</div>' +
-        '<div class="api-switch-row"><div><div class="api-switch-text">失败自动重试</div><div class="api-switch-sub">主接口报错时仅重试 1 次（有副 API 优先切副 API）</div></div><div class="api-switch' + (c.autoRetry ? ' on' : '') + '" data-toggle-retry="' + modKey + '"><div class="api-switch-thumb"></div></div></div>' +
-        buildModPresetsHtml(modKey);
+        '<div class="api-switch-row"><div><div class="api-switch-text">失败自动重试</div><div class="api-switch-sub">主接口异常时自动重试 1 次（已开启副 API 则优先切换）</div></div><div class="api-switch' + (c.autoRetry ? ' on' : '') + '" data-toggle-retry="' + modKey + '"><div class="api-switch-thumb"></div></div></div>';
     }
     var testLabel = (modKey === 'translate' && c.primary.mode === 'free') ? '测试翻译' : '测试连接';
     var showQuota = modKey === 'llm' || modKey === 'voice' || modKey === 'image';
@@ -599,9 +595,7 @@
     });
   }
 
-  function syncAllOpenInputs() {
-    MODULES.forEach(function (m) { syncInputsToState(m.key); });
-  }
+  function syncAllOpenInputs() { MODULES.forEach(function (m) { syncInputsToState(m.key); }); }
 
   function updateCardSummary(modKey) {
     var card = root.querySelector('.api-card[data-card="' + modKey + '"]');
@@ -628,7 +622,7 @@
     if (!container) return;
     var logs = loadLogs();
     if (!logs.length) {
-      container.innerHTML = '<div class="api-log-empty-card">暂无调用记录（最近 30 条真实请求与报错分析会显示在这里）</div>';
+      container.innerHTML = '<div class="api-log-empty-card">暂无调用记录（保留最近 30 条请求与异常分析）</div>';
       return;
     }
     container.innerHTML = logs.map(function (l, idx) {
@@ -641,9 +635,9 @@
             '<div class="api-log-right"><span class="api-log-time">' + escapeHtml(l.time) + '</span><div class="api-log-copy api-pressable" data-copy-log="' + idx + '">' + SVG_COPY + '<span>复制</span></div></div>' +
           '</div>' +
           (l.source ? '<div class="api-log-source">来源：' + escapeHtml(l.source) + '</div>' : '') +
-          '<div class="api-log-raw">' + (l.ok ? escapeHtml(l.raw) : ('<b>原报错：</b>' + escapeHtml(l.raw))) + '</div>' +
-          (plain ? '<div class="api-log-row"><span class="api-log-tag">大白话：</span>' + escapeHtml(plain) + '</div>' : '') +
-          (howTo ? '<div class="api-log-row"><span class="api-log-tag">怎么办：</span>' + escapeHtml(howTo) + '</div>' : '') +
+          '<div class="api-log-raw">' + (l.ok ? escapeHtml(l.raw) : ('<b>原始错误：</b>' + escapeHtml(l.raw))) + '</div>' +
+          (plain ? '<div class="api-log-row"><span class="api-log-tag">原因说明：</span>' + escapeHtml(plain) + '</div>' : '') +
+          (howTo ? '<div class="api-log-row"><span class="api-log-tag">处理建议：</span>' + escapeHtml(howTo) + '</div>' : '') +
         '</div>'
       );
     }).join('');
@@ -688,7 +682,7 @@
       '<div class="api-header">' +
         '<div class="api-header-left">' +
           '<div class="app-back api-icon-btn" data-close-app><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg></div>' +
-          '<div class="api-header-title" id="apiHeaderTitle">API配置</div>' +
+          '<div class="api-header-title" id="apiHeaderTitle">API 配置</div>' +
         '</div>' +
         '<div class="api-clear-top api-pressable" id="apiClearLogsBtn">清空</div>' +
       '</div>' +
@@ -696,7 +690,7 @@
         '<div class="api-panel active" id="apiPanelConfig"><div class="api-list" id="apiAccordionList"></div></div>' +
         '<div class="api-panel" id="apiPanelLogs"><div class="api-logs-page" id="apiLogsPageList"></div></div>' +
       '</div>' +
-      '<div class="api-bottom-bar" id="apiBottomBar">' +
+      '<div class="lg-bottom-bar api-bottom-bar" id="apiBottomBar">' +
         '<div class="api-tab-indicator"></div>' +
         '<div class="api-tab active api-pressable" data-api-tab="config">' + SVG_KEY + '<span>配置</span></div>' +
         '<div class="api-tab api-pressable" data-api-tab="logs">' + SVG_NOTE + '<span>日志</span></div>' +
@@ -704,19 +698,15 @@
     '</div>';
   renderConfigList();
 
-  /* 键盘与可视区高度同步（弹键盘自动隐藏底栏） */
   var shellEl = document.getElementById('apiShell');
   function syncApiViewport() {
-    if (!root.classList.contains('active')) return;
-    if (!window.visualViewport) return;
+    if (!root.classList.contains('active') || !window.visualViewport) return;
     var vv = window.visualViewport;
     var kbOpen = (window.innerHeight - vv.height) > 120;
     shellEl.classList.toggle('api-kb-open', kbOpen);
     shellEl.style.height = kbOpen ? (vv.height + 'px') : '';
   }
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncApiViewport);
-  }
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncApiViewport);
   root.addEventListener('focusout', function () {
     setTimeout(function () {
       var ae = document.activeElement;
@@ -755,7 +745,7 @@
       endpoint = base + '/models';
       if (slot.key) headers['Authorization'] = 'Bearer ' + slot.key;
     }
-    return { base: base, endpoint: endpoint, headers: headers };
+    return { base: base, endpoint: endpoint, safeEndpoint: endpoint.split('?')[0], headers: headers };
   }
 
   function readHttpError(r) {
@@ -774,11 +764,11 @@
 
     if (!req.base) {
       msgEl.className = 'api-test-msg show err';
-      msgEl.textContent = '请先填写地址再拉取模型';
+      msgEl.textContent = '请先填写接口地址';
       return;
     }
     msgEl.className = 'api-test-msg show';
-    msgEl.textContent = '正在拉取模型列表（0 扣费）...';
+    msgEl.textContent = '正在获取模型列表…';
 
     fetchWithTimeout(req.endpoint, { headers: req.headers }, 15000)
       .then(function (r) {
@@ -789,19 +779,20 @@
         var list = [];
         if (Array.isArray(data.data)) list = data.data.map(function (x) { return x.id; }).filter(Boolean);
         else if (Array.isArray(data.models)) list = data.models.map(function (x) { return (x.name || '').replace(/^models\//, ''); }).filter(Boolean);
-        if (!list.length) throw new Error('接口未返回可用模型列表');
+        if (!list.length) throw new Error('未返回可用模型列表');
 
         pulledModelsCache[modKey + '_' + prefix] = { list: list, filter: '全部' };
         chipsEl.innerHTML = renderPulledModelPickerHtml(modKey, prefix, slot.model);
         chipsEl.classList.add('show');
         msgEl.className = 'api-test-msg show ok';
-        msgEl.textContent = '已拉取 ' + list.length + ' 个模型，点下方菜单直接选';
+        msgEl.textContent = '已获取 ' + list.length + ' 个模型，请在下方列表选择';
       })
       .catch(function (err) {
-        var diag = analyzeErrorDetail(err.message, '拉取模型列表');
+        var src = '拉取模型列表（' + req.safeEndpoint + '）';
+        var diag = analyzeErrorDetail(err.message, src);
         msgEl.className = 'api-test-msg show err';
-        msgEl.textContent = '拉取失败：' + diag.plain;
-        appendLog({ module: modKey.toUpperCase(), source: '拉取模型列表', ok: false, rawError: err.message });
+        msgEl.textContent = '获取失败：' + diag.plain;
+        appendLog({ module: modKey.toUpperCase(), source: src, ok: false, rawError: err.message });
       });
   }
 
@@ -813,12 +804,12 @@
     var rawUrl = (slot.url || '').trim().replace(/\/+$/, '');
     if (!rawUrl || !slot.key) {
       msgEl.className = 'api-test-msg show err';
-      msgEl.textContent = '请先填写地址和 Key 再查额度';
+      msgEl.textContent = '请先填写接口地址与 Key';
       return;
     }
     var rootUrl = rawUrl.replace(/\/v\d+$/i, '');
     msgEl.className = 'api-test-msg show';
-    msgEl.textContent = '正在查询剩余额度...';
+    msgEl.textContent = '正在查询账户额度…';
 
     var headers = { 'Authorization': 'Bearer ' + slot.key };
     var now = new Date();
@@ -838,17 +829,17 @@
           .then(function (uData) {
             var used = Number(uData.total_usage || 0) / 100;
             var txt = total >= 100000
-              ? ('总额度：无限 / 按量 · 已用：$' + used.toFixed(2))
+              ? ('总额度：按量计费 · 已用 $' + used.toFixed(2))
               : ('总额 $' + total.toFixed(2) + ' · 已用 $' + used.toFixed(2) + ' · 剩余 $' + Math.max(0, total - used).toFixed(2));
             msgEl.className = 'api-test-msg show ok';
             msgEl.textContent = txt;
-            appendLog({ module: mod.tag, source: '查询剩余额度', ok: true, rawError: txt });
+            appendLog({ module: mod.tag, source: '余额查询', ok: true, rawError: txt });
           });
       })
       .catch(function (err) {
         msgEl.className = 'api-test-msg show err';
-        msgEl.textContent = '该站点未开放接口查余额，请到中转站后台查看';
-        appendLog({ module: mod.tag, source: '查询剩余额度', ok: false, rawError: err.message || String(err) });
+        msgEl.textContent = '当前接口未开放余额查询，请前往服务商后台查看';
+        appendLog({ module: mod.tag, source: '余额查询', ok: false, rawError: err.message || String(err) });
       });
   }
 
@@ -860,19 +851,19 @@
       var sampleInput = document.getElementById('apiTranslateSampleInput');
       var sample = (sampleInput && sampleInput.value.trim()) || (lang === 'en' ? '晚上好，小手机！' : 'Good evening, have a nice day!');
       msgEl.className = 'api-test-msg show';
-      msgEl.textContent = '正在翻译...';
+      msgEl.textContent = '正在翻译…';
       var tStart = Date.now();
       freeTranslate(sample, lang)
         .then(function (resText) {
           var txt = '译文：' + resText + '（' + (Date.now() - tStart) + 'ms）';
           msgEl.className = 'api-test-msg show ok';
           msgEl.textContent = txt;
-          appendLog({ module: 'TRANSLATE', source: '免费内置翻译测试（0 扣费）', ok: true, rawError: txt });
+          appendLog({ module: 'TRANSLATE', source: '内置翻译测试', ok: true, rawError: txt });
         })
         .catch(function (err) {
           msgEl.className = 'api-test-msg show err';
           msgEl.textContent = '翻译失败：' + err.message;
-          appendLog({ module: 'TRANSLATE', source: '免费内置翻译测试', ok: false, rawError: err.message });
+          appendLog({ module: 'TRANSLATE', source: '内置翻译测试', ok: false, rawError: err.message });
         });
       return;
     }
@@ -885,11 +876,11 @@
 
     if (!req.base || !slot.key) {
       msgEl.className = 'api-test-msg show err';
-      msgEl.textContent = '请先填写地址和 Key';
+      msgEl.textContent = '请先填写接口地址与 Key';
       return;
     }
     msgEl.className = 'api-test-msg show';
-    msgEl.textContent = '正在测试连接（仅查接口，0 扣费）...';
+    msgEl.textContent = '正在测试连接…';
     var start = Date.now();
 
     fetchWithTimeout(req.endpoint, { headers: req.headers }, 15000)
@@ -897,16 +888,16 @@
         if (!r.ok) return readHttpError(r).then(function (e) { throw new Error(e); });
         var ms = Date.now() - start;
         msgEl.className = 'api-test-msg show ok';
-        msgEl.textContent = '连接成功（' + ms + 'ms，未消耗对话额度）';
-        appendLog({ module: mod.tag, source: '测试连接（仅查 /models，0 扣费）', ok: true, rawError: '测试连通成功 · ' + prov.label + ' · ' + ms + 'ms' });
+        msgEl.textContent = '连接成功（' + ms + 'ms）';
+        appendLog({ module: mod.tag, source: '连接测试（' + req.safeEndpoint + '）', ok: true, rawError: '连接成功 · ' + prov.label + ' · ' + ms + 'ms' });
       })
       .catch(function (err) {
         var ms = Date.now() - start;
         var rawErr = err.message || String(err);
-        var src = '测试连接（仅查 /models，0 扣费）';
+        var src = '连接测试（' + req.safeEndpoint + '）';
         var diag = analyzeErrorDetail(rawErr, src);
         msgEl.className = 'api-test-msg show err';
-        msgEl.textContent = '失败（' + ms + 'ms）：' + diag.plain;
+        msgEl.textContent = '连接失败（' + ms + 'ms）：' + diag.plain;
         appendLog({ module: mod.tag, source: src, ok: false, rawError: rawErr });
       });
   }
@@ -939,9 +930,7 @@
   }, { passive: true });
   root.addEventListener('touchmove', function (e) {
     if (!pressedEl || !e.touches || !e.touches.length) return;
-    if (Math.abs(e.touches[0].clientX - pressStart.x) > 10 || Math.abs(e.touches[0].clientY - pressStart.y) > 10) {
-      clearPress(true);
-    }
+    if (Math.abs(e.touches[0].clientX - pressStart.x) > 10 || Math.abs(e.touches[0].clientY - pressStart.y) > 10) clearPress(true);
   }, { passive: true });
   root.addEventListener('touchend', function () { clearPress(false); }, { passive: true });
   root.addEventListener('touchcancel', function () { clearPress(true); }, { passive: true });
@@ -983,7 +972,7 @@
       root.querySelectorAll('.api-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
       document.getElementById('apiBottomBar').classList.toggle('is-logs', isLogs);
       shellEl.classList.toggle('is-subtab', isLogs);
-      document.getElementById('apiHeaderTitle').textContent = isLogs ? 'API调用日志' : 'API配置';
+      document.getElementById('apiHeaderTitle').textContent = isLogs ? '调用日志' : 'API 配置';
       document.getElementById('apiPanelConfig').classList.toggle('active', !isLogs);
       document.getElementById('apiPanelLogs').classList.toggle('active', isLogs);
       if (isLogs) renderLogsTab();
@@ -996,9 +985,9 @@
       if (logItem) {
         var copyTxt = '[' + logItem.module + ' · ' + (logItem.ok ? '成功' : '失败') + ' · ' + logItem.time + ']\n' +
           (logItem.source ? ('来源：' + logItem.source + '\n') : '') +
-          '原报错：' + logItem.raw +
-          (logItem.plain ? ('\n大白话：' + logItem.plain) : '') +
-          (logItem.howTo ? ('\n怎么办：' + logItem.howTo) : '');
+          '原始错误：' + logItem.raw +
+          (logItem.plain ? ('\n原因说明：' + logItem.plain) : '') +
+          (logItem.howTo ? ('\n处理建议：' + logItem.howTo) : '');
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyTxt);
         var span = copyBtn.querySelector('span');
         if (span) { span.textContent = '已复制'; setTimeout(function () { span.textContent = '复制'; }, 1200); }
@@ -1020,7 +1009,6 @@
       return;
     }
 
-    /* 单模块独立方案：另存 / 覆盖 / 启用 / 删除 */
     var addMp = e.target.closest('[data-add-mod-preset]');
     if (addMp) {
       var mk1 = addMp.getAttribute('data-add-mod-preset');
@@ -1030,12 +1018,10 @@
       var cur = configs[mk1];
       if (!cur.primary.url && !cur.primary.key) {
         var wEl = document.getElementById('api_msg_' + mk1);
-        if (wEl) { wEl.className = 'api-test-msg show err'; wEl.textContent = '请先填写地址或 Key 再保存方案'; }
+        if (wEl) { wEl.className = 'api-test-msg show err'; wEl.textContent = '请先填写接口地址或 Key'; }
         return;
       }
-      if (!pName) {
-        pName = getProviderObj(mk1, cur.primary.type).label + (cur.primary.model ? ' · ' + cur.primary.model : '');
-      }
+      if (!pName) pName = getProviderObj(mk1, cur.primary.type).label + (cur.primary.model ? ' · ' + cur.primary.model : '');
       var allMp = loadModPresets();
       var nid = 'mp_' + Date.now();
       allMp[mk1].unshift({ id: nid, name: pName, data: JSON.parse(JSON.stringify(cur)) });
@@ -1062,7 +1048,7 @@
         saveAllConfigs(configs);
         refreshCard(mk2, true);
         var uMsg = document.getElementById('api_msg_' + mk2);
-        if (uMsg) { uMsg.className = 'api-test-msg show ok'; uMsg.textContent = '已用当前配置覆盖「' + target2.name + '」'; }
+        if (uMsg) { uMsg.className = 'api-test-msg show ok'; uMsg.textContent = '已更新方案「' + target2.name + '」'; }
       }
       return;
     }
@@ -1097,7 +1083,6 @@
       return;
     }
 
-    /* 打包配置组：保存 / 更新 / 启用 / 删除 */
     var delPresetBtn = e.target.closest('[data-del-preset]');
     if (delPresetBtn) {
       e.stopPropagation();
@@ -1163,7 +1148,7 @@
       var pName = nameEl ? nameEl.value.trim() : '';
       if (!Object.keys(bundleMods).length) {
         var warnEl = document.getElementById('api_msg_presets');
-        if (warnEl) { warnEl.className = 'api-test-msg show err'; warnEl.textContent = '请先在上面至少填写一个模型的地址或 Key'; }
+        if (warnEl) { warnEl.className = 'api-test-msg show err'; warnEl.textContent = '请先至少配置一个模块的地址或 Key'; }
         return;
       }
       if (!pName) {
@@ -1276,6 +1261,22 @@
     if (saveBtn) {
       var sMk = saveBtn.getAttribute('data-save-mod');
       syncInputsToState(sMk);
+      if (sMk !== 'translate' || configs.translate.primary.mode === 'custom') {
+        var curP = configs[sMk].primary;
+        if (curP.url || curP.key) {
+          var mpAll = loadModPresets();
+          var actMp = mpAll[sMk].find(function (x) { return x.id === configs[sMk]._activePresetId; });
+          if (actMp) {
+            actMp.data = JSON.parse(JSON.stringify(configs[sMk]));
+          } else if (!mpAll[sMk].length) {
+            var autoId = 'mp_' + Date.now();
+            var autoName = getProviderObj(sMk, curP.type).label + (curP.model ? ' · ' + curP.model : '');
+            mpAll[sMk].unshift({ id: autoId, name: autoName, data: JSON.parse(JSON.stringify(configs[sMk])) });
+            configs[sMk]._activePresetId = autoId;
+          }
+          saveModPresets(mpAll);
+        }
+      }
       saveAllConfigs(configs);
       refreshCard(sMk, true);
       if (sMk === 'llm' && openCards.translate && configs.translate.primary.mode === 'reuse_llm') {
