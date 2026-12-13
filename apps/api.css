@@ -1,5 +1,5 @@
 /* =========================================================
-   API 配置 App — Monochrome Minimal + 3-State Dark + Liquid Glass
+   API 配置 App — Monochrome Minimal + 3-State Dark + .lg-bottom-bar
    ========================================================= */
 #app-api {
   background: #efefef;
@@ -203,7 +203,7 @@
 /* 原地展开面板 */
 .api-card-body {
   display: none;
-  padding: 4px 18px 18px;
+  padding: 12px 18px 18px;
   border-top: 1px solid #f0f0f2;
   flex-direction: column;
   gap: 14px;
@@ -218,7 +218,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 10px;
 }
 
 .api-field-label {
@@ -386,7 +385,7 @@
   gap: 8px;
   background: #f2f2f5;
   border-radius: 14px;
-  padding: 10px 12px;
+  padding: 9px 12px;
 }
 
 .api-input,
@@ -401,16 +400,21 @@
   color: #111111;
 }
 
+/* 方圆饱满次级按钮（拉取 / 保存方案 / 保存当前） */
 .api-mini-action {
-  padding: 6px 11px;
-  border-radius: 10px;
+  min-height: 32px;
+  padding: 6px 13px;
+  border-radius: 12px;
   background: #ffffff;
   color: #111111;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   flex-shrink: 0;
 }
 
@@ -610,7 +614,7 @@
   color: #d70015;
 }
 
-/* 第二页：最近 30 条日志（原报错 + 大白话 + 怎么办） */
+/* 第二页：最近 30 条日志 */
 .api-logs-page {
   display: flex;
   flex-direction: column;
@@ -682,6 +686,7 @@
 .api-log-source {
   font-size: calc(var(--app-font-size, 15px) - 2px);
   color: #6e6e73;
+  word-break: break-all;
 }
 
 .api-log-raw {
@@ -714,7 +719,7 @@
   font-size: calc(var(--app-font-size, 15px) - 2px);
 }
 
-/* 底部双格液态玻璃胶囊（图标 + 文字） */
+/* 底部双格液态玻璃胶囊（保留 .lg-bottom-bar 全站液态玻璃材质） */
 #app-api .api-bottom-bar {
   position: absolute;
   left: 50%;
@@ -727,11 +732,6 @@
   align-items: center;
   padding: 4px;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  border: 0.5px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .api-shell.api-kb-open .api-bottom-bar {
@@ -820,17 +820,9 @@ html[data-theme="dark"] .api-log-empty-card {
   box-shadow: none;
 }
 
-html[data-theme="dark"] .api-card-body {
-  border-top-color: rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="dark"] .api-card-sub.configured {
-  color: #aeaeb2;
-}
-
-html[data-theme="dark"] .api-card.open .api-chevron {
-  stroke: #f5f5f7;
-}
+html[data-theme="dark"] .api-card-body { border-top-color: rgba(255, 255, 255, 0.08); }
+html[data-theme="dark"] .api-card-sub.configured { color: #aeaeb2; }
+html[data-theme="dark"] .api-card.open .api-chevron { stroke: #f5f5f7; }
 
 html[data-theme="dark"] .api-mod-presets,
 html[data-theme="dark"] .api-sub-section {
@@ -851,14 +843,8 @@ html[data-theme="dark"] .api-log-copy {
 }
 
 html[data-theme="dark"] .api-input,
-html[data-theme="dark"] .api-select {
-  color: #f5f5f7;
-}
-
-html[data-theme="dark"] .api-mini-action {
-  background: #3a3a3c;
-  color: #f5f5f7;
-}
+html[data-theme="dark"] .api-select { color: #f5f5f7; }
+html[data-theme="dark"] .api-mini-action { background: #3a3a3c; color: #f5f5f7; }
 
 html[data-theme="dark"] .api-preset-row.active,
 html[data-theme="dark"] .api-seg-btn.active,
@@ -869,82 +855,23 @@ html[data-theme="dark"] .api-btn-primary {
   box-shadow: none;
 }
 
-html[data-theme="dark"] .api-preset-row.active .api-preset-meta {
-  color: rgba(17, 17, 17, 0.66);
-}
-
-html[data-theme="dark"] .api-preset-use {
-  background: #3a3a3c;
-  color: #f5f5f7;
-}
-
-html[data-theme="dark"] .api-preset-row.active .api-preset-use {
-  background: #111111;
-  color: #ffffff;
-}
-
-html[data-theme="dark"] .api-preset-row.active .api-preset-use.is-upd {
-  background: rgba(17, 17, 17, 0.14);
-  color: #111111;
-}
-
-html[data-theme="dark"] .api-preset-row:not(.active) .api-preset-use.is-upd {
-  background: rgba(255, 255, 255, 0.1);
-  color: #d1d1d6;
-}
-
-html[data-theme="dark"] .api-preset-del {
-  background: rgba(255, 255, 255, 0.1);
-  color: #aeaeb2;
-}
-
-html[data-theme="dark"] .api-preset-row.active .api-preset-del {
-  background: rgba(17, 17, 17, 0.14);
-  color: #111111;
-}
-
-html[data-theme="dark"] .api-switch {
-  background: #3a3a3c;
-}
-
-html[data-theme="dark"] .api-switch.on {
-  background: #f2f2f5;
-}
-
-html[data-theme="dark"] .api-switch.on .api-switch-thumb {
-  background: #111111;
-}
-
-html[data-theme="dark"] .api-range {
-  accent-color: #f2f2f5;
-}
-
+html[data-theme="dark"] .api-preset-row.active .api-preset-meta { color: rgba(17, 17, 17, 0.66); }
+html[data-theme="dark"] .api-preset-use { background: #3a3a3c; color: #f5f5f7; }
+html[data-theme="dark"] .api-preset-row.active .api-preset-use { background: #111111; color: #ffffff; }
+html[data-theme="dark"] .api-preset-row.active .api-preset-use.is-upd { background: rgba(17, 17, 17, 0.14); color: #111111; }
+html[data-theme="dark"] .api-preset-row:not(.active) .api-preset-use.is-upd { background: rgba(255, 255, 255, 0.1); color: #d1d1d6; }
+html[data-theme="dark"] .api-preset-del { background: rgba(255, 255, 255, 0.1); color: #aeaeb2; }
+html[data-theme="dark"] .api-preset-row.active .api-preset-del { background: rgba(17, 17, 17, 0.14); color: #111111; }
+html[data-theme="dark"] .api-switch { background: #3a3a3c; }
+html[data-theme="dark"] .api-switch.on { background: #f2f2f5; }
+html[data-theme="dark"] .api-switch.on .api-switch-thumb { background: #111111; }
+html[data-theme="dark"] .api-range { accent-color: #f2f2f5; }
 html[data-theme="dark"] .api-log-mod.err,
-html[data-theme="dark"] .api-test-msg.err {
-  color: #ff6961;
-}
-
-html[data-theme="dark"] .api-icon-btn::after {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-html[data-theme="dark"] #app-api .api-bottom-bar {
-  background: rgba(28, 28, 30, 0.76);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-html[data-theme="dark"] #app-api .api-tab-indicator {
-  background: rgba(255, 255, 255, 0.14);
-}
-
-html[data-theme="dark"] #app-api .api-tab {
-  color: #98989f;
-}
-
-html[data-theme="dark"] #app-api .api-tab.active {
-  color: #ffffff;
-}
+html[data-theme="dark"] .api-test-msg.err { color: #ff6961; }
+html[data-theme="dark"] .api-icon-btn::after { background: rgba(255, 255, 255, 0.12); }
+html[data-theme="dark"] #app-api .api-tab-indicator { background: rgba(255, 255, 255, 0.14); }
+html[data-theme="dark"] #app-api .api-tab { color: #98989f; }
+html[data-theme="dark"] #app-api .api-tab.active { color: #ffffff; }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) #app-api,
@@ -1021,12 +948,6 @@ html[data-theme="dark"] #app-api .api-tab.active {
   html:not([data-theme="light"]) .api-log-mod.err,
   html:not([data-theme="light"]) .api-test-msg.err { color: #ff6961; }
   html:not([data-theme="light"]) .api-icon-btn::after { background: rgba(255, 255, 255, 0.12); }
-
-  html:not([data-theme="light"]) #app-api .api-bottom-bar {
-    background: rgba(28, 28, 30, 0.76);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  }
   html:not([data-theme="light"]) #app-api .api-tab-indicator { background: rgba(255, 255, 255, 0.14); }
   html:not([data-theme="light"]) #app-api .api-tab { color: #98989f; }
   html:not([data-theme="light"]) #app-api .api-tab.active { color: #ffffff; }
