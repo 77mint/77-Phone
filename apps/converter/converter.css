@@ -715,7 +715,7 @@
   font-weight: 600;
 }
 
-/* 底部悬浮行（对齐音乐 App：52px 高度 + 统一贴底距离 + 左右 16px + 10px 分体间距） */
+/* 底部悬浮行（对齐音乐 App：52px 高度 + 统一贴底距离 + 左右 16px + 10px 分体间距；完全继承父级 pointer-events 防隐身遮挡桌面底栏） */
 #app-converter .cv-dock-row {
   position: absolute;
   bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
@@ -725,7 +725,6 @@
   align-items: center;
   gap: 10px;
   z-index: 30;
-  pointer-events: none;
 }
 
 #app-converter .cv-wrap.cv-kb-open .cv-dock-row {
@@ -750,7 +749,6 @@
   display: flex !important;
   align-items: center !important;
   padding: 5px !important;
-  pointer-events: auto;
   overflow: hidden;
 }
 
@@ -844,7 +842,6 @@
   padding: 0 !important;
   color: #3a3a3c;
   cursor: pointer;
-  pointer-events: auto;
   overflow: hidden;
   transition: transform 0.26s cubic-bezier(0.34, 1.48, 0.64, 1);
 }
