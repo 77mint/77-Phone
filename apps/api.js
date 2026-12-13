@@ -1,9 +1,10 @@
-/* API 配置应用 (?v=5) */
+/* API 配置应用 (?v=6) */
 (function () {
   const CFG_KEY = 'phone_api_config_v2';
   const BUNDLE_KEY = 'phone_api_bundle_presets';
   const LEGACY_BUNDLE_KEY = 'phone_api_llm_presets';
   const MOD_PRESET_KEY = 'phone_api_mod_presets_v1';
+  const ACTIVE_KEY = 'phone_api_active_presets_v1';
   const LOG_KEY = 'phone_api_logs';
   const MAX_LOGS = 30;
   const FETCH_TIMEOUT = 15000;
@@ -74,13 +75,6 @@
     tabLog: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M12 2v4"/><path d="M16 2v4"/><rect width="16" height="18" x="4" y="4" rx="2"/><path d="M8 10h6"/><path d="M8 14h8"/><path d="M8 18h5"/></svg>'
   };
 
-  let state = {
-    cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(),
-    tab: 'config', openCard: '', series: { llm: '全部', image: '全部' },
-    activeModPreset: {}, activeBundle: ''
-  };
-  let rootEl = null;
-
   function readJSON(key, fb) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fb; } catch (e) { return fb; }
   }
@@ -91,14 +85,13 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
+
   function loadCfg() {
     const saved = readJSON(CFG_KEY, {});
     const out = {};
     Object.keys(DEFAULT_CFG).forEach(k => { out[k] = Object.assign({}, DEFAULT_CFG[k], saved[k] || {}); });
     return out;
   }
-  function saveCfg() { writeJSON(CFG_KEY, state.cfg); }
-
   function extractPresetData(mod, p) {
     if (!p || typeof p !== 'object') return clone(DEFAULT_CFG[mod]);
     const src = (p.data && typeof p.data === 'object') ? p.data
@@ -108,7 +101,6 @@
     Object.keys(out).forEach(k => { if (src[k] !== undefined) out[k] = clone(src[k]); });
     return out;
   }
-
   function loadModPresets() {
     const saved = readJSON(MOD_PRESET_KEY, {});
     const res = {};
@@ -123,19 +115,33 @@
     });
     return res;
   }
-  function saveModPresets() { writeJSON(MOD_PRESET_KEY, state.modPresets); }
-
   function loadBundles() {
     const cur = readJSON(BUNDLE_KEY, null);
     if (Array.isArray(cur)) return cur;
     const legacy = readJSON(LEGACY_BUNDLE_KEY, []);
     return Array.isArray(legacy) ? legacy : [];
   }
-  function saveBundles() { writeJSON(BUNDLE_KEY, state.bundles); }
+  function loadActive() {
+    const a = readJSON(ACTIVE_KEY, {});
+    return { mod: (a && a.mod) || {}, bundle: (a && a.bundle) || '' };
+  }
   function loadLogs() {
     const arr = readJSON(LOG_KEY, []);
     return Array.isArray(arr) ? arr.slice(0, MAX_LOGS) : [];
   }
+
+  const savedActive = loadActive();
+  let state = {
+    cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(),
+    tab: 'config', openCard: '', series: { llm: '全部', image: '全部' },
+    activeModPreset: savedActive.mod, activeBundle: savedActive.bundle
+  };
+  let rootEl = null;
+
+  function saveCfg() { writeJSON(CFG_KEY, state.cfg); }
+  function saveModPresets() { writeJSON(MOD_PRESET_KEY, state.modPresets); }
+  function saveBundles() { writeJSON(BUNDLE_KEY, state.bundles); }
+  function saveActive() { writeJSON(ACTIVE_KEY, { mod: state.activeModPreset, bundle: state.activeBundle }); }
   function saveLogs() { writeJSON(LOG_KEY, state.logs.slice(0, MAX_LOGS)); }
 
   function cleanUrl(u) {
@@ -149,6 +155,10 @@
   function providerLabel(mod, id) {
     const hit = (PROVIDERS[mod] || []).find(p => p.id === id);
     return hit ? hit.label : (id || '未配置');
+  }
+  function isBuiltinUrl(mod, url) {
+    const u = cleanUrl(url);
+    return (PROVIDERS[mod] || []).some(p => p.url && cleanUrl(p.url) === u);
   }
   function nowTime() {
     const d = new Date();
@@ -267,14 +277,13 @@
     const activeId = state.activeModPreset[mod] || '';
     const rows = list.map(p => {
       const isAct = p.id === activeId;
-      return `<div class="api-preset-row${isAct ? ' active' : ''}" data-mp-id="${esc(p.id)}">
+      return `<div class="api-preset-row${isAct ? ' active' : ''}" data-act="mp-use" data-mod="${mod}" data-id="${esc(p.id)}">
         <div class="api-preset-info">
           <div class="api-preset-name">${esc(p.name)}</div>
           <div class="api-preset-meta">${esc(presetMeta(mod, p.data))}</div>
         </div>
         <div class="api-preset-btns">
-          <button type="button" class="api-preset-btn" data-act="mp-overwrite" data-mod="${mod}" data-id="${esc(p.id)}">覆盖</button>
-          <button type="button" class="api-preset-btn${isAct ? ' is-active' : ''}" data-act="mp-use" data-mod="${mod}" data-id="${esc(p.id)}">${isAct ? '已启用' : '启用'}</button>
+          <span class="api-preset-btn${isAct ? ' is-active' : ''}">${isAct ? '已启用' : '启用'}</span>
           <button type="button" class="api-icon-btn" data-act="mp-del" data-mod="${mod}" data-id="${esc(p.id)}" aria-label="删除方案">${SVG.close}</button>
         </div>
       </div>`;
@@ -362,7 +371,7 @@
     <div class="api-section">
       <div class="api-field"><span class="api-field-label">接口类型</span><div class="api-seg">${provs}</div></div>
       <div class="api-field"><span class="api-field-label">接口地址</span>
-        <div class="api-input-box"><input class="api-input" data-mod="llm" data-field="url" value="${esc(c.url)}" placeholder="https://api.openai.com/v1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" /></div>
+        <div class="api-input-box"><input class="api-input" data-mod="llm" data-field="url" value="${esc(c.url)}" placeholder="https://example.com/v1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" /></div>
       </div>
       <div class="api-field"><span class="api-field-label">API Key</span>
         <div class="api-input-box">
@@ -456,7 +465,7 @@
     <div class="api-section">
       <div class="api-field"><span class="api-field-label">接口类型</span><div class="api-seg">${provs}</div></div>
       <div class="api-field"><span class="api-field-label">接口地址</span>
-        <div class="api-input-box"><input class="api-input" data-mod="image" data-field="url" value="${esc(c.url)}" placeholder="https://api.openai.com/v1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" /></div>
+        <div class="api-input-box"><input class="api-input" data-mod="image" data-field="url" value="${esc(c.url)}" placeholder="https://example.com/v1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" /></div>
       </div>
       <div class="api-field"><span class="api-field-label">API Key</span>
         <div class="api-input-box">
@@ -526,20 +535,19 @@
     const rows = state.bundles.map(b => {
       const isAct = b.id === state.activeBundle;
       const tags = [b.llm && b.llm.model ? 'LLM' : '', b.voice && b.voice.key ? '语音' : '', b.image && b.image.key ? '生图' : ''].filter(Boolean).join(' · ') || '已打包配置';
-      return `<div class="api-preset-row${isAct ? ' active' : ''}">
+      return `<div class="api-preset-row${isAct ? ' active' : ''}" data-act="b-use" data-id="${esc(b.id)}">
         <div class="api-preset-info">
           <div class="api-preset-name">${esc(b.name)}</div>
           <div class="api-preset-meta">${esc(tags)}</div>
         </div>
         <div class="api-preset-btns">
-          <button type="button" class="api-preset-btn" data-act="b-overwrite" data-id="${esc(b.id)}">更新</button>
-          <button type="button" class="api-preset-btn${isAct ? ' is-active' : ''}" data-act="b-use" data-id="${esc(b.id)}">${isAct ? '已启用' : '启用'}</button>
+          <span class="api-preset-btn${isAct ? ' is-active' : ''}">${isAct ? '已启用' : '启用'}</span>
           <button type="button" class="api-icon-btn" data-act="b-del" data-id="${esc(b.id)}" aria-label="删除配置组">${SVG.close}</button>
         </div>
       </div>`;
     }).join('');
     return `<div class="api-section">
-      ${rows ? `<div class="api-preset-list">${rows}</div>` : '<div class="api-field-hint">可将当前语言、语音、生图配置打包为一组，便于一键切换。</div>'}
+      ${rows ? `<div class="api-preset-list">${rows}</div>` : '<div class="api-field-hint">可将当前语言、语音、生图配置打包为一组，点击即切换。</div>'}
       <div class="api-preset-save-row">
         <div class="api-input-box" style="flex:1">
           <input class="api-input" data-bundle-name placeholder="输入配置组名称" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
@@ -613,14 +621,6 @@
     if (!el) return;
     el.textContent = text;
     el.className = 'api-mp-msg show' + (isErr ? ' err' : '');
-  }
-
-  function flashButton(selector, tempText, restoreText) {
-    if (!rootEl) return;
-    const b = rootEl.querySelector(selector);
-    if (!b) return;
-    b.textContent = tempText;
-    setTimeout(() => { if (b.isConnected) b.textContent = restoreText; }, 1200);
   }
 
   function syncCardInputs(mod) {
@@ -775,7 +775,7 @@
   }
 
   function bindTouchPress(container) {
-    const sel = '.api-btn-primary,.api-btn-secondary,.api-seg-btn,.api-mini-action,.api-preset-btn,.api-preset-save-btn,.api-icon-btn,.api-clear-top,.api-copy-btn,.api-tab-btn,.api-card-head';
+    const sel = '.api-btn-primary,.api-btn-secondary,.api-seg-btn,.api-mini-action,.api-preset-row,.api-preset-save-btn,.api-icon-btn,.api-clear-top,.api-copy-btn,.api-tab-btn,.api-card-head';
     let active = null, sx = 0, sy = 0, downAt = 0;
     const clear = () => {
       if (!active) return;
@@ -851,10 +851,12 @@
       if (field === 'provider') {
         const hit = (PROVIDERS[mod] || []).find(p => p.id === val);
         if (hit && hit.url) state.cfg[mod].url = hit.url;
+        else if (val === 'custom' && isBuiltinUrl(mod, state.cfg[mod].url)) state.cfg[mod].url = '';
       }
       if (field === 'subProvider') {
         const hit = (PROVIDERS[mod] || []).find(p => p.id === val);
         if (hit && hit.url) state.cfg[mod].subUrl = hit.url;
+        else if (val === 'custom' && isBuiltinUrl(mod, state.cfg[mod].subUrl)) state.cfg[mod].subUrl = '';
       }
       saveCfg();
       renderConfigList();
@@ -892,26 +894,40 @@
     if (act === 'save') {
       syncCardInputs(mod);
       saveCfg();
+      let syncedName = '';
       const actId = state.activeModPreset[mod];
       if (actId) {
         const hit = state.modPresets[mod].find(p => p.id === actId);
-        if (hit) { hit.data = clone(state.cfg[mod]); hit.updatedAt = Date.now(); saveModPresets(); }
+        if (hit) {
+          hit.data = clone(state.cfg[mod]);
+          hit.updatedAt = Date.now();
+          syncedName = hit.name;
+          saveModPresets();
+        }
       }
       renderConfigList();
-      showMsg(mod, '配置已保存');
+      showMsg(mod, syncedName ? `配置已保存并同步至「${syncedName}」` : '配置已保存');
       return;
     }
     if (act === 'mp-save') {
       syncCardInputs(mod);
       const inp = rootEl.querySelector(`[data-mp-name="${mod}"]`);
       const name = (inp && inp.value.trim()) || `${providerLabel(mod, state.cfg[mod].provider || state.cfg[mod].mode)} ${state.modPresets[mod].length + 1}`;
-      const item = { id: 'mp_' + Date.now(), name, data: clone(state.cfg[mod]), updatedAt: Date.now() };
-      state.modPresets[mod].unshift(item);
-      state.activeModPreset[mod] = item.id;
+      const exist = state.modPresets[mod].find(p => p.name === name);
+      if (exist) {
+        exist.data = clone(state.cfg[mod]);
+        exist.updatedAt = Date.now();
+        state.activeModPreset[mod] = exist.id;
+      } else {
+        const item = { id: 'mp_' + Date.now(), name, data: clone(state.cfg[mod]), updatedAt: Date.now() };
+        state.modPresets[mod].unshift(item);
+        state.activeModPreset[mod] = item.id;
+      }
       saveCfg();
       saveModPresets();
+      saveActive();
       renderConfigList();
-      showPresetMsg(mod, `已保存方案「${name}」`);
+      showPresetMsg(mod, exist ? `已更新方案「${name}」` : `已保存方案「${name}」`);
       return;
     }
     if (act === 'mp-use') {
@@ -920,35 +936,17 @@
       state.cfg[mod] = Object.assign({}, DEFAULT_CFG[mod], extractPresetData(mod, hit));
       state.activeModPreset[mod] = hit.id;
       saveCfg();
+      saveActive();
       renderConfigList();
       showPresetMsg(mod, `已启用方案「${hit.name}」`);
       return;
     }
-    if (act === 'mp-overwrite') {
-      syncCardInputs(mod);
-      const hit = state.modPresets[mod].find(p => p.id === btn.dataset.id);
-      if (!hit) return;
-      const cur = state.cfg[mod];
-      if (mod !== 'translate' && !cur.key && !cur.model && !cur.voiceId) {
-        showPresetMsg(mod, '当前表单尚未填写密钥或模型，已取消覆盖', true);
-        return;
-      }
-      const nameInp = rootEl.querySelector(`[data-mp-name="${mod}"]`);
-      const newName = nameInp && nameInp.value.trim();
-      if (newName) hit.name = newName;
-      hit.data = clone(cur);
-      hit.updatedAt = Date.now();
-      state.activeModPreset[mod] = hit.id;
-      saveCfg();
-      saveModPresets();
-      renderConfigList();
-      showPresetMsg(mod, `已将当前配置覆盖至「${hit.name}」`);
-      flashButton(`[data-act="mp-overwrite"][data-mod="${mod}"][data-id="${hit.id}"]`, '已覆盖', '覆盖');
-      return;
-    }
     if (act === 'mp-del') {
       state.modPresets[mod] = state.modPresets[mod].filter(p => p.id !== btn.dataset.id);
-      if (state.activeModPreset[mod] === btn.dataset.id) state.activeModPreset[mod] = '';
+      if (state.activeModPreset[mod] === btn.dataset.id) {
+        state.activeModPreset[mod] = '';
+        saveActive();
+      }
       saveModPresets();
       renderConfigList();
       return;
@@ -957,25 +955,20 @@
       ['llm', 'voice', 'image'].forEach(syncCardInputs);
       const inp = rootEl.querySelector('[data-bundle-name]');
       const name = (inp && inp.value.trim()) || `配置组 ${state.bundles.length + 1}`;
-      const item = { id: 'bd_' + Date.now(), name, llm: clone(state.cfg.llm), voice: clone(state.cfg.voice), image: clone(state.cfg.image), updatedAt: Date.now() };
-      state.bundles.unshift(item);
-      state.activeBundle = item.id;
+      const exist = state.bundles.find(b => b.name === name);
+      if (exist) {
+        exist.llm = clone(state.cfg.llm); exist.voice = clone(state.cfg.voice); exist.image = clone(state.cfg.image);
+        exist.updatedAt = Date.now();
+        state.activeBundle = exist.id;
+      } else {
+        const item = { id: 'bd_' + Date.now(), name, llm: clone(state.cfg.llm), voice: clone(state.cfg.voice), image: clone(state.cfg.image), updatedAt: Date.now() };
+        state.bundles.unshift(item);
+        state.activeBundle = item.id;
+      }
       saveBundles();
+      saveActive();
       renderConfigList();
-      showPresetMsg('bundles', `已保存配置组「${name}」`);
-      return;
-    }
-    if (act === 'b-overwrite') {
-      ['llm', 'voice', 'image'].forEach(syncCardInputs);
-      const hit = state.bundles.find(b => b.id === btn.dataset.id);
-      if (!hit) return;
-      hit.llm = clone(state.cfg.llm); hit.voice = clone(state.cfg.voice); hit.image = clone(state.cfg.image);
-      hit.updatedAt = Date.now();
-      state.activeBundle = hit.id;
-      saveBundles();
-      renderConfigList();
-      showPresetMsg('bundles', `已更新配置组「${hit.name}」`);
-      flashButton(`[data-act="b-overwrite"][data-id="${hit.id}"]`, '已更新', '更新');
+      showPresetMsg('bundles', exist ? `已更新配置组「${name}」` : `已保存配置组「${name}」`);
       return;
     }
     if (act === 'b-use') {
@@ -986,13 +979,17 @@
       if (hit.image) state.cfg.image = Object.assign({}, DEFAULT_CFG.image, clone(hit.image));
       state.activeBundle = hit.id;
       saveCfg();
+      saveActive();
       renderConfigList();
       showPresetMsg('bundles', `已启用配置组「${hit.name}」`);
       return;
     }
     if (act === 'b-del') {
       state.bundles = state.bundles.filter(b => b.id !== btn.dataset.id);
-      if (state.activeBundle === btn.dataset.id) state.activeBundle = '';
+      if (state.activeBundle === btn.dataset.id) {
+        state.activeBundle = '';
+        saveActive();
+      }
       saveBundles();
       renderConfigList();
       return;
