@@ -1,4 +1,4 @@
-/* API 配置应用 - 黑白极简三态版 (?v=4) */
+/* API 配置应用 - 黑白极简三态版 (?v=5) */
 #app-api {
   --api-bg: #efefef;
   --api-card: #ffffff;
@@ -259,7 +259,7 @@ html[data-theme="dark"] #app-api {
   stroke: var(--api-text);
 }
 
-/* 卡片展开内容：去嵌套套娃，用轻分割线与留白分层 */
+/* 卡片展开内容：去套娃，轻分割线分层 */
 .api-card-body {
   display: none;
   padding: 0 18px 18px;
@@ -309,28 +309,30 @@ html[data-theme="dark"] #app-api {
   line-height: 1.4;
 }
 
-/* 已存方案（平铺轻分组，无黑套黑） */
+/* 已存方案（平铺轻分组，压过 dark.css 旧纯白覆写） */
 .api-preset-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.api-preset-row {
+#app-api .api-shell .api-preset-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: var(--api-surface-soft);
-  border: 1px solid transparent;
+  background: var(--api-surface-soft) !important;
+  color: var(--api-text) !important;
+  border: 1px solid transparent !important;
   border-radius: 14px;
   padding: 10px 12px;
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.api-preset-row.active {
-  background: var(--api-active-bg);
-  border-color: var(--api-active-border);
+#app-api .api-shell .api-preset-row.active {
+  background: var(--api-active-bg) !important;
+  color: var(--api-text) !important;
+  border-color: var(--api-active-border) !important;
 }
 
 .api-preset-info {
@@ -338,18 +340,18 @@ html[data-theme="dark"] #app-api {
   min-width: 0;
 }
 
-.api-preset-name {
+#app-api .api-shell .api-preset-name {
   font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
-  color: var(--api-text);
+  color: var(--api-text) !important;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.api-preset-meta {
+#app-api .api-shell .api-preset-meta {
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: var(--api-text-muted);
+  color: var(--api-text-muted) !important;
   margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
@@ -363,12 +365,12 @@ html[data-theme="dark"] #app-api {
   flex-shrink: 0;
 }
 
-.api-preset-btn {
+#app-api .api-shell .api-preset-btn {
   padding: 5px 10px;
   border: none;
   border-radius: 999px;
-  background: var(--api-surface);
-  color: var(--api-text);
+  background: var(--api-surface) !important;
+  color: var(--api-text) !important;
   font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 3px);
   font-weight: 600;
@@ -377,9 +379,9 @@ html[data-theme="dark"] #app-api {
   -webkit-tap-highlight-color: transparent;
 }
 
-.api-preset-btn.is-active {
-  background: var(--api-accent);
-  color: var(--api-accent-text);
+#app-api .api-shell .api-preset-btn.is-active {
+  background: var(--api-accent) !important;
+  color: var(--api-accent-text) !important;
 }
 
 .api-icon-btn {
@@ -437,6 +439,23 @@ html[data-theme="dark"] #app-api {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 顶部方案区独立轻提示 */
+.api-mp-msg {
+  display: none;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text-sec);
+  line-height: 1.4;
+  padding: 2px 2px 0;
+}
+
+.api-mp-msg.show {
+  display: block;
+}
+
+.api-mp-msg.err {
+  color: var(--api-danger);
+}
+
 /* 选项胶囊组 */
 .api-seg {
   display: flex;
@@ -444,24 +463,24 @@ html[data-theme="dark"] #app-api {
   gap: 7px;
 }
 
-.api-seg-btn {
+#app-api .api-shell .api-seg-btn {
   padding: 7px 13px;
   border: none;
   border-radius: 999px;
-  background: var(--api-surface);
+  background: var(--api-surface) !important;
   font-family: inherit;
   font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 500;
-  color: var(--api-text-sec);
+  color: var(--api-text-sec) !important;
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.api-seg-btn.active {
-  background: var(--api-accent);
-  color: var(--api-accent-text);
+#app-api .api-shell .api-seg-btn.active {
+  background: var(--api-accent) !important;
+  color: var(--api-accent-text) !important;
   font-weight: 600;
 }
 
@@ -604,7 +623,7 @@ html[data-theme="dark"] #app-api {
   cursor: pointer;
 }
 
-/* 黑白极简开关行（无套娃卡片，轻分割） */
+/* 黑白极简开关行（压过 dark.css 绿色覆写） */
 .api-switch-list {
   display: flex;
   flex-direction: column;
@@ -635,12 +654,12 @@ html[data-theme="dark"] #app-api {
   line-height: 1.35;
 }
 
-.api-switch {
+#app-api .api-shell .api-switch {
   width: 46px;
   height: 28px;
   border: none;
   border-radius: 999px;
-  background: var(--api-switch-off);
+  background: var(--api-switch-off) !important;
   padding: 2px;
   cursor: pointer;
   transition: background 0.22s ease;
@@ -650,22 +669,22 @@ html[data-theme="dark"] #app-api {
   -webkit-tap-highlight-color: transparent;
 }
 
-.api-switch.on {
-  background: var(--api-switch-on);
+#app-api .api-shell .api-switch.on {
+  background: var(--api-switch-on) !important;
 }
 
-.api-switch-thumb {
+#app-api .api-shell .api-switch-thumb {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--api-switch-thumb);
+  background: var(--api-switch-thumb) !important;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
 }
 
-.api-switch.on .api-switch-thumb {
+#app-api .api-shell .api-switch.on .api-switch-thumb {
   transform: translateX(18px);
-  background: var(--api-switch-thumb-on);
+  background: var(--api-switch-thumb-on) !important;
 }
 
 /* 副 API 折叠区 */
