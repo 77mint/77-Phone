@@ -1,4 +1,4 @@
-/* API 配置应用 (?v=4) */
+/* API 配置应用 (?v=5) */
 (function () {
   const CFG_KEY = 'phone_api_config_v2';
   const BUNDLE_KEY = 'phone_api_bundle_presets';
@@ -74,7 +74,11 @@
     tabLog: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M12 2v4"/><path d="M16 2v4"/><rect width="16" height="18" x="4" y="4" rx="2"/><path d="M8 10h6"/><path d="M8 14h8"/><path d="M8 18h5"/></svg>'
   };
 
-  let state = { cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(), tab: 'config', openCard: '', series: { llm: '全部', image: '全部' }, activeModPreset: {}, activeBundle: '' };
+  let state = {
+    cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(),
+    tab: 'config', openCard: '', series: { llm: '全部', image: '全部' },
+    activeModPreset: {}, activeBundle: ''
+  };
   let rootEl = null;
 
   function readJSON(key, fb) {
@@ -83,7 +87,7 @@
   function writeJSON(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
-  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o == null ? {} : o)); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -94,11 +98,33 @@
     return out;
   }
   function saveCfg() { writeJSON(CFG_KEY, state.cfg); }
+
+  function extractPresetData(mod, p) {
+    if (!p || typeof p !== 'object') return clone(DEFAULT_CFG[mod]);
+    const src = (p.data && typeof p.data === 'object') ? p.data
+      : (p.config && typeof p.config === 'object') ? p.config
+      : (p.cfg && typeof p.cfg === 'object') ? p.cfg : p;
+    const out = clone(DEFAULT_CFG[mod]);
+    Object.keys(out).forEach(k => { if (src[k] !== undefined) out[k] = clone(src[k]); });
+    return out;
+  }
+
   function loadModPresets() {
     const saved = readJSON(MOD_PRESET_KEY, {});
-    return { llm: saved.llm || [], voice: saved.voice || [], image: saved.image || [], translate: saved.translate || [] };
+    const res = {};
+    ['llm', 'voice', 'image', 'translate'].forEach(mod => {
+      const arr = Array.isArray(saved[mod]) ? saved[mod] : [];
+      res[mod] = arr.map((p, idx) => ({
+        id: p.id || ('mp_' + mod + '_' + idx),
+        name: p.name || ('方案 ' + (idx + 1)),
+        data: extractPresetData(mod, p),
+        updatedAt: p.updatedAt || Date.now()
+      }));
+    });
+    return res;
   }
   function saveModPresets() { writeJSON(MOD_PRESET_KEY, state.modPresets); }
+
   function loadBundles() {
     const cur = readJSON(BUNDLE_KEY, null);
     if (Array.isArray(cur)) return cur;
@@ -178,8 +204,7 @@
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
     try {
-      const res = await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal }));
-      return res;
+      return await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal }));
     } finally {
       clearTimeout(timer);
     }
@@ -263,6 +288,7 @@
         </div>
         <button type="button" class="api-preset-save-btn" data-act="mp-save" data-mod="${mod}">保存方案</button>
       </div>
+      <div class="api-mp-msg" data-mp-msg="${mod}"></div>
     </div>`;
   }
 
@@ -520,7 +546,7 @@
         </div>
         <button type="button" class="api-preset-save-btn" data-act="b-save">保存配置组</button>
       </div>
-      <div class="api-test-msg" data-msg="bundles"></div>
+      <div class="api-mp-msg" data-mp-msg="bundles"></div>
     </div>`;
   }
 
@@ -579,6 +605,22 @@
     if (!el) return;
     el.textContent = text;
     el.className = 'api-test-msg show' + (isErr ? ' err' : '');
+  }
+
+  function showPresetMsg(mod, text, isErr) {
+    if (!rootEl) return;
+    const el = rootEl.querySelector(`[data-mp-msg="${mod}"]`);
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'api-mp-msg show' + (isErr ? ' err' : '');
+  }
+
+  function flashButton(selector, tempText, restoreText) {
+    if (!rootEl) return;
+    const b = rootEl.querySelector(selector);
+    if (!b) return;
+    b.textContent = tempText;
+    setTimeout(() => { if (b.isConnected) b.textContent = restoreText; }, 1200);
   }
 
   function syncCardInputs(mod) {
@@ -869,29 +911,39 @@
       saveCfg();
       saveModPresets();
       renderConfigList();
-      showMsg(mod, `已保存方案「${name}」`);
+      showPresetMsg(mod, `已保存方案「${name}」`);
       return;
     }
     if (act === 'mp-use') {
       const hit = state.modPresets[mod].find(p => p.id === btn.dataset.id);
       if (!hit) return;
-      state.cfg[mod] = Object.assign({}, DEFAULT_CFG[mod], clone(hit.data));
+      state.cfg[mod] = Object.assign({}, DEFAULT_CFG[mod], extractPresetData(mod, hit));
       state.activeModPreset[mod] = hit.id;
       saveCfg();
       renderConfigList();
-      showMsg(mod, `已启用方案「${hit.name}」`);
+      showPresetMsg(mod, `已启用方案「${hit.name}」`);
       return;
     }
     if (act === 'mp-overwrite') {
       syncCardInputs(mod);
       const hit = state.modPresets[mod].find(p => p.id === btn.dataset.id);
       if (!hit) return;
-      hit.data = clone(state.cfg[mod]);
+      const cur = state.cfg[mod];
+      if (mod !== 'translate' && !cur.key && !cur.model && !cur.voiceId) {
+        showPresetMsg(mod, '当前表单尚未填写密钥或模型，已取消覆盖', true);
+        return;
+      }
+      const nameInp = rootEl.querySelector(`[data-mp-name="${mod}"]`);
+      const newName = nameInp && nameInp.value.trim();
+      if (newName) hit.name = newName;
+      hit.data = clone(cur);
       hit.updatedAt = Date.now();
+      state.activeModPreset[mod] = hit.id;
       saveCfg();
       saveModPresets();
       renderConfigList();
-      showMsg(mod, `已覆盖方案「${hit.name}」`);
+      showPresetMsg(mod, `已将当前配置覆盖至「${hit.name}」`);
+      flashButton(`[data-act="mp-overwrite"][data-mod="${mod}"][data-id="${hit.id}"]`, '已覆盖', '覆盖');
       return;
     }
     if (act === 'mp-del') {
@@ -910,7 +962,7 @@
       state.activeBundle = item.id;
       saveBundles();
       renderConfigList();
-      showMsg('bundles', `已保存配置组「${name}」`);
+      showPresetMsg('bundles', `已保存配置组「${name}」`);
       return;
     }
     if (act === 'b-overwrite') {
@@ -919,9 +971,11 @@
       if (!hit) return;
       hit.llm = clone(state.cfg.llm); hit.voice = clone(state.cfg.voice); hit.image = clone(state.cfg.image);
       hit.updatedAt = Date.now();
+      state.activeBundle = hit.id;
       saveBundles();
       renderConfigList();
-      showMsg('bundles', `已更新配置组「${hit.name}」`);
+      showPresetMsg('bundles', `已更新配置组「${hit.name}」`);
+      flashButton(`[data-act="b-overwrite"][data-id="${hit.id}"]`, '已更新', '更新');
       return;
     }
     if (act === 'b-use') {
@@ -933,7 +987,7 @@
       state.activeBundle = hit.id;
       saveCfg();
       renderConfigList();
-      showMsg('bundles', `已启用配置组「${hit.name}」`);
+      showPresetMsg('bundles', `已启用配置组「${hit.name}」`);
       return;
     }
     if (act === 'b-del') {
