@@ -1,7 +1,7 @@
 /* =========================================================
-   预设 App (apps/presets.css ?v=2)
+   预设 App (apps/presets.css ?v=3)
    - 与全站统一：#efefef 灰底白卡 / 三态深色 / 34px 纯白返回键 / 52px 居中双图标底栏
-   - 新增：右上角展开搜索 + 启用态标记 + 缝合条目多选弹窗 + 条目复制 + 零隐身遮挡
+   - 优化：浅灰分层文件夹（三态自适应）+ 极简小对勾圆点启用标识 + 零隐身遮挡
    ========================================================= */
 #app-presets {
   --pr-bg: #efefef;
@@ -20,6 +20,16 @@
   --pr-sw-on-thumb: #ffffff;
   --pr-pill-bg: #ffffff;
   --pr-tab-active-bg: rgba(0, 0, 0, 0.08);
+  --pr-fld-back: #c7c7cc;
+  --pr-fld-paper: #ffffff;
+  --pr-fld-top: #e2e2e7;
+  --pr-fld-bot: #d1d1d6;
+  --pr-fld-hi: rgba(255, 255, 255, 0.72);
+  --pr-fld-shadow: rgba(0, 0, 0, 0.08);
+  --pr-check-bg: #ffffff;
+  --pr-check-border: rgba(0, 0, 0, 0.08);
+  --pr-check-fg: #1c1c1e;
+  --pr-check-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
   background: var(--pr-bg);
   color: var(--pr-text);
   font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
@@ -43,6 +53,16 @@ html[data-theme="dark"] #app-presets {
   --pr-sw-on-thumb: #111111;
   --pr-pill-bg: #1c1c1e;
   --pr-tab-active-bg: rgba(255, 255, 255, 0.14);
+  --pr-fld-back: #3a3a3c;
+  --pr-fld-paper: #636366;
+  --pr-fld-top: #48484a;
+  --pr-fld-bot: #363638;
+  --pr-fld-hi: rgba(255, 255, 255, 0.14);
+  --pr-fld-shadow: rgba(0, 0, 0, 0.35);
+  --pr-check-bg: #2c2c2e;
+  --pr-check-border: rgba(255, 255, 255, 0.16);
+  --pr-check-fg: #f5f5f7;
+  --pr-check-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -63,6 +83,16 @@ html[data-theme="dark"] #app-presets {
     --pr-sw-on-thumb: #111111;
     --pr-pill-bg: #1c1c1e;
     --pr-tab-active-bg: rgba(255, 255, 255, 0.14);
+    --pr-fld-back: #3a3a3c;
+    --pr-fld-paper: #636366;
+    --pr-fld-top: #48484a;
+    --pr-fld-bot: #363638;
+    --pr-fld-hi: rgba(255, 255, 255, 0.14);
+    --pr-fld-shadow: rgba(0, 0, 0, 0.35);
+    --pr-check-bg: #2c2c2e;
+    --pr-check-border: rgba(255, 255, 255, 0.16);
+    --pr-check-fg: #f5f5f7;
+    --pr-check-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
   }
 }
 
@@ -311,7 +341,7 @@ html[data-theme="dark"] #app-presets .pr-wrap .mu-back-sm {
 .pr-empty-title { font-size: calc(var(--app-font-size, 15px) + 1px); font-weight: 600; color: var(--pr-text); margin-bottom: 6px; }
 .pr-empty-desc { font-size: calc(var(--app-font-size, 15px) - 2px); color: var(--pr-muted); line-height: 1.5; }
 
-/* 三列 iOS 文件蓝文件夹网格 */
+/* 三列浅灰文件夹网格 */
 .pr-file-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -340,21 +370,34 @@ html[data-theme="dark"] #app-presets .pr-wrap .mu-back-sm {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 4px 10px rgba(45, 145, 224, 0.16));
+  filter: drop-shadow(0 4px 10px var(--pr-fld-shadow));
 }
 
-.pr-active-badge {
+.pr-active-check {
   position: absolute;
-  top: 6px;
+  top: 8px;
   right: 2px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--pr-accent-bg);
-  color: var(--pr-accent-fg);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pr-check-bg);
+  border: 0.5px solid var(--pr-check-border);
+  box-shadow: var(--pr-check-shadow);
+  color: var(--pr-check-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pr-active-check svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .pr-folder-svg { width: 100%; height: 100%; display: block; }
@@ -400,22 +443,34 @@ html[data-theme="dark"] #app-presets .pr-wrap .mu-back-sm {
 .pr-list-row.is-pressed { background: var(--pr-press); }
 .pr-list-row.is-holding { transform: scale(0.985); background: var(--pr-press); }
 
-.pr-list-chevron { flex-shrink: 0; color: #2b92e4; display: inline-flex; align-items: center; justify-content: center; }
+.pr-list-chevron { flex-shrink: 0; color: var(--pr-muted); display: inline-flex; align-items: center; justify-content: center; }
 .pr-list-folder-wrap { flex-shrink: 0; width: 42px; height: 34px; display: flex; align-items: center; justify-content: center; }
 .pr-list-info { flex: 1; min-width: 0; }
-.pr-list-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .pr-list-name { font-size: calc(var(--app-font-size, 15px) + 0.5px); font-weight: 600; color: var(--pr-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pr-list-badge {
-  flex-shrink: 0;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--pr-accent-bg);
-  color: var(--pr-accent-fg);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
-}
 .pr-list-sub { margin-top: 2px; font-size: calc(var(--app-font-size, 15px) - 2.5px); color: var(--pr-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.pr-list-check {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pr-soft);
+  border: 0.5px solid var(--pr-check-border);
+  color: var(--pr-check-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pr-list-check svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 /* 底部悬浮双图标胶囊栏（全站统一 52px 高 + 统一贴底距离 + 2 栏居中紧凑宽度，不覆写 .lg-bottom-bar 原生玻璃） */
 #app-presets .pr-wrap .pr-bottom-bar {
