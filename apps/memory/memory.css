@@ -1,4 +1,4 @@
-/* 记忆应用样式 (?v=4) */
+/* 记忆应用样式 (?v=5) */
 #app-memory {
   --mem-bg: #efefef;
   --mem-card: #ffffff;
@@ -12,8 +12,6 @@
   --mem-accent-fg: #ffffff;
   --mem-danger: #d93829;
   --mem-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-  --mem-stage-bg: radial-gradient(circle at 50% 42%, #ffffff 0%, #f3f3f6 64%, #e9e9ee 100%);
-  --mem-pill-bg: rgba(255, 255, 255, 0.86);
   --mem-switch-off: #d1d1d6;
   --mem-switch-knob: #ffffff;
   --mem-switch-knob-on: #ffffff;
@@ -40,8 +38,6 @@ html[data-theme="dark"] #app-memory {
   --mem-accent-fg: #1c1c1e;
   --mem-danger: #ff5a4e;
   --mem-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
-  --mem-stage-bg: radial-gradient(circle at 50% 42%, #1d1d22 0%, #111114 68%, #09090b 100%);
-  --mem-pill-bg: rgba(28, 28, 30, 0.84);
   --mem-switch-off: #3a3a3c;
   --mem-switch-knob: #f5f5f7;
   --mem-switch-knob-on: #1c1c1e;
@@ -61,8 +57,6 @@ html[data-theme="dark"] #app-memory {
     --mem-accent-fg: #1c1c1e;
     --mem-danger: #ff5a4e;
     --mem-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
-    --mem-stage-bg: radial-gradient(circle at 50% 42%, #1d1d22 0%, #111114 68%, #09090b 100%);
-    --mem-pill-bg: rgba(28, 28, 30, 0.84);
     --mem-switch-off: #3a3a3c;
     --mem-switch-knob: #f5f5f7;
     --mem-switch-knob-on: #1c1c1e;
@@ -660,13 +654,30 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   font-weight: 600;
 }
 
-/* 角色详情页（上 3D 小行星 + 下列表） */
+/* ========== 角色详情页：全屏暗黑深空沉浸式 + 底部暗黑抽屉 ========== */
 #app-memory .mem-detail {
+  --mem-bg: #040406;
+  --mem-card: rgba(26, 26, 32, 0.86);
+  --mem-soft: rgba(255, 255, 255, 0.08);
+  --mem-soft-2: rgba(255, 255, 255, 0.14);
+  --mem-text: #f5f5f7;
+  --mem-sub: #a6a6ae;
+  --mem-muted: #7d7d86;
+  --mem-line: rgba(255, 255, 255, 0.11);
+  --mem-accent: #f5f5f7;
+  --mem-accent-fg: #0b0b0e;
+  --mem-danger: #ff6256;
+  --mem-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+  --mem-switch-off: rgba(255, 255, 255, 0.2);
+  --mem-switch-knob: #f5f5f7;
+  --mem-switch-knob-on: #0b0b0e;
   position: absolute;
   inset: 0;
-  background: var(--mem-bg) !important;
+  background: #040406 !important;
+  color: #f5f5f7 !important;
   display: none;
   flex-direction: column;
+  overflow: hidden;
   z-index: 30;
 }
 
@@ -674,83 +685,154 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   display: flex;
 }
 
-#app-memory .mem-detail-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 4px 16px calc(30px + env(safe-area-inset-bottom, 0px));
-}
-
-#app-memory .mem-planet-card {
-  position: relative;
-  height: 266px;
-  border-radius: 24px;
-  background: var(--mem-stage-bg);
-  border: 0.5px solid var(--mem-line);
-  box-shadow: var(--mem-shadow);
+#app-memory .mem-planet-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   overflow: hidden;
-  margin-bottom: 12px;
+  background: #040406;
 }
 
 #app-memory .mem-planet-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
+  z-index: 1;
 }
 
-#app-memory .mem-planet-stat {
+#app-memory .mem-detail .mem-header {
+  position: relative;
+  z-index: 6;
+  background: linear-gradient(180deg, rgba(4, 4, 6, 0.72) 0%, rgba(4, 4, 6, 0) 100%);
+}
+
+#app-memory .mem-detail .mem-back {
+  background: #1c1c1e !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f5f5f7 !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4) !important;
+}
+
+#app-memory .mem-detail .mem-title {
+  color: #f5f5f7 !important;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+
+#app-memory .mem-detail .mem-pill-btn {
+  background: rgba(24, 24, 29, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #f5f5f7 !important;
+}
+
+#app-memory .mem-detail .mem-icon-btn {
+  background: #f5f5f7 !important;
+  color: #0b0b0e !important;
+}
+
+/* 底部暗黑毛玻璃上拉抽屉 */
+#app-memory .mem-sheet {
   position: absolute;
-  top: 10px;
-  left: 12px;
-  padding: 4px 10px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  height: 66%;
+  background: rgba(14, 14, 18, 0.88) !important;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(100% - 76px - env(safe-area-inset-bottom, 0px)));
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-memory .mem-sheet.is-expanded {
+  transform: translateY(0);
+}
+
+#app-memory .mem-sheet-head {
+  flex-shrink: 0;
+  padding: 10px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+#app-memory .mem-sheet-bar {
+  width: 36px;
+  height: 4px;
   border-radius: 999px;
-  background: var(--mem-pill-bg);
-  border: 0.5px solid var(--mem-line);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--mem-sub);
-  pointer-events: none;
+  background: rgba(255, 255, 255, 0.28);
 }
 
-#app-memory .mem-planet-tip {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--mem-pill-bg);
-  border: 0.5px solid var(--mem-line);
-  font-size: 10.5px;
-  color: var(--mem-muted);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* 状态快照与单角色规则条 */
-#app-memory .mem-state-card {
-  background: var(--mem-card) !important;
-  border: 0.5px solid var(--mem-line) !important;
-  border-radius: 18px;
-  box-shadow: var(--mem-shadow);
-  padding: 12px 14px;
-  margin-bottom: 10px;
-}
-
-#app-memory .mem-state-head {
+#app-memory .mem-sheet-summary {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 10px;
 }
 
-#app-memory .mem-state-title {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
+#app-memory .mem-sheet-title {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
-  color: var(--mem-sub);
+  color: #f5f5f7;
+}
+
+#app-memory .mem-sheet-hint {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+#app-memory .mem-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 抽屉内轻胶囊控制行 */
+#app-memory .mem-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  scrollbar-width: none;
+}
+
+#app-memory .mem-quick-row::-webkit-scrollbar {
+  display: none;
+}
+
+#app-memory .mem-quick-pill {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--mem-soft) !important;
+  border: 0.5px solid var(--mem-line) !important;
+  color: var(--mem-text) !important;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+#app-memory .mem-quick-pill.is-on {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
 }
 
 #app-memory .mem-link-btn {
@@ -760,82 +842,6 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   font-size: calc(var(--app-font-size, 15px) - 2.5px);
   font-weight: 600;
   padding: 2px 6px;
-  cursor: pointer;
-}
-
-#app-memory .mem-state-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-#app-memory .mem-state-cell {
-  background: var(--mem-soft);
-  border-radius: 12px;
-  padding: 8px 9px;
-  min-width: 0;
-}
-
-#app-memory .mem-state-k {
-  font-size: 10.5px;
-  color: var(--mem-muted);
-  margin-bottom: 2px;
-}
-
-#app-memory .mem-state-v {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  font-weight: 600;
-  color: var(--mem-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#app-memory .mem-sync-bar {
-  background: var(--mem-card) !important;
-  border: 0.5px solid var(--mem-line) !important;
-  border-radius: 16px;
-  padding: 10px 13px;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-#app-memory .mem-sync-left {
-  min-width: 0;
-  flex: 1;
-}
-
-#app-memory .mem-sync-title {
-  font-size: calc(var(--app-font-size, 15px) - 1.5px);
-  font-weight: 600;
-  color: var(--mem-text);
-}
-
-#app-memory .mem-sync-sub {
-  font-size: 11px;
-  color: var(--mem-muted);
-  margin-top: 2px;
-}
-
-#app-memory .mem-sync-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-#app-memory .mem-mini-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: none !important;
-  background: var(--mem-soft) !important;
-  color: var(--mem-text) !important;
-  font-size: 11.5px;
-  font-weight: 600;
   cursor: pointer;
 }
 
@@ -991,7 +997,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
 #app-memory .mem-modal-mask {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.36);
+  background: rgba(0, 0, 0, 0.48);
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1012,7 +1018,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   border: 0.5px solid var(--mem-line) !important;
   border-radius: 24px;
   padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
 }
 
 #app-memory .mem-modal-head {
@@ -1108,7 +1114,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   color: var(--mem-accent-fg);
   font-size: calc(var(--app-font-size, 15px) - 2px);
   font-weight: 600;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
   z-index: 80;
   pointer-events: none;
   white-space: nowrap;
