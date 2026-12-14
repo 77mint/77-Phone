@@ -1,10 +1,12 @@
-/* 记忆核心引擎：三层记忆 / 回合隔离 / 线上线下互通 / API 复用 (?v=2) */
+/* 记忆核心引擎：三层记忆 / 回合隔离 / 线上线下互通 / 中文检索加固 / PhoneDB 备份 (?v=3) */
 (function () {
   const LIST_KEY = 'phone_memory_list_v1';
   const CFG_KEY = 'phone_memory_cfg_v1';
   const STATE_KEY = 'phone_memory_states_v1';
   const CHAR_CFG_KEY = 'phone_memory_char_cfg_v1';
   const API_CFG_KEY = 'phone_api_config_v2';
+  const DB_LIST_BACKUP_KEY = 'phone_memory_list_backup_v1';
+  const DB_CHAR_CFG_BACKUP_KEY = 'phone_memory_char_cfg_backup_v1';
   const DEFAULT_SESSION_ID = 's_default';
 
   const DEFAULT_CFG = {
@@ -21,6 +23,8 @@
   const BUILTIN_SUM_PROMPT =
     '请将以下对话提炼为 1 至 2 句清晰自然的记忆记录，保留重要事件、关系变化、约定、喜好与情绪转折，明确写出人物名字，不要使用模糊代词；末尾另起一行附「关键词：词1 词2 词3」。';
 
+  const avatarCache = Object.create(null);
+
   function readJSON(key, fb) {
     try {
       const raw = localStorage.getItem(key);
@@ -33,6 +37,16 @@
   function writeJSON(key, val) {
     try {
       localStorage.setItem(key, JSON.stringify(val));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function mirrorToDB(key, val) {
+    if (!window.PhoneDB || typeof window.PhoneDB.set !== 'function') return;
+    try {
+      window.PhoneDB.set(key, val);
     } catch (e) {}
   }
 
@@ -60,6 +74,32 @@
       .map(s => s.trim())
       .filter(s => s.length >= 1)
       .slice(0, 8);
+  }
+
+  function extractBigrams(text) {
+    const clean = String(text || '')
+      .toLowerCase()
+      .replace(/[^\u4e00-\u9fffa-z0-9]+/g, '');
+    const set = new Set();
+    if (clean.length < 2) {
+      if (clean) set.add(clean);
+      return set;
+    }
+    for (let i = 0; i < clean.length - 1; i++) {
+      set.add(clean.slice(i, i + 2));
+    }
+    return set;
+  }
+
+  function bigramOverlap(a, b) {
+    const sa = extractBigrams(a);
+    const sb = extractBigrams(b);
+    if (!sa.size || !sb.size) return 0;
+    let hit = 0;
+    sa.forEach(g => {
+      if (sb.has(g)) hit++;
+    });
+    return hit / Math.min(sa.size, sb.size);
   }
 
   function normalizeItem(it) {
@@ -100,7 +140,37 @@
   }
 
   function saveAllRaw(list) {
-    writeJSON(LIST_KEY, Array.isArray(list) ? list : []);
+    const safe = Array.isArray(list) ? list : [];
+    writeJSON(LIST_KEY, safe);
+    mirrorToDB(DB_LIST_BACKUP_KEY, safe);
+  }
+
+  /* PhoneDB 镜像兜底恢复 */
+  async function hydrateFromBackup() {
+    if (!window.PhoneDB || typeof window.PhoneDB.get !== 'function') return false;
+    let restored = false;
+    try {
+      const curList = loadAllRaw();
+      if (!curList.length) {
+        const bak = await window.PhoneDB.get(DB_LIST_BACKUP_KEY);
+        if (Array.isArray(bak) && bak.length) {
+          writeJSON(LIST_KEY, bak);
+          restored = true;
+        }
+      }
+      const curMap = readJSON(CHAR_CFG_KEY, null);
+      if (!curMap || !Object.keys(curMap).length) {
+        const bakMap = await window.PhoneDB.get(DB_CHAR_CFG_BACKUP_KEY);
+        if (bakMap && typeof bakMap === 'object' && Object.keys(bakMap).length) {
+          writeJSON(CHAR_CFG_KEY, bakMap);
+          restored = true;
+        }
+      }
+    } catch (e) {}
+    if (restored) {
+      try { window.dispatchEvent(new CustomEvent('phone-memory-restored')); } catch (e) {}
+    }
+    return restored;
   }
 
   function getConfig() {
@@ -130,7 +200,9 @@
   }
 
   function saveCharCfgMap(map) {
-    writeJSON(CHAR_CFG_KEY, map || {});
+    const safe = map || {};
+    writeJSON(CHAR_CFG_KEY, safe);
+    mirrorToDB(DB_CHAR_CFG_BACKUP_KEY, safe);
   }
 
   function getCharCfg(charId) {
@@ -220,7 +292,7 @@
     return true;
   }
 
-  /* 角色状态快照（按回合隔离，回合 1 兼容旧 charId 键） */
+  /* 角色状态接口（保留供聊天模块读写，不在记忆页展示） */
   function stateKey(charId, sessionId) {
     const cid = String(charId || '');
     const sid = sessionId || getCharCfg(cid).activeSessionId;
@@ -348,6 +420,22 @@
     return denom ? dot / denom : 0;
   }
 
+  function syncItemVector(id, content) {
+    if (!getConfig().embedEnabled || !content) return;
+    fetchEmbedding(content).then(vec => {
+      if (!vec) return;
+      saveVector(id, vec).then(ok => {
+        if (!ok) return;
+        const list = loadAllRaw();
+        const idx = list.findIndex(it => it.id === id);
+        if (idx >= 0 && !list[idx].hasVector) {
+          list[idx].hasVector = true;
+          saveAllRaw(list);
+        }
+      });
+    });
+  }
+
   function addMemory(payload) {
     const cid = String((payload && payload.charId) || '');
     const activeSid = cid ? getCharCfg(cid).activeSessionId : DEFAULT_SESSION_ID;
@@ -363,14 +451,7 @@
     const list = loadAllRaw();
     list.unshift(item);
     saveAllRaw(list);
-    if (getConfig().embedEnabled) {
-      fetchEmbedding(item.content).then(vec => {
-        if (!vec) return;
-        saveVector(item.id, vec).then(ok => {
-          if (ok) updateMemory(item.id, { hasVector: true });
-        });
-      });
-    }
+    syncItemVector(item.id, item.content);
     return item;
   }
 
@@ -378,10 +459,14 @@
     const list = loadAllRaw();
     const idx = list.findIndex(it => it.id === id);
     if (idx < 0) return null;
+    const prevContent = list[idx].content;
     const merged = normalizeItem(Object.assign({}, list[idx], patch || {}, { id: list[idx].id }));
     if (!merged) return null;
     list[idx] = merged;
     saveAllRaw(list);
+    if (patch && patch.content !== undefined && merged.content !== prevContent) {
+      syncItemVector(merged.id, merged.content);
+    }
     return merged;
   }
 
@@ -519,22 +604,30 @@
     return { content, keywords: Array.from(new Set(keywords)).slice(0, 6) };
   }
 
-  /* 检索：核心 + 近期短期 + TopK 长期（自动遵守回合与线上线下规则） */
+  /* 检索加固：关键词精确命中 + 中文双字切片（2-gram）+ 伏笔与时效加权 */
   function scoreTextMatch(item, query) {
     const q = String(query || '').trim().toLowerCase();
     if (!q) return 0;
     const text = (item.content || '').toLowerCase();
     let score = 0;
+
     (item.keywords || []).forEach(kw => {
       const k = kw.toLowerCase();
-      if (k && q.includes(k)) score += 3.2;
-      else if (k && k.length >= 2 && text.includes(k) && q.includes(k.slice(0, 2))) score += 1.0;
+      if (!k) return;
+      if (q.includes(k)) score += 3.5;
+      else if (k.length >= 2 && bigramOverlap(k, q) >= 0.5) score += 1.4;
     });
+
     const tokens = q.split(/[\s,，。！？!?、;；]+/).filter(t => t.length >= 2);
     tokens.forEach(t => {
       if (text.includes(t)) score += 1.8;
     });
-    if (q.length >= 2 && q.length <= 12 && text.includes(q)) score += 2.5;
+
+    if (q.length >= 2 && q.length <= 16 && text.includes(q)) score += 2.6;
+
+    const overlap = bigramOverlap(q, text);
+    if (overlap > 0) score += overlap * 4.2;
+
     if (item.isArc) score += 0.6;
     const ageDays = Math.max(0, (Date.now() - (item.createdAt || 0)) / 86400000);
     score += Math.max(0, 0.8 - ageDays * 0.02);
@@ -612,12 +705,16 @@
     };
   }
 
-  /* 自动摘要记录（仅在开启 AI 摘要总结时运行） */
+  /* 自动摘要去重加固 */
   function isDuplicate(charId, sessionId, content) {
-    const norm = String(content || '').replace(/\s+/g, '').slice(0, 40);
+    const norm = String(content || '').replace(/\s+/g, '');
     if (!norm) return true;
-    const recent = getMemories(charId, { sessionId }).slice(0, 12);
-    return recent.some(it => String(it.content || '').replace(/\s+/g, '').includes(norm));
+    const recent = getMemories(charId, { sessionId }).slice(0, 15);
+    return recent.some(it => {
+      const existing = String(it.content || '').replace(/\s+/g, '');
+      if (existing.includes(norm.slice(0, 36)) || norm.includes(existing.slice(0, 36))) return true;
+      return bigramOverlap(norm, existing) >= 0.68;
+    });
   }
 
   async function autoCapture(charId, messages, opts) {
@@ -663,7 +760,7 @@
     const shorts = loadAllRaw().filter(
       it => it.charId === String(charId) && it.sessionId === sid && it.layer === 'short'
     );
-    if (!shorts.length) return { ok: false, error: '当前回合没有需要整理的短期记忆' };
+    if (!shorts.length) return { ok: false, error: '当前回合暂无可整理的短期记忆' };
 
     const ep = resolveSummaryEndpoint();
     if (ep.ok && shorts.length >= 2) {
@@ -692,7 +789,87 @@
     return { ok: true, count: shorts.length, merged: false };
   }
 
-  /* 角色列表读取（兼容 Archive App） */
+  /* 角色列表与多源头像解析（兼容 Archive App 与 PhoneDB） */
+  function isDirectImageSrc(val) {
+    if (typeof val !== 'string') return false;
+    const s = val.trim();
+    if (!s) return false;
+    return /^(data:image\/|https?:\/\/|blob:|\/|\.\/|\.\.\/)/i.test(s) || /\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(s);
+  }
+
+  function getSyncAvatar(ch) {
+    if (!ch || typeof ch !== 'object') return '';
+    const cid = String(ch.id || '');
+    if (cid && avatarCache[cid]) return avatarCache[cid];
+    const fields = [ch.avatar, ch.avatarUrl, ch.img, ch.image, ch.photo, ch.icon];
+    for (let i = 0; i < fields.length; i++) {
+      if (isDirectImageSrc(fields[i])) {
+        if (cid) avatarCache[cid] = fields[i].trim();
+        return fields[i].trim();
+      }
+    }
+    return '';
+  }
+
+  async function resolveAvatar(ch) {
+    if (!ch || typeof ch !== 'object') return '';
+    const sync = getSyncAvatar(ch);
+    if (sync) return sync;
+
+    const cid = String(ch.id || '');
+    const api = window.PhoneArchive;
+    if (api) {
+      const fns = ['getAvatar', 'getCharAvatar', 'resolveAvatar'];
+      for (let i = 0; i < fns.length; i++) {
+        if (typeof api[fns[i]] === 'function') {
+          try {
+            const val = await api[fns[i]](cid, ch);
+            if (isDirectImageSrc(val)) {
+              if (cid) avatarCache[cid] = val.trim();
+              return val.trim();
+            }
+          } catch (e) {}
+        }
+      }
+    }
+
+    if (window.PhoneDB && typeof window.PhoneDB.get === 'function') {
+      const keys = [];
+      [ch.avatarKey, ch.avatarId, ch.avatar, ch.imgKey].forEach(raw => {
+        if (typeof raw === 'string' && raw.trim() && !isDirectImageSrc(raw)) {
+          const clean = raw.trim();
+          keys.push(clean);
+          if (clean.indexOf('db:') === 0) keys.push(clean.slice(3));
+        }
+      });
+      if (cid) {
+        keys.push(
+          'archive_avatar_' + cid,
+          'char_avatar_' + cid,
+          'phone_archive_avatar_' + cid,
+          'avatar_' + cid
+        );
+      }
+      const uniq = Array.from(new Set(keys));
+      for (let i = 0; i < uniq.length; i++) {
+        try {
+          const val = await window.PhoneDB.get(uniq[i]);
+          if (isDirectImageSrc(val)) {
+            if (cid) avatarCache[cid] = val.trim();
+            return val.trim();
+          }
+          if (typeof Blob !== 'undefined' && val instanceof Blob) {
+            const url = URL.createObjectURL(val);
+            if (cid) avatarCache[cid] = url;
+            return url;
+          }
+        } catch (e) {}
+      }
+    }
+
+    return '';
+  }
+
   function getCharacters() {
     if (window.PhoneArchive && typeof window.PhoneArchive.getChars === 'function') {
       const c = window.PhoneArchive.getChars();
@@ -701,6 +878,8 @@
     const raw = readJSON('phone_archive_chars', []);
     return Array.isArray(raw) ? raw : [];
   }
+
+  hydrateFromBackup();
 
   const Core = {
     DEFAULT_SESSION_ID,
@@ -727,7 +906,10 @@
     autoCapture,
     distillShortToLong,
     getCharacters,
-    parseKeywords
+    getSyncAvatar,
+    resolveAvatar,
+    parseKeywords,
+    hydrateFromBackup
   };
 
   window._PhoneMemoryCore = Core;
