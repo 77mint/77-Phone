@@ -1,7 +1,7 @@
 /* =========================================================
-   预设 App (apps/presets.js ?v=2)
+   预设 App (apps/presets.js ?v=3)
    - 与全站统一：34px 纯白返回键 / 52px 居中双图标底栏 (map / globe) + 滑动指示器
-   - 新增：跨场景缝合条目、长按复制预设与复制到线上/线下、新建自带基础插槽、条目复制、右上角搜索与启用徽章
+   - 优化：浅灰分层文件夹（三态自适应）+ 极简小对勾圆点启用标识 + 视图切换与搜索按钮互换
    ========================================================= */
 (function () {
   const STORAGE_KEY = 'phone_presets_list_v1';
@@ -196,14 +196,14 @@
       <svg class="pr-folder-svg" viewBox="0 0 100 82" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="fg_${uidStr}" x1="50" y1="23" x2="50" y2="76" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#6AC6FA"/>
-            <stop offset="100%" stop-color="#41ABF1"/>
+            <stop offset="0%" style="stop-color:var(--pr-fld-top)"/>
+            <stop offset="100%" style="stop-color:var(--pr-fld-bot)"/>
           </linearGradient>
         </defs>
-        <path d="M6 12C6 7.58172 9.58172 4 14 4H32.2C34.75 4 37.16 5.15 38.75 7.12L42.2 11.4C43.1 12.5 44.44 13.14 45.85 13.14H86C90.4183 13.14 94 16.7217 94 21.14V68C94 72.4183 90.4183 76 86 76H14C9.58172 76 6 72.4183 6 68V12Z" fill="#3D9EE5"/>
-        <rect x="9.5" y="17.5" width="81" height="16" rx="4.5" fill="#FFFFFF"/>
+        <path d="M6 12C6 7.58172 9.58172 4 14 4H32.2C34.75 4 37.16 5.15 38.75 7.12L42.2 11.4C43.1 12.5 44.44 13.14 45.85 13.14H86C90.4183 13.14 94 16.7217 94 21.14V68C94 72.4183 90.4183 76 86 76H14C9.58172 76 6 72.4183 6 68V12Z" fill="var(--pr-fld-back)"/>
+        <rect x="9.5" y="17.5" width="81" height="16" rx="4.5" fill="var(--pr-fld-paper)"/>
         <rect x="6" y="23.5" width="88" height="52.5" rx="8.5" fill="url(#fg_${uidStr})"/>
-        <path d="M14.5 24H85.5C90.1944 24 94 27.8056 94 32.5V33.4C94 28.7056 90.1944 24.9 85.5 24.9H14.5C9.80558 24.9 6 28.7056 6 33.4V32.5C6 27.8056 9.80558 24 14.5 24Z" fill="#9FD8FC" fill-opacity="0.6"/>
+        <path d="M14.5 24H85.5C90.1944 24 94 27.8056 94 32.5V33.4C94 28.7056 90.1944 24.9 85.5 24.9H14.5C9.80558 24.9 6 28.7056 6 33.4V32.5C6 27.8056 9.80558 24 14.5 24Z" fill="var(--pr-fld-hi)"/>
       </svg>`;
   }
 
@@ -246,8 +246,8 @@
             <div class="pr-title" id="prPageTitle">预设</div>
           </div>
           <div class="pr-topbar-actions">
-            <button class="pr-icon-btn" id="prSearchToggleBtn" type="button" aria-label="搜索">${SVG_SEARCH}</button>
             <button class="pr-icon-btn" id="prViewToggleBtn" type="button" aria-label="切换列表视图"></button>
+            <button class="pr-icon-btn" id="prSearchToggleBtn" type="button" aria-label="搜索">${SVG_SEARCH}</button>
             <button class="pr-icon-btn" id="prImportBtn" type="button" aria-label="导入">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
@@ -748,12 +748,10 @@
             <span class="pr-list-chevron"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
             <div class="pr-list-folder-wrap">${renderFolderSvg('ls_' + p.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + idx)}</div>
             <div class="pr-list-info">
-              <div class="pr-list-name-row">
-                <div class="pr-list-name">${escapeHtml(p.name || '未命名预设')}</div>
-                ${isActive ? '<span class="pr-list-badge">启用</span>' : ''}
-              </div>
+              <div class="pr-list-name">${escapeHtml(p.name || '未命名预设')}</div>
               <div class="pr-list-sub">${escapeHtml(subText)}</div>
             </div>
+            ${isActive ? `<span class="pr-list-check" aria-label="当前启用">${SVG_CHECK}</span>` : ''}
           </div>`;
       }).join('')}</div>`;
       container.querySelectorAll('.pr-list-row').forEach(bindFolderItemInteractions);
@@ -767,7 +765,7 @@
         <div class="pr-folder-item" data-id="${escapeHtml(p.id)}">
           <div class="pr-folder-icon-wrap">
             ${renderFolderSvg(p.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + idx)}
-            ${isActive ? '<span class="pr-active-badge">启用</span>' : ''}
+            ${isActive ? `<span class="pr-active-check" aria-label="当前启用">${SVG_CHECK}</span>` : ''}
           </div>
           <div class="pr-folder-name">${escapeHtml(p.name || '未命名预设')}</div>
           <div class="pr-folder-sub ${isActive ? 'is-active-text' : ''}">${totalCount} 项</div>
