@@ -1,4 +1,4 @@
-/* 记忆应用样式 (?v=6) */
+/* 记忆应用样式 (?v=7) */
 #app-memory {
   --mem-bg: #efefef;
   --mem-card: #ffffff;
@@ -752,14 +752,15 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   line-height: 1.35;
 }
 
-#app-memory .mem-detail-state {
-  margin-top: 3px;
-  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+#app-memory .mem-detail-counts {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
   color: var(--mem-sub);
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
 }
 
 /* 快捷操作胶囊行 */
@@ -800,6 +801,68 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   color: var(--mem-accent-fg) !important;
   border-color: transparent !important;
   font-weight: 600;
+}
+
+/* 记忆搜索框 */
+#app-memory .mem-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--mem-card) !important;
+  border: 0.5px solid var(--mem-line) !important;
+  border-radius: 14px;
+  box-shadow: var(--mem-shadow);
+  padding: 0 10px 0 12px;
+  height: 40px;
+  margin-bottom: 10px;
+}
+
+#app-memory .mem-search-box > svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--mem-muted);
+}
+
+#app-memory .mem-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none !important;
+  background: transparent !important;
+  color: var(--mem-text) !important;
+  font-family: inherit;
+  font-size: max(16px, var(--app-font-size, 15px));
+  outline: none;
+  padding: 0;
+}
+
+#app-memory .mem-search-input::placeholder {
+  color: var(--mem-muted);
+}
+
+#app-memory .mem-search-clear {
+  display: none;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: none !important;
+  background: var(--mem-soft) !important;
+  color: var(--mem-sub) !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+#app-memory .mem-search-clear.show {
+  display: inline-flex;
+}
+
+#app-memory .mem-search-clear svg {
+  width: 13px;
+  height: 13px;
 }
 
 #app-memory .mem-link-btn {
