@@ -1,554 +1,601 @@
 /* =========================================================
-   记忆 App 底层引擎 (apps/memory/memory-core.js ?v=1)
-   - 三层结构：核心(core) / 短期(short) / 长期(long) + 角色当下状态卡
-   - 自动复用 API App 的副 API / 主语言模型，100% 兼容旧数据与 window.PhoneMemory
+   记忆 App 主入口 (apps/memory/memory.js ?v=3)
+   - 依赖：memory-core.js / memory-planet-3d.js / memory-detail.js
+   - 精简设置页（直接复用 API App 模型）+ 头像居中名片墙 (Day / Mem / Vector)
    ========================================================= */
 (function () {
-  var LIST_KEY = 'phone_memory_list_v1';
-  var CFG_KEY = 'phone_memory_cfg_v1';
-  var STATE_KEY = 'phone_memory_states_v1';
+  var root = document.getElementById('app-memory');
+  var Core = window._PhoneMemoryCore;
+  if (!root || !Core) return;
 
-  var EMBED_PRESETS = [
-    { id: 'sf', label: '硅基流动 (免费)', url: 'https://api.siliconflow.cn/v1', model: 'BAAI/bge-m3' },
-    { id: 'gemini', label: 'Gemini (免费)', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'text-embedding-004' },
-    { id: 'mistral', label: 'Mistral (免费)', url: 'https://api.mistral.ai/v1', model: 'mistral-embed' },
-    { id: 'cohere', label: 'Cohere (免费)', url: 'https://api.cohere.ai/compatibility/v1', model: 'embed-multilingual-v3.0' }
-  ];
+  var NO_AUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+  var SVG_SEARCH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>';
+  var SVG_CLOSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  var SVG_PLUS = '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+  var SVG_TAB_SETTINGS = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-badge-question-mark"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg>';
+  var SVG_TAB_BOOK = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-notebook-text"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5"/><path d="M9.5 12H16"/><path d="M9.5 16H14"/></svg>';
 
-  var SUM_TEMPLATES = [
-    { id: 'emotion', label: '日常情感', prompt: '请将以下对话提炼为 1-2 句记忆，重点保留关系进展、称呼变化、喜好雷点、约定与情绪，明确写出人名（不用代词）。若全是无意义寒暄则仅回复 NONE；否则末尾附「关键词：词1 词2 词3」。' },
-    { id: 'plot', label: '剧情时间线', prompt: '请将以下对话提炼为 1-2 句客观剧情记忆，保留时间、地点、核心事件与最新状态变化，明确写出人名。若无实质事件仅回复 NONE；否则末尾附「关键词：词1 词2 词3」。' },
-    { id: 'fact', label: '精简事实', prompt: '请用极简 1 句话总结以下对话中的关键事实或新信息，明确写出人名。若无新信息仅回复 NONE；否则末尾附「关键词：词1 词2」。' }
-  ];
+  var currentTab = 'settings';
+  var searchOpen = false;
+  var searchKeyword = '';
+  var editingMemId = '';
+  var modalLayer = 'long';
+  var modalArc = false;
+  var fetchedEmbedModels = [];
+  var simCharId = 'global';
+  var simQuery = '';
+  var simResults = null;
+  var syncingVec = false;
+  var toastTimer = null;
 
-  function splitKeywords(raw) {
-    if (Array.isArray(raw)) return raw.map(function (s) { return String(s || '').trim(); }).filter(Boolean);
-    return String(raw || '').split(/[\s,，、;；/|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  function esc(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function normalizeItem(m) {
-    if (!m || typeof m !== 'object') return null;
-    var layer = m.layer;
-    if (layer !== 'core' && layer !== 'short' && layer !== 'long') {
-      layer = m.pinned ? 'core' : 'long';
+  function formatCompactNum(n) {
+    var num = Number(n) || 0;
+    if (num >= 1000) return (num / 1000).toFixed(num >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k';
+    return String(num);
+  }
+
+  function bindPress(el) {
+    if (!el || el.dataset.pressBound) return;
+    el.dataset.pressBound = '1';
+    var sx = 0, sy = 0;
+    el.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+      el.classList.add('is-pressed');
+    }, { passive: true });
+    el.addEventListener('touchmove', function (e) {
+      if (!e.touches || !e.touches[0]) return;
+      if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) el.classList.remove('is-pressed');
+    }, { passive: true });
+    var clear = function () { el.classList.remove('is-pressed'); };
+    el.addEventListener('touchend', clear, { passive: true });
+    el.addEventListener('touchcancel', clear, { passive: true });
+    el.addEventListener('mousedown', function () { el.classList.add('is-pressed'); });
+    el.addEventListener('mouseup', clear);
+    el.addEventListener('mouseleave', clear);
+  }
+
+  function showToast(msg) {
+    var el = document.getElementById('mmToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2000);
+  }
+
+  function syncKbViewport() {
+    var vv = window.visualViewport;
+    var vh = vv ? vv.height : window.innerHeight;
+    var kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
+    var wrap = document.getElementById('mmWrap');
+    if (wrap) wrap.classList.toggle('is-kb-open', kbOpen);
+    root.querySelectorAll('.mm-modal.open').forEach(function (m) {
+      m.style.height = kbOpen ? (vh + 'px') : '';
+      m.style.bottom = kbOpen ? 'auto' : '';
+      m.classList.toggle('is-kb-open', kbOpen);
+    });
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncKbViewport);
+    window.visualViewport.addEventListener('scroll', syncKbViewport);
+  }
+
+  root.innerHTML =
+    '<div class="mm-wrap" id="mmWrap">' +
+      '<div class="mm-header">' +
+        '<div class="mm-header-left">' +
+          '<div class="mu-back-sm" id="mmBackBtn" data-close-app aria-label="返回">' +
+            '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+          '</div>' +
+          '<div class="mm-title" id="mmTitle">记忆设置</div>' +
+        '</div>' +
+        '<div class="mm-header-actions">' +
+          '<button class="mm-icon-btn" id="mmSearchBtn" type="button" aria-label="搜索" style="display:none;">' + SVG_SEARCH + '</button>' +
+          '<button class="mm-pill-btn" id="mmAddBtn" type="button" style="display:none;">+ 新建</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="mm-search-wrap" id="mmSearchWrap">' +
+        '<div class="mm-search-box">' +
+          '<span class="mm-search-icon">' + SVG_SEARCH + '</span>' +
+          '<input class="mm-search-input" id="mmSearchInput" type="text" placeholder="搜索角色名称或记忆内容" ' + NO_AUTO + ' />' +
+          '<button class="mm-search-clear" id="mmSearchClear" type="button" aria-label="清空">' + SVG_CLOSE + '</button>' +
+        '</div>' +
+        '<button class="mm-search-cancel" id="mmSearchCancel" type="button">取消</button>' +
+      '</div>' +
+
+      '<div class="mm-body">' +
+        '<div class="mm-panel active" id="mmPanelSettings"></div>' +
+        '<div class="mm-panel" id="mmPanelBook"></div>' +
+      '</div>' +
+
+      '<div class="lg-bottom-bar mm-bottom-bar" id="mmBottomBar">' +
+        '<div class="mm-tab-indicator"></div>' +
+        '<button class="mm-tab active" data-mm-tab="settings" type="button">' + SVG_TAB_SETTINGS + '<span>设置</span></button>' +
+        '<button class="mm-tab" data-mm-tab="book" type="button">' + SVG_TAB_BOOK + '<span>记忆本</span></button>' +
+      '</div>' +
+
+      '<div class="mm-modal" id="mmModal">' +
+        '<div class="mm-dialog">' +
+          '<div class="mm-dialog-head">' +
+            '<div class="mm-dialog-title" id="mmModalTitle">新建记忆</div>' +
+            '<button class="mm-icon-circle" id="mmCloseModal" type="button" aria-label="关闭">' + SVG_CLOSE + '</button>' +
+          '</div>' +
+          '<div class="mm-label">归属角色</div>' +
+          '<select class="mm-select" id="mmModalCharSel"></select>' +
+          '<div class="mm-field">' +
+            '<div class="mm-label">记忆层级</div>' +
+            '<div class="mm-seg" id="mmModalLayerSeg">' +
+              '<button class="mm-seg-btn" data-m-layer="core" type="button">核心</button>' +
+              '<button class="mm-seg-btn" data-m-layer="short" type="button">短期</button>' +
+              '<button class="mm-seg-btn active" data-m-layer="long" type="button">长期</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mm-field">' +
+            '<div class="mm-label">记忆内容</div>' +
+            '<div class="mm-input-box"><textarea class="mm-textarea" id="mmModalContent" placeholder="记录事件时间、人物与关键内容" ' + NO_AUTO + '></textarea></div>' +
+          '</div>' +
+          '<div class="mm-field">' +
+            '<div class="mm-label">关键词（可选，空格分隔）</div>' +
+            '<div class="mm-input-box"><input type="text" class="mm-input" id="mmModalKeywords" placeholder="例如：甜品 约定 生日" ' + NO_AUTO + ' /></div>' +
+          '</div>' +
+          '<div class="mm-row" style="margin-top:12px;">' +
+            '<span class="mm-label" style="margin:0;">标记为未完约定 / 伏笔</span>' +
+            '<button class="mm-switch" id="mmModalArcSwitch" type="button"><div class="mm-switch-thumb"></div></button>' +
+          '</div>' +
+          '<button class="mm-primary-btn" id="mmSaveBtn" type="button">保存</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<input type="file" id="mmImportFile" accept=".json,application/json" style="display:none" />' +
+      '<div class="mm-toast" id="mmToast"></div>' +
+    '</div>';
+
+  /* ====== 记忆本：头像居中 + 名字居中 + Day / Mem / Vector ====== */
+  function calcCharStats(charId) {
+    var list = Core.getMemories().filter(function (m) { return m.charId === charId; });
+    var vec = 0, minTs = Infinity;
+    list.forEach(function (m) {
+      if (m.hasVector) vec++;
+      var ts = Number(m.createdAt) || 0;
+      if (ts > 0 && ts < minTs) minTs = ts;
+    });
+    var days = (list.length > 0 && minTs < Infinity) ? Math.max(1, Math.floor((Date.now() - minTs) / 86400000) + 1) : 0;
+    return { days: days, count: list.length, vec: vec };
+  }
+
+  function renderBookPanel() {
+    var box = document.getElementById('mmPanelBook');
+    if (!box) return;
+    var chars = Core.getCharsList();
+    var kw = searchKeyword.trim().toLowerCase();
+
+    var cards = [{ id: 'global', name: '通用记忆', avatar: '', isGlobal: true }];
+    chars.forEach(function (c) {
+      cards.push({ id: c.id, name: c.name || c.nickname || '未命名', avatar: Core.getCharAvatar(c.id), isGlobal: false });
+    });
+
+    if (kw) {
+      cards = cards.filter(function (item) {
+        if (item.name.toLowerCase().indexOf(kw) !== -1) return true;
+        return Core.getMemories().some(function (m) {
+          if (m.charId !== item.id) return false;
+          return String(m.content || '').toLowerCase().indexOf(kw) !== -1 ||
+            Core.splitKeywords(m.keywords).join(' ').toLowerCase().indexOf(kw) !== -1;
+        });
+      });
     }
-    return {
-      id: m.id || ('mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-      charId: m.charId || 'global',
-      layer: layer,
-      pinned: layer === 'core',
-      isArc: !!m.isArc,
-      content: String(m.content || '').trim(),
-      keywords: splitKeywords(m.keywords),
-      source: m.source || 'manual',
-      hasVector: !!m.hasVector,
-      hits: Number(m.hits) || 0,
-      lastHitAt: Number(m.lastHitAt) || 0,
-      createdAt: Number(m.createdAt) || Date.now()
-    };
+
+    if (!cards.length) {
+      box.innerHTML = '<div class="mm-empty"><div class="mm-empty-title">未找到匹配的角色</div><div class="mm-empty-sub">可尝试更换关键词或清空搜索</div></div>';
+      return;
+    }
+
+    box.innerHTML = '<div class="mm-char-grid">' + cards.map(function (c) {
+      var st = calcCharStats(c.id);
+      var avatarHtml = c.avatar
+        ? '<img src="' + esc(c.avatar) + '" alt="" />'
+        : (c.isGlobal
+          ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18"/><path d="M3 12h18"/></svg>'
+          : esc(c.name.slice(0, 1)));
+      return (
+        '<div class="mm-char-card" data-open-char="' + esc(c.id) + '">' +
+          '<div class="mm-char-avatar">' + avatarHtml + '</div>' +
+          '<div class="mm-char-name">' + esc(c.name) + '</div>' +
+          '<div class="mm-char-stats">' +
+            '<div class="mm-stat-col"><div class="mm-stat-num">' + formatCompactNum(st.days) + '</div><div class="mm-stat-label">Day</div></div>' +
+            '<div class="mm-stat-col"><div class="mm-stat-num">' + formatCompactNum(st.count) + '</div><div class="mm-stat-label">Mem</div></div>' +
+            '<div class="mm-stat-col"><div class="mm-stat-num">' + formatCompactNum(st.vec) + '</div><div class="mm-stat-label">Vector</div></div>' +
+          '</div>' +
+          '<button class="mm-char-enter" data-enter-char="' + esc(c.id) + '" type="button" aria-label="进入">' + SVG_PLUS + '</button>' +
+        '</div>'
+      );
+    }).join('') + '</div>';
+
+    box.querySelectorAll('.mm-char-card, .mm-char-enter').forEach(bindPress);
   }
 
-  function loadList() {
-    try {
-      var arr = JSON.parse(localStorage.getItem(LIST_KEY) || '[]');
-      if (!Array.isArray(arr)) return [];
-      return arr.map(normalizeItem).filter(function (x) { return x && x.content; });
-    } catch (e) { return []; }
+  /* ====== 设置页（自动复用 API App 配置） ====== */
+  function renderSettingsPanel() {
+    var box = document.getElementById('mmPanelSettings');
+    if (!box) return;
+    var cfg = Core.getCfg();
+    var chars = Core.getCharsList();
+    var ep = Core.resolveSummaryEndpoint();
+    var epHint = ep
+      ? ('当前自动复用 API 配置中的' + (ep.isSub ? '副 API' : '主语言模型') + '：' + ep.model)
+      : '尚未检测到已配置的语言模型，请先在 API App 中配置';
+
+    var embedModelsHtml = fetchedEmbedModels.length
+      ? '<div class="mm-models-box">' + fetchedEmbedModels.map(function (id) {
+          return '<button class="mm-model-chip' + (cfg.embedModel === id ? ' active' : '') + '" data-pick-embed-model="' + esc(id) + '" type="button">' + esc(id) + '</button>';
+        }).join('') + '</div>'
+      : '';
+
+    var simOptions = '<option value="global"' + (simCharId === 'global' ? ' selected' : '') + '>通用记忆</option>' +
+      chars.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (simCharId === c.id ? ' selected' : '') + '>' + esc(c.name || c.nickname || '未命名') + '</option>';
+      }).join('');
+
+    var simResultHtml = '';
+    if (Array.isArray(simResults)) {
+      simResultHtml = simResults.length
+        ? '<div class="mm-sim-results">' + simResults.map(function (m) {
+            var badge = m.layer === 'core' ? '核心常驻' : (m.layer === 'short' ? '短期常驻' : (m.hasVector ? '长期 · 向量' : '长期 · 本地'));
+            return '<div class="mm-sim-item"><div class="mm-sim-meta">' + badge + ' · ' + esc(Core.getCharName(m.charId)) + '</div>' + esc(m.content) + '</div>';
+          }).join('') + '</div>'
+        : '<div class="mm-sim-results"><div class="mm-sim-item" style="color:var(--mm-muted);text-align:center;">该角色暂无可命中的记忆</div></div>';
+    }
+
+    box.innerHTML =
+      '<div class="mm-card">' +
+        '<div class="mm-row">' +
+          '<div>' +
+            '<div class="mm-row-title">自动记忆</div>' +
+            '<div class="mm-row-sub">达到设定轮数自动记入短期记忆（自带去重，本地零费用）</div>' +
+          '</div>' +
+          '<button class="mm-switch' + (cfg.autoEnabled ? ' on' : '') + '" id="mmAutoSwitch" type="button"><div class="mm-switch-thumb"></div></button>' +
+        '</div>' +
+
+        '<div class="mm-row mm-row-divider">' +
+          '<div>' +
+            '<div class="mm-row-title">AI 摘要总结</div>' +
+            '<div class="mm-row-sub">开启后自动调用 API App 的副 API / 主模型提炼重点与关键词</div>' +
+          '</div>' +
+          '<button class="mm-switch' + (cfg.autoSummarize ? ' on' : '') + '" id="mmSummarizeSwitch" type="button"><div class="mm-switch-thumb"></div></button>' +
+        '</div>' +
+
+        (cfg.autoSummarize ? (
+          '<div class="mm-row-divider">' +
+            '<div class="mm-row-sub" style="margin-top:0;margin-bottom:10px;">' + esc(epHint) + '</div>' +
+            '<div class="mm-label">总结风格模板</div>' +
+            '<div class="mm-seg">' +
+              Core.SUM_TEMPLATES.map(function (t) {
+                return '<button class="mm-seg-btn' + (cfg.sumPrompt === t.prompt ? ' active' : '') + '" data-sum-tpl="' + t.id + '" type="button">' + esc(t.label) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="mm-field">' +
+              '<div class="mm-label">总结提示词</div>' +
+              '<div class="mm-input-box"><textarea class="mm-textarea" id="mmSumPrompt" ' + NO_AUTO + '>' + esc(cfg.sumPrompt) + '</textarea></div>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+
+        '<div class="mm-field">' +
+          '<div class="mm-label">记录周期</div>' +
+          '<div class="mm-seg">' +
+            [10, 15, 20].map(function (n) {
+              return '<button class="mm-seg-btn' + (cfg.autoEvery === n ? ' active' : '') + '" data-set-every="' + n + '" type="button">每 ' + n + ' 句</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="mm-field">' +
+          '<div class="mm-label">长期检索条数（核心与近期短期独立常驻，不占此名额）</div>' +
+          '<div class="mm-seg">' +
+            [3, 4, 6].map(function (k) {
+              return '<button class="mm-seg-btn' + (cfg.topK === k ? ' active' : '') + '" data-set-topk="' + k + '" type="button">' + k + ' 条</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="mm-card">' +
+        '<div class="mm-row">' +
+          '<div>' +
+            '<div class="mm-row-title">向量检索 (Embedding)</div>' +
+            '<div class="mm-row-sub">可选叠加项；开启后按语义相似度翻找长期记忆</div>' +
+          '</div>' +
+          '<button class="mm-switch' + (cfg.embedEnabled ? ' on' : '') + '" id="mmEmbedSwitch" type="button"><div class="mm-switch-thumb"></div></button>' +
+        '</div>' +
+
+        (cfg.embedEnabled ? (
+          '<div>' +
+            '<div class="mm-preset-grid">' +
+              Core.EMBED_PRESETS.map(function (p) {
+                return '<button class="mm-preset-btn" data-embed-preset="' + p.id + '" type="button">' + esc(p.label) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="mm-field"><div class="mm-label">Base URL</div><div class="mm-input-box"><input type="text" class="mm-input" id="mmEmbedUrl" value="' + esc(cfg.embedUrl) + '" placeholder="https://api.siliconflow.cn/v1" ' + NO_AUTO + '></div></div>' +
+            '<div class="mm-field"><div class="mm-label">API Key</div><div class="mm-input-box"><input type="password" class="mm-input" id="mmEmbedKey" value="' + esc(cfg.embedKey) + '" placeholder="sk-..." ' + NO_AUTO + '></div></div>' +
+            '<div class="mm-field"><div class="mm-label">向量模型</div><div class="mm-input-box"><input type="text" class="mm-input" id="mmEmbedModel" value="' + esc(cfg.embedModel) + '" placeholder="BAAI/bge-m3" ' + NO_AUTO + '><button class="mm-fetch-btn" id="mmFetchEmbedBtn" type="button">拉取模型</button></div>' + embedModelsHtml + '</div>' +
+            '<div class="mm-btn-row"><button class="mm-action-btn" id="mmTestEmbedBtn" type="button">测试连接</button><button class="mm-action-btn is-dark" id="mmSyncVecBtn" type="button">补全向量</button></div>' +
+          '</div>'
+        ) : '') +
+      '</div>' +
+
+      '<div class="mm-card">' +
+        '<div class="mm-row-title">模拟捞记忆</div>' +
+        '<div class="mm-row-sub">输入一句聊天内容，预览当前会给角色注入哪些记忆</div>' +
+        '<div class="mm-field"><select class="mm-select" id="mmSimCharSel">' + simOptions + '</select></div>' +
+        '<div class="mm-field"><div class="mm-input-box"><input type="text" class="mm-input" id="mmSimInput" value="' + esc(simQuery) + '" placeholder="输入测试话题，如：周末吃甜品" ' + NO_AUTO + ' /><button class="mm-fetch-btn" id="mmSimRunBtn" type="button">测试</button></div></div>' +
+        simResultHtml +
+      '</div>' +
+
+      '<div class="mm-card">' +
+        '<div class="mm-row-title">记忆备份与管理</div>' +
+        '<div class="mm-row-sub">共 ' + Core.getMemories().length + ' 条本地记忆，支持导出或去重合并导入</div>' +
+        '<div class="mm-btn-row"><button class="mm-action-btn" id="mmExportBtn" type="button">导出备份</button><button class="mm-action-btn" id="mmImportBtn" type="button">导入备份</button></div>' +
+        '<button class="mm-action-btn is-danger" id="mmClearAllBtn" type="button" style="width:100%;margin-top:10px;">清空全部本地记忆</button>' +
+      '</div>';
+
+    var bindInp = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('input', function () { fn(el.value); }); };
+    bindInp('mmSumPrompt', function (v) { cfg.sumPrompt = v; Core.saveCfg(); });
+    bindInp('mmEmbedUrl', function (v) { cfg.embedUrl = v; Core.saveCfg(); });
+    bindInp('mmEmbedKey', function (v) { cfg.embedKey = v; Core.saveCfg(); });
+    bindInp('mmEmbedModel', function (v) { cfg.embedModel = v; Core.saveCfg(); });
+    bindInp('mmSimInput', function (v) { simQuery = v; });
+
+    var simSel = document.getElementById('mmSimCharSel');
+    if (simSel) simSel.addEventListener('change', function () { simCharId = simSel.value; simResults = null; renderSettingsPanel(); });
+    box.querySelectorAll('button').forEach(bindPress);
   }
 
-  function loadCfg() {
-    try {
-      var raw = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-      return {
-        autoEnabled: raw.autoEnabled !== false,
-        autoSummarize: !!raw.autoSummarize,
-        autoEvery: Number(raw.autoEvery) || 15,
-        topK: Number(raw.topK) || 4,
-        sumPrompt: raw.sumPrompt || SUM_TEMPLATES[0].prompt,
-        embedEnabled: !!raw.embedEnabled,
-        embedUrl: raw.embedUrl || '',
-        embedKey: raw.embedKey || '',
-        embedModel: raw.embedModel || ''
-      };
-    } catch (e) {
-      return {
-        autoEnabled: true, autoSummarize: false, autoEvery: 15, topK: 4,
-        sumPrompt: SUM_TEMPLATES[0].prompt,
-        embedEnabled: false, embedUrl: '', embedKey: '', embedModel: ''
-      };
+  /* ====== 搜索与新建/编辑弹窗 ====== */
+  function setSearchOpen(open) {
+    searchOpen = !!open;
+    var wrap = document.getElementById('mmSearchWrap');
+    var btn = document.getElementById('mmSearchBtn');
+    var inp = document.getElementById('mmSearchInput');
+    var clr = document.getElementById('mmSearchClear');
+    if (wrap) wrap.classList.toggle('is-open', searchOpen);
+    if (btn) btn.classList.toggle('is-active', searchOpen);
+    if (searchOpen) { if (inp) setTimeout(function () { inp.focus(); }, 60); }
+    else {
+      searchKeyword = '';
+      if (inp) { inp.value = ''; inp.blur(); }
+      if (clr) clr.classList.remove('is-show');
+      renderBookPanel();
     }
   }
 
-  function loadStates() {
-    try {
-      var raw = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
-      return (raw && typeof raw === 'object') ? raw : {};
-    } catch (e) { return {}; }
+  function syncModalLayerUI() {
+    root.querySelectorAll('#mmModalLayerSeg [data-m-layer]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-m-layer') === modalLayer);
+    });
   }
 
-  var memories = loadList();
-  var cfg = loadCfg();
-  var states = loadStates();
-  var listeners = [];
+  function openMemoryModal(memObj, defaultCharId, defaultLayer) {
+    editingMemId = memObj ? memObj.id : '';
+    modalLayer = memObj ? (memObj.layer || 'long') : (defaultLayer || 'long');
+    modalArc = memObj ? !!memObj.isArc : false;
 
-  function emitChange() {
-    listeners.forEach(function (fn) { try { fn(); } catch (e) {} });
-  }
-  function saveList() { localStorage.setItem(LIST_KEY, JSON.stringify(memories)); emitChange(); }
-  function saveCfg() { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); emitChange(); }
-  function saveStates() { localStorage.setItem(STATE_KEY, JSON.stringify(states)); emitChange(); }
+    var sel = document.getElementById('mmModalCharSel');
+    sel.innerHTML = '<option value="global">通用记忆</option>' + Core.getCharsList().map(function (c) {
+      return '<option value="' + esc(c.id) + '">' + esc(c.name || c.nickname || '未命名') + '</option>';
+    }).join('');
+    sel.value = memObj ? (memObj.charId || 'global') : (defaultCharId || 'global');
 
-  function reload() {
-    memories = loadList();
-    cfg = loadCfg();
-    states = loadStates();
-  }
-
-  function getCharsList() {
-    return (window.PhoneArchive && window.PhoneArchive.getChars) ? window.PhoneArchive.getChars() : [];
+    document.getElementById('mmModalTitle').textContent = memObj ? '编辑记忆' : '新建记忆';
+    document.getElementById('mmModalContent').value = memObj ? (memObj.content || '') : '';
+    document.getElementById('mmModalKeywords').value = memObj ? Core.splitKeywords(memObj.keywords).join(' ') : '';
+    document.getElementById('mmModalArcSwitch').classList.toggle('on', modalArc);
+    syncModalLayerUI();
+    document.getElementById('mmModal').classList.add('open');
   }
 
-  function getCharName(charId) {
-    if (!charId || charId === 'global') return '通用记忆';
-    var c = getCharsList().find(function (x) { return x.id === charId; });
-    return c ? (c.name || c.nickname || '未命名') : '已删除角色';
+  function closeMemoryModal() {
+    var modal = document.getElementById('mmModal');
+    modal.classList.remove('open', 'is-kb-open');
+    modal.style.height = '';
+    modal.style.bottom = '';
   }
 
-  function getCharAvatar(charId) {
-    if (!charId || charId === 'global') return '';
-    return (window.PhoneArchive && window.PhoneArchive.getCharAvatar) ? (window.PhoneArchive.getCharAvatar(charId) || '') : '';
+  function switchTab(tab) {
+    currentTab = tab;
+    var isBook = tab === 'book';
+    if (!isBook && searchOpen) setSearchOpen(false);
+    document.getElementById('mmBottomBar').classList.toggle('is-book', isBook);
+    document.getElementById('mmTitle').textContent = isBook ? '记忆本' : '记忆设置';
+    document.getElementById('mmSearchBtn').style.display = isBook ? 'inline-flex' : 'none';
+    document.getElementById('mmAddBtn').style.display = isBook ? 'inline-flex' : 'none';
+    document.getElementById('mmPanelSettings').classList.toggle('active', !isBook);
+    document.getElementById('mmPanelBook').classList.toggle('active', isBook);
+    root.querySelectorAll('.mm-tab').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-mm-tab') === tab); });
+    if (isBook) renderBookPanel();
+    else renderSettingsPanel();
   }
 
-  function formatDateTag(ts) {
-    var d = new Date(ts || Date.now());
-    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  // 挂载 3D 小行星详情页
+  if (window._PhoneMemoryDetail) {
+    window._PhoneMemoryDetail.mount(document.getElementById('mmWrap'), {
+      bindPress: bindPress,
+      showToast: showToast,
+      openMemoryModal: openMemoryModal
+    });
   }
 
-  function normalizeBaseUrl(rawUrl) {
-    var s = String(rawUrl || '').trim().replace(/\/+$/, '').replace(/\/(chat\/completions|embeddings|models)$/i, '');
-    if (s && !/^https?:\/\//i.test(s)) s = 'https://' + s;
-    return s;
-  }
+  Core.onChange(function () {
+    if (currentTab === 'book') renderBookPanel();
+    if (window._PhoneMemoryDetail) window._PhoneMemoryDetail.refresh();
+  });
 
-  /* ====== 对接 API App 里的副 API / 主语言模型 ====== */
-  function resolveSummaryEndpoint() {
-    var llm = null;
-    if (window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function') {
-      llm = window.PhoneAPI.getConfig('llm');
+  ['mmBackBtn', 'mmSearchBtn', 'mmSearchCancel', 'mmAddBtn', 'mmCloseModal', 'mmSaveBtn'].forEach(function (id) {
+    bindPress(document.getElementById(id));
+  });
+  root.querySelectorAll('.mm-tab, #mmModalLayerSeg button').forEach(bindPress);
+
+  root.querySelectorAll('.mm-tab').forEach(function (el) {
+    el.addEventListener('click', function () { switchTab(el.getAttribute('data-mm-tab')); });
+  });
+  document.getElementById('mmSearchBtn').addEventListener('click', function () { setSearchOpen(!searchOpen); });
+  document.getElementById('mmSearchCancel').addEventListener('click', function () { setSearchOpen(false); });
+  document.getElementById('mmSearchClear').addEventListener('click', function () {
+    searchKeyword = '';
+    var inp = document.getElementById('mmSearchInput');
+    inp.value = '';
+    document.getElementById('mmSearchClear').classList.remove('is-show');
+    renderBookPanel();
+    inp.focus();
+  });
+  document.getElementById('mmSearchInput').addEventListener('input', function () {
+    searchKeyword = this.value || '';
+    document.getElementById('mmSearchClear').classList.toggle('is-show', !!searchKeyword);
+    renderBookPanel();
+  });
+
+  document.getElementById('mmAddBtn').addEventListener('click', function () { openMemoryModal(null, 'global', 'long'); });
+  document.getElementById('mmCloseModal').addEventListener('click', closeMemoryModal);
+  document.getElementById('mmModal').addEventListener('click', function (e) { if (e.target === this) closeMemoryModal(); });
+  document.getElementById('mmModalLayerSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-m-layer]');
+    if (b) { modalLayer = b.getAttribute('data-m-layer'); syncModalLayerUI(); }
+  });
+  document.getElementById('mmModalArcSwitch').addEventListener('click', function () {
+    modalArc = !modalArc;
+    this.classList.toggle('on', modalArc);
+  });
+
+  document.getElementById('mmSaveBtn').addEventListener('click', function () {
+    var text = document.getElementById('mmModalContent').value.trim();
+    if (!text) { showToast('请填写记忆内容'); return; }
+    var charId = document.getElementById('mmModalCharSel').value || 'global';
+    var kws = document.getElementById('mmModalKeywords').value || '';
+    closeMemoryModal();
+    if (editingMemId) {
+      Core.updateMemory(editingMemId, { charId: charId, layer: modalLayer, content: text, keywords: kws, isArc: modalArc }).then(function () {
+        showToast('已更新记忆');
+      });
     } else {
+      Core.addMemory({ charId: charId, layer: modalLayer, content: text, keywords: kws, isArc: modalArc, source: 'manual' }).then(function () {
+        showToast('已保存记忆');
+      });
+    }
+  });
+
+  document.getElementById('mmPanelBook').addEventListener('click', function (e) {
+    var enterBtn = e.target.closest('[data-enter-char]');
+    var card = e.target.closest('[data-open-char]');
+    var cid = enterBtn ? enterBtn.getAttribute('data-enter-char') : (card ? card.getAttribute('data-open-char') : '');
+    if (cid && window._PhoneMemoryDetail) window._PhoneMemoryDetail.open(cid);
+  });
+
+  document.getElementById('mmImportFile').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
       try {
-        var raw = JSON.parse(localStorage.getItem('phone_api_config_v2') || '{}');
-        llm = raw && raw.llm;
-      } catch (e) {}
+        var parsed = JSON.parse(reader.result);
+        var arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.memories) ? parsed.memories : []);
+        if (!arr.length) { showToast('备份文件中无有效记忆'); return; }
+        var added = Core.importMemories(arr);
+        renderSettingsPanel();
+        showToast(added ? ('已导入 ' + added + ' 条记忆') : '记忆均已存在，无新增');
+      } catch (err) { showToast('导入失败，请确认是有效 JSON 备份'); }
+    };
+    reader.readAsText(file);
+    this.value = '';
+  });
+
+  document.getElementById('mmPanelSettings').addEventListener('click', function (e) {
+    var cfg = Core.getCfg();
+    if (e.target.closest('#mmAutoSwitch')) { cfg.autoEnabled = !cfg.autoEnabled; Core.saveCfg(); renderSettingsPanel(); return; }
+    if (e.target.closest('#mmSummarizeSwitch')) { cfg.autoSummarize = !cfg.autoSummarize; Core.saveCfg(); renderSettingsPanel(); return; }
+    var tplBtn = e.target.closest('[data-sum-tpl]');
+    if (tplBtn) {
+      var tpl = Core.SUM_TEMPLATES.find(function (t) { return t.id === tplBtn.getAttribute('data-sum-tpl'); });
+      if (tpl) { cfg.sumPrompt = tpl.prompt; Core.saveCfg(); renderSettingsPanel(); }
+      return;
     }
-    if (!llm) return null;
-    if (llm.useSub && llm.subUrl && llm.subKey && llm.subModel) {
-      return { provider: llm.subProvider || 'openai', url: normalizeBaseUrl(llm.subUrl), key: String(llm.subKey).trim(), model: String(llm.subModel).trim(), isSub: true };
+    if (e.target.closest('#mmEmbedSwitch')) { cfg.embedEnabled = !cfg.embedEnabled; Core.saveCfg(); renderSettingsPanel(); return; }
+    var presetBtn = e.target.closest('[data-embed-preset]');
+    if (presetBtn) {
+      var found = Core.EMBED_PRESETS.find(function (p) { return p.id === presetBtn.getAttribute('data-embed-preset'); });
+      if (found) {
+        cfg.embedUrl = found.url; cfg.embedModel = found.model; fetchedEmbedModels = [];
+        Core.saveCfg(); renderSettingsPanel(); showToast('已填入 ' + found.label + '，填写 Key 即可');
+      }
+      return;
     }
-    if (llm.url && llm.key && llm.model) {
-      return { provider: llm.provider || 'openai', url: normalizeBaseUrl(llm.url), key: String(llm.key).trim(), model: String(llm.model).trim(), isSub: false };
+    if (e.target.closest('#mmFetchEmbedBtn')) {
+      showToast('正在拉取模型...');
+      Core.fetchModelsList(cfg.embedUrl, cfg.embedKey).then(function (list) {
+        list.sort(function (a, b) { return (/embed|bge/i.test(a) ? 0 : 1) - (/embed|bge/i.test(b) ? 0 : 1); });
+        fetchedEmbedModels = list; renderSettingsPanel(); showToast('已拉取 ' + list.length + ' 个模型');
+      }).catch(function (err) { showToast((err && err.message) || '拉取失败'); });
+      return;
     }
-    return null;
-  }
-
-  function callSummaryLLM(promptText, sourceLabel) {
-    var ep = resolveSummaryEndpoint();
-    if (!ep) return Promise.reject(new Error('请先在 API 配置中填写语言模型或副 API'));
-    var isAnth = ep.provider === 'anthropic';
-    var url = isAnth ? (ep.url + '/messages') : (ep.url + '/chat/completions');
-    var headers = { 'Content-Type': 'application/json' };
-    if (isAnth) {
-      headers['x-api-key'] = ep.key;
-      headers['anthropic-version'] = '2023-06-01';
-    } else {
-      headers['Authorization'] = 'Bearer ' + ep.key;
+    var embedChip = e.target.closest('[data-pick-embed-model]');
+    if (embedChip) { cfg.embedModel = embedChip.getAttribute('data-pick-embed-model'); Core.saveCfg(); renderSettingsPanel(); return; }
+    var everyBtn = e.target.closest('[data-set-every]');
+    if (everyBtn) { cfg.autoEvery = parseInt(everyBtn.getAttribute('data-set-every'), 10) || 15; Core.saveCfg(); renderSettingsPanel(); return; }
+    var topkBtn = e.target.closest('[data-set-topk]');
+    if (topkBtn) { cfg.topK = parseInt(topkBtn.getAttribute('data-set-topk'), 10) || 4; Core.saveCfg(); renderSettingsPanel(); return; }
+    if (e.target.closest('#mmTestEmbedBtn')) {
+      showToast('正在测试向量连接...');
+      Core.fetchEmbedding('测试记忆连通性').then(function (vec) { showToast('连接成功（维度 ' + vec.length + '）'); }).catch(function (err) { showToast((err && err.message) || '连接失败'); });
+      return;
     }
-    var body = isAnth
-      ? { model: ep.model, max_tokens: 400, messages: [{ role: 'user', content: promptText }] }
-      : { model: ep.model, temperature: 0.3, messages: [{ role: 'user', content: promptText }] };
-
-    return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok) {
-          var errMsg = (data && data.error && data.error.message) || ('请求失败 ' + res.status);
-          if (window.PhoneAPI && window.PhoneAPI.addLog) {
-            window.PhoneAPI.addLog({ module: 'LLM', ok: false, source: sourceLabel || '记忆总结', endpoint: url, raw: errMsg, status: res.status });
-          }
-          throw new Error(errMsg);
-        }
-        var content = isAnth
-          ? (data && data.content && data.content[0] && data.content[0].text)
-          : (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
-        if (!content) throw new Error('模型未返回内容');
-        if (window.PhoneAPI && window.PhoneAPI.addLog) {
-          window.PhoneAPI.addLog({ module: 'LLM', ok: true, source: sourceLabel || '记忆总结', endpoint: url, raw: ep.model });
-        }
-        return String(content).trim();
-      });
-    });
-  }
-
-  /* ====== 向量模型与检索 ====== */
-  function fetchModelsList(rawUrl, apiKey) {
-    var base = normalizeBaseUrl(rawUrl);
-    var key = String(apiKey || '').trim();
-    if (!base) return Promise.reject(new Error('请先填写 Base URL'));
-    var headers = {};
-    if (key) headers['Authorization'] = 'Bearer ' + key;
-    return fetch(base + '/models', { headers: headers }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok) throw new Error((data && data.error && data.error.message) || ('拉取失败 ' + res.status));
-        var arr = Array.isArray(data && data.data) ? data.data : (Array.isArray(data) ? data : []);
-        var ids = arr.map(function (m) { return m.id || m.name || ''; }).filter(Boolean);
-        if (!ids.length) throw new Error('未返回可用模型');
-        return ids;
-      });
-    });
-  }
-
-  function fetchEmbedding(text) {
-    var base = normalizeBaseUrl(cfg.embedUrl);
-    var key = (cfg.embedKey || '').trim();
-    var model = (cfg.embedModel || '').trim();
-    if (!base || !key || !model) return Promise.reject(new Error('请先填写完整向量接口信息'));
-    return fetch(base + '/embeddings', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: model, input: String(text || '').slice(0, 2000) })
-    }).then(function (res) {
-      return res.json().then(function (data) {
-        if (!res.ok) throw new Error((data && data.error && data.error.message) || ('请求失败 ' + res.status));
-        var vec = data && data.data && data.data[0] && data.data[0].embedding;
-        if (!Array.isArray(vec)) throw new Error('返回格式不包含 embedding 向量');
-        return vec;
-      });
-    });
-  }
-
-  function cosineSim(a, b) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || !a.length) return 0;
-    var dot = 0, na = 0, nb = 0;
-    for (var i = 0; i < a.length; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-    var denom = Math.sqrt(na) * Math.sqrt(nb);
-    return denom ? dot / denom : 0;
-  }
-
-  function makeBigrams(str) {
-    var clean = String(str || '').toLowerCase().replace(/[^\u4e00-\u9fffa-z0-9]/g, '');
-    var set = {};
-    for (var i = 0; i < clean.length; i++) {
-      set[clean[i]] = true;
-      if (i + 1 < clean.length) set[clean.slice(i, i + 2)] = true;
+    if (e.target.closest('#mmSyncVecBtn')) {
+      if (syncingVec) return;
+      var pending = Core.getMemories().filter(function (m) { return !m.hasVector && m.content; });
+      if (!pending.length) { showToast('所有记忆均已建立向量'); return; }
+      syncingVec = true;
+      showToast('正在补全 ' + pending.length + ' 条向量...');
+      Promise.all(pending.map(Core.buildVectorForMemory)).then(function () { syncingVec = false; showToast('向量补全完成'); });
+      return;
     }
-    return Object.keys(set);
-  }
-
-  function textSimilarity(a, b) {
-    var sa = makeBigrams(a), sb = makeBigrams(b);
-    if (!sa.length || !sb.length) return 0;
-    var map = {};
-    sb.forEach(function (k) { map[k] = true; });
-    var inter = 0;
-    sa.forEach(function (k) { if (map[k]) inter++; });
-    return inter / Math.max(sa.length, sb.length);
-  }
-
-  function bonusWeight(item) {
-    var hits = Math.min(20, Number(item.hits) || 0);
-    var ageDays = Math.max(0, (Date.now() - (item.createdAt || Date.now())) / 86400000);
-    var recency = Math.max(0, 0.08 - ageDays * 0.002);
-    var arcBonus = item.isArc ? 0.12 : 0;
-    return hits * 0.015 + recency + arcBonus;
-  }
-
-  function localScore(query, item) {
-    var qStr = String(query || '').toLowerCase();
-    var qTokens = makeBigrams(qStr);
-    if (!qTokens.length) return bonusWeight(item);
-    var target = String(item.content || '').toLowerCase();
-    var hits = 0;
-    qTokens.forEach(function (t) { if (target.indexOf(t) !== -1) hits += (t.length > 1 ? 2 : 0.6); });
-    splitKeywords(item.keywords).forEach(function (kw) {
-      var low = kw.toLowerCase();
-      if (low && qStr.indexOf(low) !== -1) hits += 3.5;
-    });
-    return (hits / Math.max(4, qTokens.length)) + bonusWeight(item);
-  }
-
-  function buildVectorForMemory(item) {
-    if (!cfg.embedEnabled || !cfg.embedUrl || !cfg.embedKey || !cfg.embedModel) return Promise.resolve(false);
-    var kwText = splitKeywords(item.keywords).join(' ');
-    return fetchEmbedding(kwText ? (item.content + ' ' + kwText) : item.content).then(function (vec) {
-      item.hasVector = true;
-      saveList();
-      if (window.PhoneDB) return window.PhoneDB.set('memory_vec_' + item.id, vec).then(function () { return true; });
-      return true;
-    }).catch(function () { return false; });
-  }
-
-  /* ====== CRUD 与三层操作 ====== */
-  function addMemoryItem(opts) {
-    var content = String(opts && opts.content || '').trim();
-    if (!content) return Promise.resolve(null);
-    var layer = opts.layer || (opts.pinned ? 'core' : (opts.source === 'auto' ? 'short' : 'long'));
-    var item = normalizeItem({
-      charId: opts.charId || 'global',
-      layer: layer,
-      pinned: layer === 'core',
-      isArc: !!opts.isArc,
-      content: content,
-      keywords: opts.keywords,
-      source: opts.source || 'manual',
-      hits: opts.hits || 0,
-      createdAt: opts.createdAt || Date.now()
-    });
-    memories.unshift(item);
-    saveList();
-    return buildVectorForMemory(item).then(function () { return item; });
-  }
-
-  function updateMemoryItem(id, patch) {
-    var target = memories.find(function (m) { return m.id === id; });
-    if (!target) return Promise.resolve(null);
-    var contentChanged = patch.content !== undefined && patch.content !== target.content;
-    if (patch.content !== undefined) target.content = String(patch.content).trim();
-    if (patch.keywords !== undefined) target.keywords = splitKeywords(patch.keywords);
-    if (patch.layer !== undefined) { target.layer = patch.layer; target.pinned = patch.layer === 'core'; }
-    if (patch.isArc !== undefined) target.isArc = !!patch.isArc;
-    if (patch.charId !== undefined) target.charId = patch.charId;
-    if (contentChanged) target.hasVector = false;
-    saveList();
-    return contentChanged ? buildVectorForMemory(target).then(function () { return target; }) : Promise.resolve(target);
-  }
-
-  function deleteMemoryItem(id) {
-    memories = memories.filter(function (m) { return m.id !== id; });
-    saveList();
-    if (window.PhoneDB) window.PhoneDB.del('memory_vec_' + id);
-  }
-
-  function getCharState(charId) {
-    var s = states[charId || 'global'] || {};
-    return { relation: s.relation || '', mood: s.mood || '', current: s.current || '' };
-  }
-
-  function setCharState(charId, patch) {
-    var key = charId || 'global';
-    states[key] = Object.assign(getCharState(key), patch || {});
-    saveStates();
-  }
-
-  function recordHits(items, dryRun) {
-    if (dryRun || !items || !items.length) return;
-    var now = Date.now();
-    items.forEach(function (m) { m.hits = (Number(m.hits) || 0) + 1; m.lastHitAt = now; });
-    saveList();
-  }
-
-  function searchMemories(queryText, options) {
-    var opts = options || {};
-    var charId = opts.charId || '';
-    var topK = opts.topK || cfg.topK || 4;
-    var dryRun = !!opts.dryRun;
-
-    var pool = memories.filter(function (m) {
-      if (!m.content) return false;
-      if (!charId) return true;
-      return m.charId === charId || m.charId === 'global';
-    });
-    if (!pool.length) return Promise.resolve([]);
-
-    // 核心层永久常驻 + 最近 2 条短期动态常驻，均不挤占长期检索 topK 名额
-    var coreList = pool.filter(function (m) { return m.layer === 'core'; });
-    var shortList = pool.filter(function (m) { return m.layer === 'short'; })
-      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })
-      .slice(0, 2);
-    var longList = pool.filter(function (m) { return m.layer === 'long'; });
-
-    function finalize(pickedLong) {
-      var res = coreList.concat(shortList).concat(pickedLong);
-      recordHits(pickedLong, dryRun);
-      return res;
+    if (e.target.closest('#mmSimRunBtn')) {
+      if (!simQuery.trim()) { showToast('请先输入一句测试话题'); return; }
+      Core.search(simQuery.trim(), { charId: simCharId, dryRun: true }).then(function (res) { simResults = res; renderSettingsPanel(); });
+      return;
     }
-
-    function fallbackLocal() {
-      var scored = longList.map(function (m) { return { item: m, score: localScore(queryText, m) }; })
-        .sort(function (a, b) {
-          if (b.score !== a.score) return b.score - a.score;
-          return (b.item.createdAt || 0) - (a.item.createdAt || 0);
-        });
-      return finalize(scored.slice(0, topK).map(function (x) { return x.item; }));
+    if (e.target.closest('#mmExportBtn')) {
+      var blob = new Blob([JSON.stringify({ exportedAt: Date.now(), memories: Core.getMemories() }, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'phone_memories_' + Core.formatDateTag(Date.now()) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+      showToast('已导出记忆备份');
+      return;
     }
-
-    if (!longList.length) return Promise.resolve(finalize([]));
-    if (!cfg.embedEnabled || !cfg.embedUrl || !cfg.embedKey || !cfg.embedModel || !window.PhoneDB) {
-      return Promise.resolve(fallbackLocal());
+    if (e.target.closest('#mmImportBtn')) { document.getElementById('mmImportFile').click(); return; }
+    if (e.target.closest('#mmClearAllBtn')) {
+      if (!Core.getMemories().length) { showToast('暂无记忆可清空'); return; }
+      if (!confirm('确定要清空全部本地记忆吗？此操作不可撤销。')) return;
+      Core.clearAll();
+      simResults = null;
+      renderSettingsPanel();
+      showToast('已清空全部本地记忆');
     }
+  });
 
-    return fetchEmbedding(queryText).then(function (qVec) {
-      return Promise.all(longList.map(function (m) {
-        return window.PhoneDB.get('memory_vec_' + m.id).then(function (vec) {
-          if (Array.isArray(vec) && vec.length) return { item: m, score: cosineSim(qVec, vec) + bonusWeight(m) };
-          return { item: m, score: localScore(queryText, m) * 0.45 };
-        });
-      })).then(function (scored) {
-        scored.sort(function (a, b) { return b.score - a.score; });
-        return finalize(scored.slice(0, topK).map(function (x) { return x.item; }));
-      });
-    }).catch(function () { return fallbackLocal(); });
-  }
+  renderSettingsPanel();
 
-  function parseSummaryOutput(rawText) {
-    var txt = String(rawText || '').trim();
-    if (!txt || /^NONE\.?$/i.test(txt)) return null;
-    var kws = [];
-    var match = txt.match(/(?:关键词|Keywords?)[:：]\s*([^\n]+)$/i);
-    if (match) {
-      kws = splitKeywords(match[1]);
-      txt = txt.replace(match[0], '').trim();
+  new MutationObserver(function () {
+    if (root.classList.contains('open')) {
+      Core.reload();
+      if (currentTab === 'book') renderBookPanel();
+      else renderSettingsPanel();
+    } else if (window._PhoneMemoryDetail) {
+      window._PhoneMemoryDetail.close();
     }
-    var dateTag = '[' + formatDateTag(Date.now()) + '] ';
-    if (txt && txt.indexOf('[') !== 0) txt = dateTag + txt;
-    return { content: txt, keywords: kws };
-  }
-
-  function isDuplicateRecent(charId, text) {
-    return memories.filter(function (m) { return m.charId === charId; }).slice(0, 8)
-      .some(function (m) { return textSimilarity(m.content, text) >= 0.72; });
-  }
-
-  function filterMeaningfulLines(msgs, charName) {
-    var fillerRe = /^(哈哈+|嗯+|哦+|好[的啊呀]?|行|可以|早安?|晚安|在吗|睡了吗|拜拜|ok|okay)[！!。.~～]*$/i;
-    var lines = [];
-    msgs.forEach(function (m) {
-      var txt = String(m.content || '').replace(/\s+/g, ' ').trim();
-      if (!txt || txt.length <= 2 || fillerRe.test(txt)) return;
-      lines.push((m.role === 'user' ? 'User' : charName) + '：' + txt);
-    });
-    return lines;
-  }
-
-  function autoCapture(params) {
-    if (!cfg.autoEnabled) return Promise.resolve(null);
-    var p = params || {};
-    var charId = p.charId || 'global';
-    var charName = p.charName || getCharName(charId);
-    var msgs = Array.isArray(p.messages) ? p.messages : [];
-    var lines = filterMeaningfulLines(msgs, charName);
-    if (!lines.length) return Promise.resolve(null);
-    var transcript = lines.join('\n');
-
-    if (cfg.autoSummarize) {
-      var fullPrompt = (cfg.sumPrompt || SUM_TEMPLATES[0].prompt).trim() + '\n\n对话记录：\n' + transcript;
-      var runner = resolveSummaryEndpoint()
-        ? callSummaryLLM(fullPrompt, '自动总结记忆')
-        : (typeof p.callLLM === 'function' ? Promise.resolve(p.callLLM(fullPrompt)) : Promise.reject(new Error('no_llm')));
-
-      return runner.then(function (summary) {
-        var parsed = parseSummaryOutput(summary);
-        if (!parsed || !parsed.content || isDuplicateRecent(charId, parsed.content)) return null;
-        return addMemoryItem({ charId: charId, layer: 'short', content: parsed.content, keywords: parsed.keywords, source: 'auto' });
-      }).catch(function () {
-        var fb = '[' + formatDateTag(Date.now()) + '] ' + transcript.slice(0, 220);
-        if (isDuplicateRecent(charId, fb)) return null;
-        return addMemoryItem({ charId: charId, layer: 'short', content: fb, source: 'auto' });
-      });
-    }
-
-    var plain = '[' + formatDateTag(Date.now()) + '] ' + transcript.slice(0, 220);
-    if (isDuplicateRecent(charId, plain)) return Promise.resolve(null);
-    return addMemoryItem({ charId: charId, layer: 'short', content: plain, source: 'auto' });
-  }
-
-  /* ====== 短期一键沉淀到长期 ====== */
-  function distillShortToLong(charId) {
-    var shorts = memories.filter(function (m) { return m.charId === charId && m.layer === 'short'; });
-    if (!shorts.length) return Promise.reject(new Error('当前暂无可沉淀的短期记忆'));
-    var combined = shorts.slice().reverse().map(function (m, i) { return (i + 1) + '. ' + m.content; }).join('\n');
-    var prompt = '请将以下多条短期动态合并提炼为 1 条精炼的长期记忆，去掉过时琐碎细节，保留关键事件、约定与最新状态变化，明确写出人名，末尾附「关键词：词1 词2 词3」：\n\n' + combined;
-
-    var runner = resolveSummaryEndpoint()
-      ? callSummaryLLM(prompt, '短期沉淀至长期')
-      : Promise.resolve('[' + formatDateTag(Date.now()) + '] ' + shorts.map(function (m) { return m.content.replace(/^\[[^\]]+\]\s*/, ''); }).join('；').slice(0, 280));
-
-    return runner.then(function (resText) {
-      var parsed = parseSummaryOutput(resText) || { content: '[' + formatDateTag(Date.now()) + '] ' + String(resText).trim(), keywords: [] };
-      var shortIds = {};
-      shorts.forEach(function (s) { shortIds[s.id] = true; });
-      memories = memories.filter(function (m) { return !shortIds[m.id]; });
-      if (window.PhoneDB) Object.keys(shortIds).forEach(function (id) { window.PhoneDB.del('memory_vec_' + id); });
-      return addMemoryItem({ charId: charId, layer: 'long', content: parsed.content, keywords: parsed.keywords, source: 'distill' });
-    });
-  }
-
-  function importMemories(rawArr) {
-    var existIds = {}, existKeys = {};
-    memories.forEach(function (m) {
-      existIds[m.id] = true;
-      existKeys[(m.charId || 'global') + '|' + m.content] = true;
-    });
-    var added = 0;
-    rawArr.forEach(function (raw) {
-      var item = normalizeItem(raw);
-      if (!item || !item.content) return;
-      var key = item.charId + '|' + item.content;
-      if (existIds[item.id] || existKeys[key]) return;
-      item.hasVector = false;
-      memories.push(item);
-      existKeys[key] = true;
-      added++;
-    });
-    if (added) saveList();
-    return added;
-  }
-
-  function clearAll() {
-    var old = memories.slice();
-    memories = [];
-    states = {};
-    saveList();
-    saveStates();
-    if (window.PhoneDB) old.forEach(function (m) { window.PhoneDB.del('memory_vec_' + m.id); });
-  }
-
-  window.PhoneMemory = {
-    getConfig: function () { return Object.assign({}, cfg); },
-    getMemories: function (charId) {
-      return charId ? memories.filter(function (m) { return m.charId === charId || m.charId === 'global'; }) : memories.slice();
-    },
-    getCharState: getCharState,
-    setCharState: setCharState,
-    addMemory: addMemoryItem,
-    search: searchMemories,
-    autoCapture: autoCapture,
-    distillShortToLong: distillShortToLong
-  };
-
-  window._PhoneMemoryCore = {
-    EMBED_PRESETS: EMBED_PRESETS,
-    SUM_TEMPLATES: SUM_TEMPLATES,
-    getMemories: function () { return memories; },
-    getCfg: function () { return cfg; },
-    saveCfg: saveCfg,
-    reload: reload,
-    onChange: function (fn) { listeners.push(fn); },
-    getCharsList: getCharsList,
-    getCharName: getCharName,
-    getCharAvatar: getCharAvatar,
-    getCharState: getCharState,
-    setCharState: setCharState,
-    addMemory: addMemoryItem,
-    updateMemory: updateMemoryItem,
-    deleteMemory: deleteMemoryItem,
-    search: searchMemories,
-    distillShortToLong: distillShortToLong,
-    buildVectorForMemory: buildVectorForMemory,
-    fetchModelsList: fetchModelsList,
-    fetchEmbedding: fetchEmbedding,
-    resolveSummaryEndpoint: resolveSummaryEndpoint,
-    importMemories: importMemories,
-    clearAll: clearAll,
-    splitKeywords: splitKeywords,
-    formatDateTag: formatDateTag
-  };
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
