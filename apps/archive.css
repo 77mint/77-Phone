@@ -1,7 +1,7 @@
 /* =========================================================
-   档案 App (apps/archive.css ?v=2)
+   档案 App (apps/archive.css ?v=3)
    - 与全站统一：#efefef 灰底白卡 / 三态深色 / 34px 纯白返回键 / 52px 居中图标底栏
-   - 首页签名放 ID 下方 + 右上角搜索展开 + 置顶与快捷菜单 + 批量整理 + 关系网筛选直达
+   - 卡片名字上缘对齐头像 + 签名下沉间距优化 + 右上角搜索展开 + 置顶与快捷菜单 + 批量整理
    ========================================================= */
 #app-archive {
   --ar-bg: #efefef;
@@ -310,7 +310,7 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 
 .ar-list { display: flex; flex-direction: column; gap: 12px; }
 
-/* 首页角色卡片：名字上缘对齐头像，ID 在名字下方，签名在 ID 下方 */
+/* 首页角色卡片：名字上缘对齐头像，签名自然下沉到头像中下方 */
 .ar-card {
   background: var(--ar-card);
   border: 0.5px solid var(--ar-border);
@@ -367,7 +367,7 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 .ar-card-info {
   flex: 1;
   min-width: 0;
-  padding-top: 1px;
+  padding-top: 2px;
 }
 
 .ar-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -419,7 +419,7 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
   font-size: calc(var(--app-font-size, 15px) - 2px);
   color: var(--ar-sub);
   line-height: 1.35;
-  margin-top: 3px;
+  margin-top: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
