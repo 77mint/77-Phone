@@ -1,8 +1,7 @@
 /* =========================================================
-   预设 App (apps/presets.js)
-   - 与世界书 / 档案 / 设置统一顶栏返回键（.mu-back-sm）、白底胶囊按钮、浅灰选中态底栏
-   - 线上 / 线下双场景，三列蓝文件夹与列表切换，酒馆 JSON 导入/导出
-   - 去掉冗余 Temperature / Top P，新增「随机头部」条目类型 + iOS 键盘适配
+   预设 App (apps/presets.js ?v=2)
+   - 与全站统一：34px 纯白返回键 / 52px 居中双图标底栏 (map / globe) + 滑动指示器
+   - 新增：跨场景缝合条目、长按复制预设与复制到线上/线下、新建自带基础插槽、条目复制、右上角搜索与启用徽章
    ========================================================= */
 (function () {
   const STORAGE_KEY = 'phone_presets_list_v1';
@@ -20,33 +19,27 @@
     { id: 'history', label: '聊天记录插槽' }
   ];
 
-  const SVG_VIEW_LIST = `
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="4.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>
-      <circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>
-      <circle cx="4.5" cy="17.5" r="1.1" fill="currentColor" stroke="none"/>
-      <line x1="9" y1="6.5" x2="20" y2="6.5"/>
-      <line x1="9" y1="12" x2="20" y2="12"/>
-      <line x1="9" y1="17.5" x2="20" y2="17.5"/>
-    </svg>`;
-
-  const SVG_VIEW_GRID = `
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/>
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/>
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/>
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>
-    </svg>`;
+  const SVG_VIEW_LIST = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17.5" r="1.1" fill="currentColor" stroke="none"/><line x1="9" y1="6.5" x2="20" y2="6.5"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="17.5" x2="20" y2="17.5"/></svg>';
+  const SVG_VIEW_GRID = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>';
+  const SVG_SEARCH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>';
+  const SVG_CLOSE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+  const SVG_CHECK = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+  const SVG_TAB_ONLINE = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>';
+  const SVG_TAB_OFFLINE = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>';
 
   let presets = [];
   let activeOnlineId = '';
   let activeOfflineId = '';
   let currentTab = 'online';
   let viewMode = localStorage.getItem(VIEW_MODE_KEY) === 'list' ? 'list' : 'grid';
+  let searchOpen = false;
   let searchKeyword = '';
   let editingId = null;
   let expandedEntryId = null;
   let ctxTargetId = null;
+  let stitchSourceId = '';
+  let stitchSelectedIds = {};
+  let toastTimer = null;
 
   function loadData() {
     try {
@@ -99,6 +92,24 @@
   function roleBadgeText(role) { return role === 'user' ? 'USR' : (role === 'assistant' ? 'AST' : 'SYS'); }
   function slotLabelText(slot) { const f = SLOT_TYPES.find(s => s.id === slot); return f ? f.label : '普通提示词'; }
 
+  function showToast(msg) {
+    const el = document.getElementById('prToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-show'), 1800);
+  }
+
+  function createDefaultEntries() {
+    return [
+      { id: uid('ent'), name: '世界书（前）', role: 'system', slot: 'lore_before', content: '', enabled: true, locked: false },
+      { id: uid('ent'), name: '角色设定', role: 'system', slot: 'char', content: '', enabled: true, locked: false },
+      { id: uid('ent'), name: '聊天记录', role: 'system', slot: 'history', content: '', enabled: true, locked: false },
+      { id: uid('ent'), name: '世界书（后）', role: 'system', slot: 'lore_after', content: '', enabled: true, locked: false }
+    ];
+  }
+
   function bindPress(el) {
     if (!el || el.dataset.pressBound) return;
     el.dataset.pressBound = '1';
@@ -139,6 +150,9 @@
     const vh = vv ? vv.height : window.innerHeight;
     const kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
 
+    const wrap = document.querySelector('#app-presets .pr-wrap');
+    if (wrap) wrap.classList.toggle('is-kb-open', kbOpen);
+
     const modal = document.getElementById('prNewModal');
     if (modal && modal.classList.contains('is-open')) {
       modal.style.height = kbOpen ? (vh + 'px') : '';
@@ -154,9 +168,7 @@
       if (kbOpen) {
         window.scrollTo(0, 0);
         const ae = document.activeElement;
-        if (ae && detail.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
-          scrollFieldInDetail(ae);
-        }
+        if (ae && detail.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) scrollFieldInDetail(ae);
       }
     }
   }
@@ -202,6 +214,24 @@
     btn.setAttribute('aria-label', viewMode === 'list' ? '切换图标视图' : '切换列表视图');
   }
 
+  function setSearchOpen(open) {
+    searchOpen = !!open;
+    const wrap = document.getElementById('prSearchWrap');
+    const toggleBtn = document.getElementById('prSearchToggleBtn');
+    const input = document.getElementById('prSearchInput');
+    const clearBtn = document.getElementById('prSearchClear');
+    if (wrap) wrap.classList.toggle('is-open', searchOpen);
+    if (toggleBtn) toggleBtn.classList.toggle('is-active', searchOpen);
+    if (searchOpen) {
+      if (input) setTimeout(() => input.focus(), 60);
+    } else {
+      searchKeyword = '';
+      if (input) { input.value = ''; input.blur(); }
+      if (clearBtn) clearBtn.classList.remove('is-show');
+      renderList();
+    }
+  }
+
   function renderDOM() {
     const root = document.getElementById('app-presets');
     if (!root) return;
@@ -216,29 +246,30 @@
             <div class="pr-title" id="prPageTitle">预设</div>
           </div>
           <div class="pr-topbar-actions">
+            <button class="pr-icon-btn" id="prSearchToggleBtn" type="button" aria-label="搜索">${SVG_SEARCH}</button>
             <button class="pr-icon-btn" id="prViewToggleBtn" type="button" aria-label="切换列表视图"></button>
-            <button class="pr-pill-btn" id="prImportBtn" type="button">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              导入
+            <button class="pr-icon-btn" id="prImportBtn" type="button" aria-label="导入">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
             <button class="pr-pill-btn" id="prNewBtn" type="button">+ 新建</button>
           </div>
         </div>
 
-        <div class="pr-search-wrap is-hidden" id="prSearchWrap">
+        <div class="pr-search-wrap" id="prSearchWrap">
           <div class="pr-search-box">
-            <span class="pr-search-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </span>
-            <input class="pr-search-input" id="prSearchInput" type="search" placeholder="搜索" ${NO_AUTO} />
+            <span class="pr-search-icon">${SVG_SEARCH}</span>
+            <input class="pr-search-input" id="prSearchInput" type="text" placeholder="搜索预设名或条目内容" ${NO_AUTO} />
+            <button class="pr-search-clear" id="prSearchClear" type="button" aria-label="清空">${SVG_CLOSE}</button>
           </div>
+          <button class="pr-search-cancel" id="prSearchCancel" type="button">取消</button>
         </div>
 
         <div class="pr-scroll" id="prListScroll"></div>
 
-        <div class="pr-bottom-bar">
-          <button class="pr-tab-btn is-active" data-tab="online" type="button">线上</button>
-          <button class="pr-tab-btn" data-tab="offline" type="button">线下</button>
+        <div class="lg-bottom-bar pr-bottom-bar" id="prBottomBar">
+          <div class="pr-tab-indicator"></div>
+          <button class="pr-tab-btn is-active" data-tab="online" type="button">${SVG_TAB_ONLINE}<span>线上</span></button>
+          <button class="pr-tab-btn" data-tab="offline" type="button">${SVG_TAB_OFFLINE}<span>线下</span></button>
         </div>
 
         <div class="pr-detail" id="prDetailView">
@@ -262,12 +293,25 @@
           <div class="pr-modal">
             <div class="pr-modal-head">
               <div class="pr-modal-title" id="prNewModalTitle">新建线上预设</div>
-              <button class="pr-icon-btn" id="prCloseModalBtn" type="button" aria-label="关闭">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
+              <button class="pr-icon-btn" id="prCloseModalBtn" type="button" aria-label="关闭">${SVG_CLOSE}</button>
             </div>
             <input class="pr-input" id="prNewNameInput" type="text" placeholder="输入预设名称" ${NO_AUTO} />
             <button class="pr-modal-submit" id="prCreateConfirmBtn" type="button">创建</button>
+          </div>
+        </div>
+
+        <div class="pr-modal-mask" id="prStitchModal">
+          <div class="pr-modal">
+            <div class="pr-modal-head">
+              <div class="pr-modal-title">从其他预设缝合条目</div>
+              <button class="pr-icon-btn" id="prCloseStitchBtn" type="button" aria-label="关闭">${SVG_CLOSE}</button>
+            </div>
+            <select class="pr-select" id="prStitchSourceSel"></select>
+            <div class="pr-stitch-list" id="prStitchList"></div>
+            <div class="pr-stitch-foot">
+              <button class="pr-stitch-all-btn" id="prStitchAllBtn" type="button">全选</button>
+              <button class="pr-modal-submit" id="prStitchConfirmBtn" type="button">缝合已选 (0)</button>
+            </div>
           </div>
         </div>
 
@@ -280,12 +324,15 @@
             </div>
             <button class="pr-ctx-btn" id="prCtxUseBtn" type="button">设为当前启用</button>
             <button class="pr-ctx-btn" id="prCtxEditBtn" type="button">打开编辑</button>
+            <button class="pr-ctx-btn" id="prCtxDupBtn" type="button">复制预设</button>
+            <button class="pr-ctx-btn" id="prCtxCrossBtn" type="button">复制到线下</button>
             <button class="pr-ctx-btn" id="prCtxExportBtn" type="button">导出 JSON</button>
             <button class="pr-ctx-btn is-danger" id="prCtxDelBtn" type="button">删除预设</button>
           </div>
           <button class="pr-ctx-cancel" id="prCtxCancelBtn" type="button">取消</button>
         </div>
 
+        <div class="pr-toast" id="prToast"></div>
         <input type="file" id="prImportFile" accept=".json,application/json" style="display:none" />
       </div>
     `;
@@ -295,7 +342,81 @@
     renderList();
   }
 
+  function clonePreset(src, targetScene, suffix) {
+    return {
+      id: uid('pr'),
+      scene: targetScene,
+      name: (src.name || '未命名预设') + (suffix || ''),
+      entries: (src.entries || []).map(e => Object.assign({}, e, { id: uid('ent') }))
+    };
+  }
+
+  /* ---------------- 缝合条目弹窗 ---------------- */
+  function renderStitchEntries() {
+    const listEl = document.getElementById('prStitchList');
+    const allBtn = document.getElementById('prStitchAllBtn');
+    const confirmBtn = document.getElementById('prStitchConfirmBtn');
+    const src = presets.find(p => p.id === stitchSourceId);
+    const entries = src && Array.isArray(src.entries) ? src.entries : [];
+
+    if (!entries.length) {
+      listEl.innerHTML = '<div style="text-align:center;padding:24px 12px;font-size:13px;color:var(--pr-muted);">该预设暂无提示词条目</div>';
+    } else {
+      listEl.innerHTML = entries.map(e => {
+        const checked = !!stitchSelectedIds[e.id];
+        const tag = e.slot === 'random_head' ? '随机头' : (e.slot === 'text' ? roleBadgeText(e.role) : slotLabelText(e.slot));
+        const tokStr = isEditableTextSlot(e.slot) ? (estimateTokens(e.content) + ' tok') : '动态插槽';
+        return `
+          <div class="pr-stitch-item ${checked ? 'is-checked' : ''}" data-stitch-id="${escapeHtml(e.id)}">
+            <div class="pr-stitch-check">${SVG_CHECK}</div>
+            <div class="pr-stitch-info">
+              <div class="pr-stitch-name">${escapeHtml(e.name || '未命名条目')}</div>
+              <div class="pr-stitch-meta">${escapeHtml(tag)} · ${tokStr}</div>
+            </div>
+          </div>`;
+      }).join('');
+      listEl.querySelectorAll('.pr-stitch-item').forEach(el => {
+        bindPress(el);
+        el.addEventListener('click', () => {
+          const eid = el.getAttribute('data-stitch-id');
+          if (stitchSelectedIds[eid]) delete stitchSelectedIds[eid];
+          else stitchSelectedIds[eid] = true;
+          renderStitchEntries();
+        });
+      });
+    }
+
+    const count = entries.filter(e => stitchSelectedIds[e.id]).length;
+    if (allBtn) allBtn.textContent = (entries.length && count >= entries.length) ? '取消全选' : '全选';
+    if (confirmBtn) confirmBtn.textContent = `缝合已选 (${count})`;
+  }
+
+  function openStitchModal() {
+    const others = presets.filter(p => p.id !== editingId);
+    if (!others.length) { showToast('暂无其他预设可供缝合'); return; }
+    const sel = document.getElementById('prStitchSourceSel');
+    sel.innerHTML = others.map(p => {
+      const tag = (p.scene || 'online') === 'offline' ? '[线下] ' : '[线上] ';
+      return `<option value="${escapeHtml(p.id)}">${escapeHtml(tag + (p.name || '未命名预设'))} (${(p.entries || []).length}项)</option>`;
+    }).join('');
+    stitchSourceId = others[0].id;
+    stitchSelectedIds = {};
+    sel.value = stitchSourceId;
+    renderStitchEntries();
+    document.getElementById('prStitchModal').classList.add('is-open');
+  }
+
+  function closeStitchModal() {
+    document.getElementById('prStitchModal').classList.remove('is-open');
+    stitchSelectedIds = {};
+  }
+
   function bindBaseEvents(root) {
+    const backBtn = root.querySelector('#prBackBtn');
+    const searchToggleBtn = root.querySelector('#prSearchToggleBtn');
+    const searchInput = root.querySelector('#prSearchInput');
+    const searchClear = root.querySelector('#prSearchClear');
+    const searchCancel = root.querySelector('#prSearchCancel');
     const viewToggleBtn = root.querySelector('#prViewToggleBtn');
     const newBtn = root.querySelector('#prNewBtn');
     const newModal = root.querySelector('#prNewModal');
@@ -305,21 +426,40 @@
     const createConfirmBtn = root.querySelector('#prCreateConfirmBtn');
     const importBtn = root.querySelector('#prImportBtn');
     const importFile = root.querySelector('#prImportFile');
-    const searchInput = root.querySelector('#prSearchInput');
     const exportBtn = root.querySelector('#prExportBtn');
     const closeDetailBtn = root.querySelector('#prCloseDetailBtn');
+    const bottomBar = root.querySelector('#prBottomBar');
+    const stitchModal = root.querySelector('#prStitchModal');
+    const stitchSel = root.querySelector('#prStitchSourceSel');
+    const stitchClose = root.querySelector('#prCloseStitchBtn');
+    const stitchAll = root.querySelector('#prStitchAllBtn');
+    const stitchConfirm = root.querySelector('#prStitchConfirmBtn');
 
-    [viewToggleBtn, newBtn, importBtn, closeModalBtn, createConfirmBtn, exportBtn, closeDetailBtn].forEach(bindPress);
+    [backBtn, searchToggleBtn, searchCancel, viewToggleBtn, newBtn, importBtn, closeModalBtn, createConfirmBtn, exportBtn, closeDetailBtn, stitchClose, stitchAll, stitchConfirm].forEach(bindPress);
     keepInputsVisible(newModal);
+    keepInputsVisible(root.querySelector('#prSearchWrap'));
 
-    if (viewToggleBtn) {
-      viewToggleBtn.addEventListener('click', () => {
-        viewMode = viewMode === 'list' ? 'grid' : 'list';
-        localStorage.setItem(VIEW_MODE_KEY, viewMode);
-        updateViewToggleBtn();
-        renderList();
-      });
-    }
+    searchToggleBtn.addEventListener('click', () => setSearchOpen(!searchOpen));
+    searchCancel.addEventListener('click', () => setSearchOpen(false));
+    searchClear.addEventListener('click', () => {
+      searchKeyword = '';
+      searchInput.value = '';
+      searchClear.classList.remove('is-show');
+      renderList();
+      searchInput.focus();
+    });
+    searchInput.addEventListener('input', () => {
+      searchKeyword = searchInput.value || '';
+      searchClear.classList.toggle('is-show', !!searchKeyword);
+      renderList();
+    });
+
+    viewToggleBtn.addEventListener('click', () => {
+      viewMode = viewMode === 'list' ? 'grid' : 'list';
+      localStorage.setItem(VIEW_MODE_KEY, viewMode);
+      updateViewToggleBtn();
+      renderList();
+    });
 
     root.querySelectorAll('.pr-tab-btn').forEach(btn => {
       bindPress(btn);
@@ -328,16 +468,10 @@
         if (tab === currentTab) return;
         currentTab = tab;
         root.querySelectorAll('.pr-tab-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+        if (bottomBar) bottomBar.classList.toggle('is-offline', currentTab === 'offline');
         renderList();
       });
     });
-
-    if (searchInput) {
-      searchInput.addEventListener('input', () => {
-        searchKeyword = searchInput.value || '';
-        renderList();
-      });
-    }
 
     const closeNewModal = () => {
       newModal.classList.remove('is-open', 'is-kb-open');
@@ -357,13 +491,44 @@
 
     createConfirmBtn.addEventListener('click', () => {
       const name = newInput.value.trim() || '未命名预设';
-      const item = { id: uid('pr'), scene: currentTab, name, entries: [] };
+      const item = { id: uid('pr'), scene: currentTab, name, entries: createDefaultEntries() };
       presets.unshift(item);
       if (!getActiveIdForScene(currentTab)) setActiveIdForScene(currentTab, item.id);
       saveData();
       closeNewModal();
       renderList();
       openDetail(item.id);
+    });
+
+    stitchClose.addEventListener('click', closeStitchModal);
+    stitchModal.addEventListener('click', (e) => { if (e.target === stitchModal) closeStitchModal(); });
+    stitchSel.addEventListener('change', () => {
+      stitchSourceId = stitchSel.value;
+      stitchSelectedIds = {};
+      renderStitchEntries();
+    });
+    stitchAll.addEventListener('click', () => {
+      const src = presets.find(p => p.id === stitchSourceId);
+      const entries = src && Array.isArray(src.entries) ? src.entries : [];
+      const count = entries.filter(e => stitchSelectedIds[e.id]).length;
+      const selectAll = count < entries.length;
+      stitchSelectedIds = {};
+      if (selectAll) entries.forEach(e => { stitchSelectedIds[e.id] = true; });
+      renderStitchEntries();
+    });
+    stitchConfirm.addEventListener('click', () => {
+      const target = getEditingPreset();
+      const src = presets.find(p => p.id === stitchSourceId);
+      if (!target || !src) return;
+      const picked = (src.entries || []).filter(e => stitchSelectedIds[e.id]);
+      if (!picked.length) { showToast('请先勾选要缝合的条目'); return; }
+      picked.forEach(e => {
+        target.entries.push(Object.assign({}, e, { id: uid('ent'), locked: false }));
+      });
+      saveData();
+      closeStitchModal();
+      renderDetailBody();
+      showToast(`已缝合 ${picked.length} 条提示词`);
     });
 
     importBtn.addEventListener('click', () => importFile.click());
@@ -401,10 +566,12 @@
     const ctxCancel = root.querySelector('#prCtxCancelBtn');
     const ctxUse = root.querySelector('#prCtxUseBtn');
     const ctxEdit = root.querySelector('#prCtxEditBtn');
+    const ctxDup = root.querySelector('#prCtxDupBtn');
+    const ctxCross = root.querySelector('#prCtxCrossBtn');
     const ctxExport = root.querySelector('#prCtxExportBtn');
     const ctxDel = root.querySelector('#prCtxDelBtn');
 
-    [ctxCancel, ctxUse, ctxEdit, ctxExport, ctxDel].forEach(bindPress);
+    [ctxCancel, ctxUse, ctxEdit, ctxDup, ctxCross, ctxExport, ctxDel].forEach(bindPress);
     ctxMask.addEventListener('click', closeFolderMenu);
     ctxCancel.addEventListener('click', closeFolderMenu);
 
@@ -416,9 +583,34 @@
       saveData();
       closeFolderMenu();
       renderList();
+      showToast('已设为当前启用');
     });
 
     ctxEdit.addEventListener('click', () => { const id = ctxTargetId; closeFolderMenu(); if (id) openDetail(id); });
+
+    ctxDup.addEventListener('click', () => {
+      const target = presets.find(p => p.id === ctxTargetId);
+      closeFolderMenu();
+      if (!target) return;
+      presets.unshift(clonePreset(target, target.scene || 'online', ' 副本'));
+      saveData();
+      renderList();
+      showToast('已复制预设');
+    });
+
+    ctxCross.addEventListener('click', () => {
+      const target = presets.find(p => p.id === ctxTargetId);
+      closeFolderMenu();
+      if (!target) return;
+      const destScene = (target.scene || 'online') === 'offline' ? 'online' : 'offline';
+      const copied = clonePreset(target, destScene, '');
+      presets.unshift(copied);
+      if (!getActiveIdForScene(destScene)) setActiveIdForScene(destScene, copied.id);
+      saveData();
+      renderList();
+      showToast(destScene === 'offline' ? '已复制到线下预设' : '已复制到线上预设');
+    });
+
     ctxExport.addEventListener('click', () => { const id = ctxTargetId; closeFolderMenu(); if (id) exportPresetById(id); });
 
     ctxDel.addEventListener('click', () => {
@@ -435,6 +627,7 @@
       }
       saveData();
       renderList();
+      showToast('已删除预设');
     });
   }
 
@@ -445,16 +638,19 @@
     const titleEl = document.getElementById('prCtxTitle');
     const subEl = document.getElementById('prCtxSub');
     const useBtn = document.getElementById('prCtxUseBtn');
+    const crossBtn = document.getElementById('prCtxCrossBtn');
     const mask = document.getElementById('prCtxMask');
     const sheet = document.getElementById('prCtxSheet');
 
-    const isActive = p.id === getActiveIdForScene(p.scene || 'online');
+    const scene = p.scene || 'online';
+    const isActive = p.id === getActiveIdForScene(scene);
     const enabledCount = (p.entries || []).filter(e => e.enabled).length;
     const totalCount = (p.entries || []).length;
 
     if (titleEl) titleEl.textContent = p.name || '未命名预设';
     if (subEl) subEl.textContent = `${calcPresetTokens(p).toLocaleString()} tok · 启用 ${enabledCount}/${totalCount} 项`;
     if (useBtn) useBtn.style.display = isActive ? 'none' : 'block';
+    if (crossBtn) crossBtn.textContent = scene === 'offline' ? '复制到线上' : '复制到线下';
 
     if (mask) mask.classList.add('is-mounted');
     if (sheet) sheet.classList.add('is-mounted');
@@ -507,16 +703,21 @@
     });
   }
 
+  function matchPresetSearch(p, kw) {
+    if (!kw) return true;
+    if (String(p.name || '').toLowerCase().includes(kw)) return true;
+    return (p.entries || []).some(e =>
+      String(e.name || '').toLowerCase().includes(kw) || String(e.content || '').toLowerCase().includes(kw)
+    );
+  }
+
   function renderList() {
     const container = document.getElementById('prListScroll');
-    const searchWrap = document.getElementById('prSearchWrap');
     if (!container) return;
 
     const sceneList = presets.filter(p => (p.scene || 'online') === currentTab);
-    if (searchWrap) searchWrap.classList.toggle('is-hidden', sceneList.length === 0);
-
     const kw = searchKeyword.trim().toLowerCase();
-    const list = kw ? sceneList.filter(p => String(p.name || '').toLowerCase().includes(kw)) : sceneList;
+    const list = kw ? sceneList.filter(p => matchPresetSearch(p, kw)) : sceneList;
     const activeForScene = getActiveIdForScene(currentTab);
     const sceneLabel = currentTab === 'offline' ? '线下' : '线上';
 
@@ -527,13 +728,13 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
           </div>
           <div class="pr-empty-title">暂无${sceneLabel}预设</div>
-          <div class="pr-empty-desc">点击右上角「+ 新建」手动编排，或「导入」酒馆 JSON 预设</div>
+          <div class="pr-empty-desc">点击右上角「+ 新建」手动编排，或点导入图标载入酒馆 JSON 预设</div>
         </div>`;
       return;
     }
 
     if (!list.length) {
-      container.innerHTML = `<div class="pr-empty"><div class="pr-empty-title">未找到匹配的预设</div><div class="pr-empty-desc">换个关键词试试看</div></div>`;
+      container.innerHTML = `<div class="pr-empty"><div class="pr-empty-title">未找到匹配的预设</div><div class="pr-empty-desc">可尝试更换关键词或清空搜索</div></div>`;
       return;
     }
 
@@ -541,14 +742,17 @@
       container.innerHTML = `<div class="pr-file-list">${list.map((p, idx) => {
         const isActive = p.id === activeForScene;
         const totalCount = (p.entries || []).length;
-        const subText = (isActive ? '当前启用 · ' : '') + `${calcPresetTokens(p).toLocaleString()} tok · ${totalCount} 项`;
+        const subText = `${calcPresetTokens(p).toLocaleString()} tok · ${totalCount} 项`;
         return `
           <div class="pr-list-row" data-id="${escapeHtml(p.id)}">
             <span class="pr-list-chevron"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
             <div class="pr-list-folder-wrap">${renderFolderSvg('ls_' + p.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + idx)}</div>
             <div class="pr-list-info">
-              <div class="pr-list-name">${escapeHtml(p.name || '未命名预设')}</div>
-              <div class="pr-list-sub ${isActive ? 'is-active-text' : ''}">${escapeHtml(subText)}</div>
+              <div class="pr-list-name-row">
+                <div class="pr-list-name">${escapeHtml(p.name || '未命名预设')}</div>
+                ${isActive ? '<span class="pr-list-badge">启用</span>' : ''}
+              </div>
+              <div class="pr-list-sub">${escapeHtml(subText)}</div>
             </div>
           </div>`;
       }).join('')}</div>`;
@@ -561,9 +765,12 @@
       const totalCount = (p.entries || []).length;
       return `
         <div class="pr-folder-item" data-id="${escapeHtml(p.id)}">
-          <div class="pr-folder-icon-wrap">${renderFolderSvg(p.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + idx)}</div>
+          <div class="pr-folder-icon-wrap">
+            ${renderFolderSvg(p.id.replace(/[^a-zA-Z0-9]/g, '') + '_' + idx)}
+            ${isActive ? '<span class="pr-active-badge">启用</span>' : ''}
+          </div>
           <div class="pr-folder-name">${escapeHtml(p.name || '未命名预设')}</div>
-          <div class="pr-folder-sub ${isActive ? 'is-active-text' : ''}">${escapeHtml((isActive ? '当前启用 · ' : '') + totalCount + ' 项')}</div>
+          <div class="pr-folder-sub ${isActive ? 'is-active-text' : ''}">${totalCount} 项</div>
         </div>`;
     }).join('')}</div>`;
     container.querySelectorAll('.pr-folder-item').forEach(bindFolderItemInteractions);
@@ -619,7 +826,10 @@
         </div>
       </div>
 
-      <button class="pr-add-entry-btn" id="prAddEntryBtn" type="button">+ 添加提示词条目</button>
+      <div class="pr-detail-actions-row">
+        <button class="pr-add-entry-btn" id="prAddEntryBtn" type="button">+ 添加条目</button>
+        <button class="pr-stitch-btn" id="prStitchBtn" type="button">缝合条目</button>
+      </div>
 
       <div id="prEntriesWrap">
         ${(p.entries || []).map(entry => renderEntryCard(entry)).join('')}
@@ -687,13 +897,16 @@
               <div class="pr-field"><div class="pr-slot-tip">该条目为「${slotLabelText(entry.slot)}」，对话时会自动在当前顺序位置插入对应数据。</div></div>
             `}
             <div class="pr-entry-footer">
-              <button class="pr-lock-btn ${isLocked ? 'is-locked' : ''}" data-lock-entry="${escapeHtml(entry.id)}" type="button">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  ${isLocked ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'}
-                </svg>
-                ${isLocked ? '已锁定（点此解锁）' : '锁定条目'}
-              </button>
-              <button class="pr-del-btn" data-del-entry="${escapeHtml(entry.id)}" type="button">删除条目</button>
+              <div class="pr-entry-footer-left">
+                <button class="pr-lock-btn ${isLocked ? 'is-locked' : ''}" data-lock-entry="${escapeHtml(entry.id)}" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    ${isLocked ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'}
+                  </svg>
+                  ${isLocked ? '已锁定' : '锁定'}
+                </button>
+                <button class="pr-dup-btn" data-dup-entry="${escapeHtml(entry.id)}" type="button">复制</button>
+              </div>
+              <button class="pr-del-btn" data-del-entry="${escapeHtml(entry.id)}" type="button">删除</button>
             </div>
           </div>
         ` : ''}
@@ -763,7 +976,9 @@
     });
 
     const addEntryBtn = scroll.querySelector('#prAddEntryBtn');
-    bindPress(addEntryBtn);
+    const stitchBtn = scroll.querySelector('#prStitchBtn');
+    [addEntryBtn, stitchBtn].forEach(bindPress);
+
     addEntryBtn.addEventListener('click', () => {
       const entry = { id: uid('ent'), name: '新提示词', role: 'system', slot: 'text', content: '', enabled: true, locked: false };
       p.entries.push(entry);
@@ -771,6 +986,8 @@
       saveData();
       renderDetailBody();
     });
+
+    stitchBtn.addEventListener('click', openStitchModal);
 
     scroll.querySelector('#prDeletePresetBtn').addEventListener('click', () => {
       if (!confirm('确定删除这套预设吗？')) return;
@@ -781,6 +998,7 @@
       }
       saveData();
       closeDetail();
+      showToast('已删除预设');
     });
 
     const entriesWrap = scroll.querySelector('#prEntriesWrap');
@@ -801,7 +1019,22 @@
       if (toggleBtn) toggleBtn.addEventListener('click', (e) => { e.stopPropagation(); entry.enabled = !entry.enabled; saveData(); renderDetailBody(); });
 
       const lockBtn = card.querySelector(`[data-lock-entry="${entryId}"]`);
-      if (lockBtn) lockBtn.addEventListener('click', () => { entry.locked = !entry.locked; saveData(); renderDetailBody(); });
+      if (lockBtn) { bindPress(lockBtn); lockBtn.addEventListener('click', () => { entry.locked = !entry.locked; saveData(); renderDetailBody(); }); }
+
+      const dupBtn = card.querySelector(`[data-dup-entry="${entryId}"]`);
+      if (dupBtn) {
+        bindPress(dupBtn);
+        dupBtn.addEventListener('click', () => {
+          const idx = p.entries.findIndex(e => e.id === entryId);
+          if (idx === -1) return;
+          const copy = Object.assign({}, entry, { id: uid('ent'), name: (entry.name || '提示词') + ' 副本', locked: false });
+          p.entries.splice(idx + 1, 0, copy);
+          expandedEntryId = copy.id;
+          saveData();
+          renderDetailBody();
+          showToast('已复制条目');
+        });
+      }
 
       const nameInp = card.querySelector('[data-entry-field="name"]');
       if (nameInp) nameInp.addEventListener('input', () => {
@@ -824,13 +1057,16 @@
       card.querySelectorAll('[data-slot]').forEach(btn => btn.addEventListener('click', () => { if (entry.locked) return; entry.slot = btn.getAttribute('data-slot'); saveData(); renderDetailBody(); }));
 
       const delBtn = card.querySelector(`[data-del-entry="${entryId}"]`);
-      if (delBtn) delBtn.addEventListener('click', () => {
-        if (entry.locked && !confirm('该条目已锁定，确定要删除吗？')) return;
-        p.entries = p.entries.filter(e => e.id !== entryId);
-        if (expandedEntryId === entryId) expandedEntryId = null;
-        saveData();
-        renderDetailBody();
-      });
+      if (delBtn) {
+        bindPress(delBtn);
+        delBtn.addEventListener('click', () => {
+          if (entry.locked && !confirm('该条目已锁定，确定要删除吗？')) return;
+          p.entries = p.entries.filter(e => e.id !== entryId);
+          if (expandedEntryId === entryId) expandedEntryId = null;
+          saveData();
+          renderDetailBody();
+        });
+      }
     });
   }
 
