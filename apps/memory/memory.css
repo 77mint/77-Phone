@@ -1,4 +1,4 @@
-/* 记忆应用样式 (?v=5) */
+/* 记忆应用样式 (?v=6) */
 #app-memory {
   --mem-bg: #efefef;
   --mem-card: #ffffff;
@@ -65,6 +65,28 @@ html[data-theme="dark"] #app-memory {
 
 #app-memory * {
   box-sizing: border-box;
+}
+
+@keyframes memFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes memModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 顶部栏 */
@@ -654,27 +676,12 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   font-weight: 600;
 }
 
-/* ========== 角色详情页：全屏暗黑深空沉浸式 + 底部暗黑抽屉 ========== */
+/* ========== 角色记忆详情页（全站统一极简卡片风） ========== */
 #app-memory .mem-detail {
-  --mem-bg: #040406;
-  --mem-card: rgba(26, 26, 32, 0.86);
-  --mem-soft: rgba(255, 255, 255, 0.08);
-  --mem-soft-2: rgba(255, 255, 255, 0.14);
-  --mem-text: #f5f5f7;
-  --mem-sub: #a6a6ae;
-  --mem-muted: #7d7d86;
-  --mem-line: rgba(255, 255, 255, 0.11);
-  --mem-accent: #f5f5f7;
-  --mem-accent-fg: #0b0b0e;
-  --mem-danger: #ff6256;
-  --mem-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
-  --mem-switch-off: rgba(255, 255, 255, 0.2);
-  --mem-switch-knob: #f5f5f7;
-  --mem-switch-knob-on: #0b0b0e;
   position: absolute;
   inset: 0;
-  background: #040406 !important;
-  color: #f5f5f7 !important;
+  background: var(--mem-bg) !important;
+  color: var(--mem-text) !important;
   display: none;
   flex-direction: column;
   overflow: hidden;
@@ -683,130 +690,87 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
 
 #app-memory .mem-detail.open {
   display: flex;
+  animation: memFadeIn 0.2s ease;
 }
 
-#app-memory .mem-planet-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  background: #040406;
-}
-
-#app-memory .mem-planet-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  z-index: 1;
-}
-
-#app-memory .mem-detail .mem-header {
-  position: relative;
-  z-index: 6;
-  background: linear-gradient(180deg, rgba(4, 4, 6, 0.72) 0%, rgba(4, 4, 6, 0) 100%);
-}
-
-#app-memory .mem-detail .mem-back {
-  background: #1c1c1e !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #f5f5f7 !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4) !important;
-}
-
-#app-memory .mem-detail .mem-title {
-  color: #f5f5f7 !important;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
-}
-
-#app-memory .mem-detail .mem-pill-btn {
-  background: rgba(24, 24, 29, 0.82) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
-  color: #f5f5f7 !important;
-}
-
-#app-memory .mem-detail .mem-icon-btn {
-  background: #f5f5f7 !important;
-  color: #0b0b0e !important;
-}
-
-/* 底部暗黑毛玻璃上拉抽屉 */
-#app-memory .mem-sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 8;
-  height: 66%;
-  background: rgba(14, 14, 18, 0.88) !important;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  transform: translateY(calc(100% - 76px - env(safe-area-inset-bottom, 0px)));
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-#app-memory .mem-sheet.is-expanded {
-  transform: translateY(0);
-}
-
-#app-memory .mem-sheet-head {
-  flex-shrink: 0;
-  padding: 10px 18px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 9px;
-  cursor: pointer;
-}
-
-#app-memory .mem-sheet-bar {
-  width: 36px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
-}
-
-#app-memory .mem-sheet-summary {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-#app-memory .mem-sheet-title {
-  font-size: calc(var(--app-font-size, 15px) - 1px);
-  font-weight: 600;
-  color: #f5f5f7;
-}
-
-#app-memory .mem-sheet-hint {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.52);
-}
-
-#app-memory .mem-sheet-body {
+#app-memory .mem-detail-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 2px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 16px calc(28px + env(safe-area-inset-bottom, 0px));
 }
 
-/* 抽屉内轻胶囊控制行 */
+/* 顶部角色概览卡片 */
+#app-memory .mem-detail-hero {
+  background: var(--mem-card) !important;
+  border: 0.5px solid var(--mem-line) !important;
+  border-radius: 20px;
+  box-shadow: var(--mem-shadow);
+  padding: 14px 15px;
+  margin-bottom: 12px;
+}
+
+#app-memory .mem-detail-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#app-memory .mem-detail-avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--mem-soft);
+  border: 0.5px solid var(--mem-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 700;
+  color: var(--mem-sub);
+}
+
+#app-memory .mem-detail-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-memory .mem-detail-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+#app-memory .mem-detail-sub {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  color: var(--mem-text);
+  line-height: 1.35;
+}
+
+#app-memory .mem-detail-state {
+  margin-top: 3px;
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  color: var(--mem-sub);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 快捷操作胶囊行 */
 #app-memory .mem-quick-row {
   display: flex;
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--mem-line);
   scrollbar-width: none;
 }
 
@@ -817,7 +781,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
 #app-memory .mem-quick-pill {
   flex-shrink: 0;
   height: 30px;
-  padding: 0 11px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--mem-soft) !important;
   border: 0.5px solid var(--mem-line) !important;
@@ -828,11 +792,14 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   align-items: center;
   gap: 5px;
   cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
 #app-memory .mem-quick-pill.is-on {
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
+  background: var(--mem-accent) !important;
+  color: var(--mem-accent-fg) !important;
+  border-color: transparent !important;
+  font-weight: 600;
 }
 
 #app-memory .mem-link-btn {
@@ -870,7 +837,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   font-size: calc(var(--app-font-size, 15px) - 2.5px);
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.16s ease, background 0.18s ease;
+  transition: transform 0.16s ease, background 0.18s ease, color 0.18s ease;
 }
 
 #app-memory .mem-chip.active {
@@ -888,10 +855,6 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   padding: 13px 14px;
   margin-bottom: 10px;
   transition: transform 0.16s ease, box-shadow 0.2s ease;
-}
-
-#app-memory .mem-item.is-highlight {
-  box-shadow: 0 0 0 1.5px var(--mem-accent);
 }
 
 #app-memory .mem-item-top {
@@ -1019,6 +982,7 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   border-radius: 24px;
   padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+  animation: memModalIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #app-memory .mem-modal-head {
@@ -1045,6 +1009,11 @@ html[data-theme="dark"] #app-memory .mem-dock-indicator {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+#app-memory .mem-modal-close svg {
+  width: 15px;
+  height: 15px;
 }
 
 #app-memory .mem-session-list {
