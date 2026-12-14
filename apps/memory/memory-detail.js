@@ -1,10 +1,11 @@
-/* 角色记忆详情页：极简卡片列表 + 回合与状态管理 (?v=4) */
+/* 角色记忆详情页：极简卡片列表 + 记忆搜索 + 回合管理 (?v=5) */
 (function () {
   const SVG = {
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
-    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
   };
 
   const LAYER_LABEL = { core: '核心', short: '短期', long: '长期' };
@@ -24,6 +25,8 @@
   let modalMask = null;
   let curChar = null;
   let curFilter = 'all';
+  let curQuery = '';
+  let composing = false;
   let hooks = { onChanged: null, showToast: null };
 
   function C() {
@@ -48,6 +51,30 @@
 
   function notifyChanged() {
     if (hooks.onChanged) hooks.onChanged();
+  }
+
+  async function copyText(text) {
+    const val = String(text || '');
+    if (!val) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(val);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) {
+      return false;
+    }
   }
 
   function bindPress(container) {
@@ -111,11 +138,39 @@
       '</div>' +
       '<div class="mem-detail-body">' +
         '<div class="mem-detail-hero" id="memDetailHero"></div>' +
+        '<div class="mem-search-box">' +
+          SVG.search +
+          '<input type="text" class="mem-search-input" id="memSearchInput" autocomplete="off" placeholder="搜索记忆内容或关键词">' +
+          '<button type="button" class="mem-search-clear" id="memSearchClear" data-act="clear-search" aria-label="清空搜索">' + SVG.close + '</button>' +
+        '</div>' +
         '<div class="mem-filter-row" id="memFilterRow"></div>' +
         '<div class="mem-list-wrap" id="memListWrap"></div>' +
       '</div>';
 
+    const searchInp = detailEl.querySelector('#memSearchInput');
+    if (searchInp) {
+      searchInp.addEventListener('compositionstart', () => { composing = true; });
+      searchInp.addEventListener('compositionend', () => {
+        composing = false;
+        curQuery = searchInp.value.trim();
+        syncSearchClear();
+        renderListOnly();
+      });
+      searchInp.addEventListener('input', () => {
+        if (composing) return;
+        curQuery = searchInp.value.trim();
+        syncSearchClear();
+        renderListOnly();
+      });
+    }
+
     bindDetailEvents();
+  }
+
+  function syncSearchClear() {
+    if (!detailEl) return;
+    const clearBtn = detailEl.querySelector('#memSearchClear');
+    if (clearBtn) clearBtn.classList.toggle('show', !!curQuery);
   }
 
   function mount(root, callbacks) {
@@ -151,10 +206,19 @@
   }
 
   function filterMemories(list) {
-    if (curFilter === 'all') return list;
-    if (curFilter === 'arc') return list.filter(it => it.isArc);
-    if (curFilter === 'online' || curFilter === 'offline') return list.filter(it => it.channel === curFilter);
-    return list.filter(it => it.layer === curFilter);
+    let out = list;
+    if (curFilter === 'arc') out = out.filter(it => it.isArc);
+    else if (curFilter === 'online' || curFilter === 'offline') out = out.filter(it => it.channel === curFilter);
+    else if (curFilter !== 'all') out = out.filter(it => it.layer === curFilter);
+
+    if (curQuery) {
+      const q = curQuery.toLowerCase();
+      out = out.filter(it => {
+        if ((it.content || '').toLowerCase().includes(q)) return true;
+        return (it.keywords || []).some(k => String(k || '').toLowerCase().includes(q));
+      });
+    }
+    return out;
   }
 
   function renderMemoryCard(it) {
@@ -178,6 +242,7 @@
         '<div class="mem-item-foot">' +
           '<div class="mem-kw-list">' + kws + hits + '</div>' +
           '<div class="mem-item-ops">' +
+            '<button type="button" class="mem-op-btn" data-op="copy" data-id="' + esc(it.id) + '">复制</button>' +
             '<button type="button" class="mem-op-btn" data-op="pin" data-id="' + esc(it.id) + '">' + (it.pinned ? '取消置顶' : '置顶') + '</button>' +
             '<button type="button" class="mem-op-btn" data-op="edit" data-id="' + esc(it.id) + '">编辑</button>' +
             '<button type="button" class="mem-op-btn is-danger" data-op="del" data-id="' + esc(it.id) + '">删除</button>' +
@@ -203,10 +268,27 @@
     }
 
     if (!filtered.length) {
-      listWrap.innerHTML = '<div class="mem-empty">当前筛选下暂无记忆，可点击右上角新增。</div>';
+      listWrap.innerHTML = '<div class="mem-empty">' +
+        (curQuery ? '未检索到匹配记忆。' : '当前筛选下暂无记忆，可点击右上角新增。') +
+      '</div>';
     } else {
       listWrap.innerHTML = filtered.map(renderMemoryCard).join('');
     }
+  }
+
+  function applyHeroAvatar(avatarUrl) {
+    if (!detailEl || !curChar || !avatarUrl) return;
+    const box = detailEl.querySelector('#memDetailAvatar');
+    if (!box) return;
+    const initial = String(curChar.name || '?').trim().slice(0, 1);
+    const img = document.createElement('img');
+    img.src = avatarUrl;
+    img.alt = '';
+    img.onerror = () => {
+      box.innerHTML = '<span>' + esc(initial) + '</span>';
+    };
+    box.innerHTML = '';
+    box.appendChild(img);
   }
 
   function render() {
@@ -214,9 +296,13 @@
     ensureShell();
     const { cCfg, active } = getActiveSessionInfo(curChar.id);
     const memories = C().getMemories(curChar.id);
-    const state = C().getCharState(curChar.id, active.id);
     const effectiveSync = C().getEffectiveSync(curChar.id);
     const isOverride = typeof cCfg.syncOnlineOffline === 'boolean';
+
+    const coreCnt = memories.filter(m => m.layer === 'core').length;
+    const shortCnt = memories.filter(m => m.layer === 'short').length;
+    const longCnt = memories.filter(m => m.layer === 'long').length;
+    const arcCnt = memories.filter(m => m.isArc).length;
 
     const nameEl = detailEl.querySelector('#memDetailName');
     const sessEl = detailEl.querySelector('#memDetailSess');
@@ -226,29 +312,40 @@
     if (sessEl) sessEl.textContent = active.name;
 
     const initial = String(curChar.name || '?').trim().slice(0, 1);
-    const avatarHtml = curChar.avatar
-      ? '<img src="' + esc(curChar.avatar) + '" alt="">'
+    const syncAvatar = typeof C().getSyncAvatar === 'function' ? C().getSyncAvatar(curChar) : (curChar.avatar || '');
+    const avatarHtml = syncAvatar
+      ? '<img src="' + esc(syncAvatar) + '" alt="">'
       : '<span>' + esc(initial) + '</span>';
-    const stateParts = [state.relation, state.mood, state.current].filter(Boolean);
-    const stateText = stateParts.length ? stateParts.join(' · ') : '未设置状态';
 
     if (heroEl) {
       heroEl.innerHTML =
         '<div class="mem-detail-hero-top">' +
-          '<div class="mem-detail-avatar">' + avatarHtml + '</div>' +
+          '<div class="mem-detail-avatar" id="memDetailAvatar">' + avatarHtml + '</div>' +
           '<div class="mem-detail-meta">' +
-            '<div class="mem-detail-sub">' + esc(active.name) + ' · ' + memories.length + ' 条记忆</div>' +
-            '<div class="mem-detail-state">' + esc(stateText) + '</div>' +
+            '<div class="mem-detail-sub">' + esc(active.name) + ' · 共 ' + memories.length + ' 条记忆</div>' +
+            '<div class="mem-detail-counts">' +
+              '<span>核心 ' + coreCnt + '</span>' +
+              '<span>短期 ' + shortCnt + '</span>' +
+              '<span>长期 ' + longCnt + '</span>' +
+              '<span>伏笔 ' + arcCnt + '</span>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="mem-quick-row">' +
-          '<button type="button" class="mem-quick-pill" data-act="edit-state">编辑状态</button>' +
           '<button type="button" class="mem-quick-pill' + (effectiveSync ? ' is-on' : '') + '" data-act="toggle-sync">线上线下：' + (effectiveSync ? '互通' : '独立') + '</button>' +
           (isOverride ? '<button type="button" class="mem-quick-pill" data-act="reset-sync">恢复默认</button>' : '') +
           '<button type="button" class="mem-quick-pill" data-act="distill">整理短期</button>' +
         '</div>';
     }
 
+    if (!syncAvatar && typeof C().resolveAvatar === 'function') {
+      const targetId = curChar.id;
+      C().resolveAvatar(curChar).then(url => {
+        if (url && curChar && curChar.id === targetId) applyHeroAvatar(url);
+      });
+    }
+
+    syncSearchClear();
     renderListOnly();
   }
 
@@ -271,7 +368,10 @@
         const id = opBtn.getAttribute('data-id');
         const item = C().getMemories(curChar.id).find(x => x.id === id);
         if (!item) return;
-        if (op === 'pin') {
+        if (op === 'copy') {
+          const ok = await copyText(item.content);
+          toast(ok ? '已复制记忆' : '复制失败');
+        } else if (op === 'pin') {
           C().updateMemory(id, { pinned: !item.pinned });
           toast(item.pinned ? '已取消置顶' : '已置顶');
           render();
@@ -295,12 +395,16 @@
 
       if (act === 'back') {
         close();
+      } else if (act === 'clear-search') {
+        curQuery = '';
+        const inp = detailEl.querySelector('#memSearchInput');
+        if (inp) inp.value = '';
+        syncSearchClear();
+        renderListOnly();
       } else if (act === 'add') {
         openMemoryModal(curChar, null);
       } else if (act === 'sessions') {
         openSessionModal();
-      } else if (act === 'edit-state') {
-        openStateModal();
       } else if (act === 'toggle-sync') {
         const next = !C().getEffectiveSync(curChar.id);
         C().setCharSync(curChar.id, next);
@@ -555,46 +659,13 @@
     draw();
   }
 
-  function openStateModal() {
-    if (!curChar) return;
-    const { active } = getActiveSessionInfo(curChar.id);
-    const st = C().getCharState(curChar.id, active.id);
-    openModal(
-      '<div class="mem-modal-head">' +
-        '<div class="mem-modal-title">编辑当前状态</div>' +
-        '<button type="button" class="mem-modal-close" data-stact="close" aria-label="关闭">' + SVG.close + '</button>' +
-      '</div>' +
-      '<div class="mem-field"><div class="mem-label">关系</div><input type="text" class="mem-input" id="memStRel" autocomplete="off" placeholder="例如：挚友 / 恋人" value="' + esc(st.relation) + '"></div>' +
-      '<div class="mem-field"><div class="mem-label">心情</div><input type="text" class="mem-input" id="memStMood" autocomplete="off" placeholder="例如：平静 / 愉悦" value="' + esc(st.mood) + '"></div>' +
-      '<div class="mem-field"><div class="mem-label">近况</div><input type="text" class="mem-input" id="memStCur" autocomplete="off" placeholder="输入当前近况" value="' + esc(st.current) + '"></div>' +
-      '<div class="mem-btn-row">' +
-        '<button type="button" class="mem-btn mem-btn-soft" data-stact="close">取消</button>' +
-        '<button type="button" class="mem-btn mem-btn-primary" data-stact="save">保存</button>' +
-      '</div>'
-    );
-    const modal = modalMask.querySelector('.mem-modal');
-    modal.addEventListener('click', e => {
-      const btn = e.target.closest('[data-stact]');
-      if (!btn) return;
-      const a = btn.getAttribute('data-stact');
-      if (a === 'close') closeModal();
-      else if (a === 'save') {
-        C().setCharState(curChar.id, {
-          relation: modal.querySelector('#memStRel').value,
-          mood: modal.querySelector('#memStMood').value,
-          current: modal.querySelector('#memStCur').value
-        }, active.id);
-        closeModal();
-        render();
-        toast('已更新状态');
-      }
-    });
-  }
-
   function open(charObj) {
     if (!detailEl || !charObj) return;
     curChar = charObj;
     curFilter = 'all';
+    curQuery = '';
+    const inp = detailEl.querySelector('#memSearchInput');
+    if (inp) inp.value = '';
     detailEl.classList.add('open');
     render();
   }
