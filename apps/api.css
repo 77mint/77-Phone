@@ -1,4 +1,4 @@
-/* API 配置应用 - 黑白极简三态版 (?v=8) */
+/* API 配置应用 - 黑白极简三态版 (?v=9) */
 #app-api {
   --api-bg: #efefef;
   --api-card: #ffffff;
@@ -1129,16 +1129,16 @@ html[data-theme="dark"] #app-api {
   gap: 8px;
 }
 
-/* 底部液态玻璃导航栏（对齐全站 52px 高度 + 左右 16px + 统一贴底距离；绝不覆写 .lg-bottom-bar 材质，不写无条件 pointer-events: auto） */
+/* 底部液态玻璃导航栏（2 格居中紧凑胶囊，与全站统一 52px 高度及贴底位置；不覆写 .lg-bottom-bar 材质，不写无条件 pointer-events: auto） */
 #app-api .api-shell .api-dock.lg-bottom-bar {
   position: absolute !important;
   top: auto !important;
-  left: 16px !important;
-  right: 16px !important;
+  left: 50% !important;
+  right: auto !important;
   bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) !important;
-  transform: none !important;
+  transform: translateX(-50%) !important;
   margin: 0 !important;
-  width: auto !important;
+  width: min(210px, calc(100% - 48px)) !important;
   height: 52px !important;
   padding: 5px !important;
   border-radius: 999px !important;
