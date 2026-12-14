@@ -1,8 +1,8 @@
 /* =========================================================
-   档案 App (apps/archive.js)
-   - 首页不展示社媒签名 + 名字对齐头像上缘
-   - 首页自定义分组：选中态右侧 ··· 触发 iOS 原生 <select> 液态玻璃菜单（编辑/删除），长按纯拖动排序
-   - 「其他」页立绘上传（PhoneDB）+ 生图锁脸（默认 | 自定义）+ iOS 键盘适配
+   档案 App (apps/archive.js ?v=2)
+   - 首页签名位于 ID 下方 + 右上角搜索展开 + 置顶/复制原生玻璃菜单 + 批量整理
+   - 底栏双图标 (id-card / split) + 关系网按分组筛选与点击直达 + 编辑未保存防误触
+   - 内置水小九签名更新为「然而我只是一个小助手。」(BUILTIN_VER = '3')
    ========================================================= */
 (function () {
   var root = document.getElementById('app-archive');
@@ -12,7 +12,7 @@
   var GROUPS_KEY = 'phone_archive_groups';
   var BUILTIN_SEEDED_KEY = 'phone_archive_builtin_seeded';
   var BUILTIN_VER_KEY = 'phone_archive_builtin_ver';
-  var BUILTIN_VER = '2';
+  var BUILTIN_VER = '3';
   var BUILTIN_ID = 'assistant-shuixiaojiu';
   var BUILTIN_DEFAULT_AVATAR = 'icons/IMG_0288.jpeg';
   var DEFAULT_PNG_RULE = '禁止二改二传';
@@ -27,7 +27,7 @@
   var BUILTIN_CHAR = {
     id: BUILTIN_ID,
     nickname: '水小九',
-    bio: '耐心在线｜前端 · 美化 · AIRP · 酒馆 · 小手机',
+    bio: '然而我只是一个小助手。',
     handle: '@shuixiaojiu.09',
     password: '',
     group: 'Default',
@@ -45,6 +45,7 @@
     faceLockEnabled: false,
     faceLockMode: 'builtin',
     faceLockCustomPrompt: '',
+    pinned: false,
     isBuiltin: true,
     updatedAt: Date.now()
   };
@@ -53,10 +54,10 @@
   var editingCharId = '', tempCharAvatar = '', tempCharPortrait = '', clearPortraitFlag = false;
   var tempFaceLockEnabled = false, tempFaceLockMode = 'builtin';
   var currentSubTab = 'info', activeHomeTab = 'char', tempGender = '女', tempGroup = 'Default';
-  var tempNpcs = [], tempCharRels = [], openNpcIds = {};
-  var activeGroupFilter = '全部', netCharId = '', selectedNpcId = '', pickingNpcAvatarId = '';
-  var pendingPngBundle = null, pendingPngSafeName = 'char', lastPngBlob = null;
-  var renameTargetGroup = '';
+  var tempNpcs = [], tempCharRels = [], openNpcIds = {}, editorInitialSnap = '';
+  var activeGroupFilter = '全部', netGroupFilter = '全部', netCharId = '', selectedNpcId = '', pickingNpcAvatarId = '';
+  var searchOpen = false, searchQuery = '', batchMode = false, batchSelectedIds = {};
+  var pendingPngBundle = null, pendingPngSafeName = 'char', lastPngBlob = null, renameTargetGroup = '';
 
   var SUB_TAB_INDEX = { info: 0, mask: 1, social: 2, other: 3 };
   var HANDLE_PREFIX = ['velvet', 'noir', 'mori', 'echo', 'luna', 'soren', 'mint', 'ash', 'kuro', 'vivi', 'lune', 'zen', 'iris', 'sol'];
@@ -94,8 +95,14 @@
     if (seeded && ver === BUILTIN_VER) return;
     var list = getChars();
     var idx = list.findIndex(function (c) { return c.id === BUILTIN_ID; });
-    if (idx === -1 && !seeded) { list.unshift(JSON.parse(JSON.stringify(BUILTIN_CHAR))); saveChars(list); }
-    else if (idx !== -1 && ver !== BUILTIN_VER) { list[idx].persona = BUILTIN_CHAR.persona; saveChars(list); }
+    if (idx === -1 && !seeded) {
+      list.unshift(JSON.parse(JSON.stringify(BUILTIN_CHAR)));
+      saveChars(list);
+    } else if (idx !== -1 && ver !== BUILTIN_VER) {
+      list[idx].persona = BUILTIN_CHAR.persona;
+      list[idx].bio = BUILTIN_CHAR.bio;
+      saveChars(list);
+    }
     localStorage.setItem(BUILTIN_SEEDED_KEY, '1');
     localStorage.setItem(BUILTIN_VER_KEY, BUILTIN_VER);
   }
@@ -177,6 +184,12 @@
   var SVG_IMPORT = '<svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>';
   var SVG_IMG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
   var SVG_MORE = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>';
+  var SVG_SEARCH = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>';
+  var SVG_BATCH = '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><polyline points="8.5 12.2 11 14.7 15.8 9.6"></polyline></svg>';
+  var SVG_CHECK = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+  var SVG_PIN = '<svg viewBox="0 0 24 24"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>';
+  var SVG_TAB_CHAR = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-id-card"><path d="M13 19a4 4 0 0 0-8 0"/><path d="M16 10h2"/><path d="M16 14h2"/><circle cx="9" cy="12" r="3"/><rect x="2" y="5" width="20" height="14" rx="2"/></svg>';
+  var SVG_TAB_NET = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-split"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>';
 
   root.innerHTML =
     '<div class="ar-shell" id="arShell">' +
@@ -186,9 +199,19 @@
           '<div class="ar-title" id="arHomeTitle">Char</div>' +
         '</div>' +
         '<div class="ar-header-actions">' +
-          '<div class="ar-add-btn" id="arImportBtn">' + SVG_IMPORT + '<span>导入</span></div>' +
+          '<div class="ar-icon-circle" id="arSearchToggleBtn" aria-label="搜索">' + SVG_SEARCH + '</div>' +
+          '<div class="ar-icon-circle" id="arBatchToggleBtn" aria-label="批量整理">' + SVG_BATCH + '</div>' +
+          '<div class="ar-icon-circle" id="arImportBtn" aria-label="导入">' + SVG_IMPORT + '</div>' +
           '<div class="ar-add-btn" id="arAddCharBtn"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>新建</span></div>' +
         '</div>' +
+      '</div>' +
+      '<div class="ar-search-wrap" id="arSearchWrap">' +
+        '<div class="ar-search-box">' +
+          SVG_SEARCH +
+          '<input type="text" class="ar-search-inp" id="arSearchInp" placeholder="搜索角色名、ID 或签名"' + NO_AUTO + '>' +
+          '<div class="ar-search-clear" id="arSearchClear">' + SVG_CLOSE + '</div>' +
+        '</div>' +
+        '<div class="ar-search-cancel" id="arSearchCancel">取消</div>' +
       '</div>' +
       '<div class="ar-body">' +
         '<div class="ar-home-panel active" id="arPanelChar"><div class="ar-pills-row" id="arGroupFilterBar"></div><div class="ar-list" id="arCharList"></div></div>' +
@@ -196,8 +219,18 @@
       '</div>' +
       '<div class="lg-bottom-bar ar-bottom-bar" id="arBottomBar">' +
         '<div class="ar-tab-indicator"></div>' +
-        '<div class="ar-tab active" data-ar-home="char">Char</div>' +
-        '<div class="ar-tab" data-ar-home="network">关系网</div>' +
+        '<div class="ar-tab active" data-ar-home="char">' + SVG_TAB_CHAR + '<span>Char</span></div>' +
+        '<div class="ar-tab" data-ar-home="network">' + SVG_TAB_NET + '<span>关系网</span></div>' +
+      '</div>' +
+      '<div class="ar-batch-bar" id="arBatchBar">' +
+        '<div class="ar-batch-left">' +
+          '<span class="ar-batch-count" id="arBatchCount">已选 0</span>' +
+          '<span class="ar-batch-all" id="arBatchAllBtn">全选</span>' +
+        '</div>' +
+        '<div class="ar-batch-actions">' +
+          '<div class="ar-batch-btn" id="arBatchMoveWrap"><span>移分组</span><select class="ar-pill-native-select" id="arBatchMoveSel"></select></div>' +
+          '<div class="ar-batch-btn is-primary" id="arBatchExportBtn">导出</div>' +
+        '</div>' +
       '</div>' +
       '<div class="ar-modal" id="arRenameGroupModal">' +
         '<div class="ar-dialog">' +
@@ -314,7 +347,7 @@
     '</div>';
 
   /* ---------------- 触控按压与 iOS visualViewport 键盘适配 ---------------- */
-  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-pill-more, .ar-card, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill';
+  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-pill-more, .ar-card, .ar-card-more, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill, .ar-search-cancel, .ar-net-edit-btn, .ar-batch-all, .ar-batch-btn';
   var pressedEl = null, pressSx = 0, pressSy = 0;
   function clearPress() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } }
   root.addEventListener('touchstart', function (e) {
@@ -330,6 +363,7 @@
   root.addEventListener('touchend', clearPress, { passive: true });
   root.addEventListener('touchcancel', clearPress, { passive: true });
 
+  var shellEl = document.getElementById('arShell');
   var editorEl = document.getElementById('arEditor');
   var renameModal = document.getElementById('arRenameGroupModal');
 
@@ -347,6 +381,7 @@
   function syncArchiveKbViewport() {
     var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
     var kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
+    shellEl.classList.toggle('is-kb-open', kbOpen);
     if (renameModal && renameModal.classList.contains('open')) {
       renameModal.style.height = kbOpen ? (vh + 'px') : '';
       renameModal.style.bottom = kbOpen ? 'auto' : '';
@@ -384,13 +419,119 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
   }
 
+  /* ---------------- 搜索与批量整理 ---------------- */
+  var searchWrap = document.getElementById('arSearchWrap');
+  var searchInp = document.getElementById('arSearchInp');
+  var searchClear = document.getElementById('arSearchClear');
+  var searchToggleBtn = document.getElementById('arSearchToggleBtn');
+  var batchToggleBtn = document.getElementById('arBatchToggleBtn');
+
+  function setSearchOpen(open) {
+    searchOpen = !!open;
+    searchWrap.classList.toggle('open', searchOpen);
+    searchToggleBtn.classList.toggle('active', searchOpen);
+    if (searchOpen) {
+      setTimeout(function () { searchInp.focus(); }, 60);
+    } else {
+      searchQuery = '';
+      searchInp.value = '';
+      searchClear.classList.remove('show');
+      searchInp.blur();
+      renderCharsList();
+    }
+  }
+
+  function setBatchMode(on) {
+    batchMode = !!on;
+    batchSelectedIds = {};
+    shellEl.classList.toggle('is-batch', batchMode);
+    batchToggleBtn.classList.toggle('active', batchMode);
+    if (batchMode && searchOpen) setSearchOpen(false);
+    syncBatchBar();
+    renderCharsList();
+  }
+
+  function getFilteredChars() {
+    var list = getChars();
+    var filtered = activeGroupFilter === '全部' ? list : list.filter(function (c) { return (c.group || 'Default') === activeGroupFilter; });
+    var q = searchQuery.trim().toLowerCase();
+    if (q) {
+      filtered = filtered.filter(function (c) {
+        return ((c.name || '') + ' ' + (c.nickname || '') + ' ' + (c.handle || '') + ' ' + (c.bio || '') + ' ' + (c.group || '')).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    var pinned = [], normal = [];
+    filtered.forEach(function (c) { (c.pinned ? pinned : normal).push(c); });
+    return pinned.concat(normal);
+  }
+
+  function syncBatchBar() {
+    var ids = Object.keys(batchSelectedIds).filter(function (k) { return batchSelectedIds[k]; });
+    var visible = getFilteredChars();
+    document.getElementById('arBatchCount').textContent = '已选 ' + ids.length;
+    document.getElementById('arBatchAllBtn').textContent = (visible.length && ids.length >= visible.length) ? '取消全选' : '全选';
+    var sel = document.getElementById('arBatchMoveSel');
+    sel.innerHTML = '<option value="" disabled selected hidden>移至分组</option>' + getGroups().map(function (g) {
+      return '<option value="' + escapeHtml(g) + '">' + escapeHtml(g) + '</option>';
+    }).join('');
+    sel.value = '';
+  }
+
+  searchToggleBtn.addEventListener('click', function () { setSearchOpen(!searchOpen); });
+  document.getElementById('arSearchCancel').addEventListener('click', function () { setSearchOpen(false); });
+  searchClear.addEventListener('click', function () {
+    searchQuery = ''; searchInp.value = ''; searchClear.classList.remove('show');
+    renderCharsList(); searchInp.focus();
+  });
+  searchInp.addEventListener('input', function () {
+    searchQuery = searchInp.value || '';
+    searchClear.classList.toggle('show', !!searchQuery);
+    renderCharsList();
+  });
+
+  batchToggleBtn.addEventListener('click', function () { setBatchMode(!batchMode); });
+  document.getElementById('arBatchAllBtn').addEventListener('click', function () {
+    var visible = getFilteredChars();
+    var selectedCount = visible.filter(function (c) { return batchSelectedIds[c.id]; }).length;
+    var selectAll = selectedCount < visible.length;
+    visible.forEach(function (c) { if (selectAll) batchSelectedIds[c.id] = true; else delete batchSelectedIds[c.id]; });
+    syncBatchBar(); renderCharsList();
+  });
+
+  document.getElementById('arBatchMoveSel').addEventListener('change', function () {
+    var targetGroup = this.value;
+    this.value = '';
+    var ids = Object.keys(batchSelectedIds).filter(function (k) { return batchSelectedIds[k]; });
+    if (!targetGroup || !ids.length) { showToast('请先选择角色'); return; }
+    var list = getChars();
+    list.forEach(function (c) { if (ids.indexOf(c.id) !== -1) c.group = targetGroup; });
+    saveChars(list);
+    setBatchMode(false);
+    showToast('已移入分组「' + targetGroup + '」');
+  });
+
+  document.getElementById('arBatchExportBtn').addEventListener('click', function () {
+    var ids = Object.keys(batchSelectedIds).filter(function (k) { return batchSelectedIds[k]; });
+    if (!ids.length) { showToast('请先选择要导出的角色'); return; }
+    var items = getChars().filter(function (c) { return ids.indexOf(c.id) !== -1; }).map(function (c) {
+      var copy = JSON.parse(JSON.stringify(c));
+      copy.avatar = getCharAvatar(c.id) || '';
+      copy.portrait = getCharPortrait(c.id) || '';
+      if (Array.isArray(copy.npcs)) copy.npcs.forEach(function (n) { if (n.hasSocial && npcAvatarCache[n.id]) n.avatar = npcAvatarCache[n.id]; });
+      return copy;
+    });
+    var payload = { format: 'xiaoshouji_archive_batch_v1', exportedAt: new Date().toISOString(), items: items };
+    downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }), 'archive_batch_' + items.length + '.json');
+    setBatchMode(false);
+    showToast('已批量导出 ' + items.length + ' 个角色');
+  });
+
   /* ---------------- 首页分组：原生 <select> 编辑/删除 + 长按纯拖动排序 ---------------- */
   var filterBar = document.getElementById('arGroupFilterBar');
 
   function closeRenameModal() {
     renameModal.classList.remove('open', 'is-kb-open');
-    renameModal.style.height = '';
-    renameModal.style.bottom = '';
+    renameModal.style.height = ''; renameModal.style.bottom = '';
     renameTargetGroup = '';
   }
 
@@ -411,6 +552,7 @@
     chars.forEach(function (c) { if (c.group === gName) { c.group = 'Default'; changed = true; } });
     if (changed) saveChars(chars);
     if (activeGroupFilter === gName) activeGroupFilter = '全部';
+    if (netGroupFilter === gName) netGroupFilter = '全部';
     if (tempGroup === gName) tempGroup = 'Default';
     renderCharsList(); renderEditorGroups();
     showToast('已删除分组「' + gName + '」');
@@ -432,6 +574,7 @@
     chars.forEach(function (c) { if (c.group === oldName) { c.group = newName; changed = true; } });
     if (changed) saveChars(chars);
     if (activeGroupFilter === oldName) activeGroupFilter = newName;
+    if (netGroupFilter === oldName) netGroupFilter = newName;
     if (tempGroup === oldName) tempGroup = newName;
     renderCharsList(); renderEditorGroups();
     showToast('已重命名为「' + newName + '」');
@@ -440,8 +583,7 @@
   filterBar.addEventListener('change', function (e) {
     var sel = e.target.closest('.ar-pill-native-select');
     if (!sel) return;
-    var action = sel.value;
-    var gName = sel.getAttribute('data-group-menu');
+    var action = sel.value, gName = sel.getAttribute('data-group-menu');
     sel.value = '';
     if (action === 'edit') openRenameGroupModal(gName);
     else if (action === 'delete') deleteCustomGroup(gName);
@@ -487,12 +629,8 @@
         var other = siblings[i];
         if (other === holdPill) continue;
         var rect = other.getBoundingClientRect(), mid = rect.left + rect.width / 2;
-        if (tx < mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING)) {
-          filterBar.insertBefore(holdPill, other); break;
-        }
-        if (tx > mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          filterBar.insertBefore(holdPill, other.nextSibling); break;
-        }
+        if (tx < mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING)) { filterBar.insertBefore(holdPill, other); break; }
+        if (tx > mid && (holdPill.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) { filterBar.insertBefore(holdPill, other.nextSibling); break; }
       }
     }, { passive: false });
 
@@ -516,9 +654,46 @@
       if (e.target.closest('.ar-pill-more')) return;
       if (suppressClick) { suppressClick = false; e.stopPropagation(); e.preventDefault(); return; }
       var pill = e.target.closest('[data-filter-group]');
-      if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); }
+      if (pill) { activeGroupFilter = pill.getAttribute('data-filter-group'); renderCharsList(); if (batchMode) syncBatchBar(); }
     });
   })();
+
+  /* ---------------- 角色置顶与复制 ---------------- */
+  function togglePinChar(id) {
+    var list = getChars(), idx = list.findIndex(function (c) { return c.id === id; });
+    if (idx === -1) return;
+    list[idx].pinned = !list[idx].pinned;
+    saveChars(list); renderCharsList();
+    showToast(list[idx].pinned ? '已置顶' : '已取消置顶');
+  }
+
+  function duplicateChar(id) {
+    var list = getChars(), src = list.find(function (c) { return c.id === id; });
+    if (!src) return;
+    var newId = 'char_' + Date.now();
+    var copy = JSON.parse(JSON.stringify(src));
+    copy.id = newId;
+    copy.isBuiltin = false;
+    copy.pinned = false;
+    copy.name = copy.name ? (copy.name + ' 副本') : '';
+    copy.nickname = copy.nickname ? (copy.nickname + ' 副本') : (copy.name || '新角色 副本');
+    copy.handle = genHandle();
+    copy.updatedAt = Date.now();
+    if (Array.isArray(copy.npcs)) {
+      copy.npcs = copy.npcs.map(function (n, idx) {
+        var oldNid = n.id, newNid = 'npc_' + Date.now() + '_' + idx;
+        n.id = newNid;
+        if (npcAvatarCache[oldNid]) { npcAvatarCache[newNid] = npcAvatarCache[oldNid]; PhoneDB.set('archive_npc_avatar_' + newNid, npcAvatarCache[oldNid]); }
+        return n;
+      });
+    }
+    var av = getCharAvatar(id), pt = getCharPortrait(id);
+    if (av && av !== BUILTIN_DEFAULT_AVATAR) { charAvatarCache[newId] = av; PhoneDB.set('archive_char_avatar_' + newId, av); }
+    if (pt) { charPortraitCache[newId] = pt; PhoneDB.set('archive_char_portrait_' + newId, pt); }
+    list.unshift(copy);
+    saveChars(list); renderCharsList();
+    showToast('已复制为新角色');
+  }
 
   /* ---------------- PNG 角色卡编解码与绘制 ---------------- */
   var CRC_TABLE = (function () {
@@ -609,11 +784,9 @@
         var bgGrad = ctx.createLinearGradient(0, 0, W, H);
         bgGrad.addColorStop(0, '#f4f4f6'); bgGrad.addColorStop(1, '#eaeaef');
         ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
-
         var cardX = 96, cardY = 120, cardW = 888, cardH = 1680;
         ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.06)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 16;
         roundRectPath(ctx, cardX, cardY, cardW, cardH, 68); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore();
-
         var boxX = cardX + 64, boxY = cardY + 64, boxW = cardW - 128, boxH = 440;
         ctx.save(); roundRectPath(ctx, boxX, boxY, boxW, boxH, 38); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
         if (img) {
@@ -640,8 +813,7 @@
         var curY = boxY + boxH + 178 + 5 * 96 + 8;
         var tags = (meta.tags || '').split(/[\s,，、]+/).filter(Boolean).slice(0, 8);
         if (tags.length) {
-          var txCur = boxX;
-          ctx.font = '600 28px ' + fontStack;
+          var txCur = boxX; ctx.font = '600 28px ' + fontStack;
           tags.forEach(function (tg) {
             var tw = ctx.measureText(tg).width + 30;
             if (txCur + tw > boxX + boxW) { txCur = boxX; curY += 58; }
@@ -653,7 +825,6 @@
           });
           curY += 68;
         }
-
         var bioText = (c.bio || '').trim();
         if (bioText && curY < cardY + cardH - 220) {
           ctx.fillStyle = '#8e8e93'; ctx.font = '400 28px ' + fontStack; ctx.textAlign = 'left';
@@ -666,14 +837,12 @@
           if (line && lines.length < 3) lines.push(line);
           lines.forEach(function (ln, li) { ctx.fillText(ln, boxX, curY + li * 40); });
         }
-
         var btnY = cardY + cardH - 64 - 116;
         roundRectPath(ctx, boxX, btnY, boxW, 116, 58); ctx.fillStyle = '#111111'; ctx.fill();
         ctx.fillStyle = '#ffffff'; ctx.font = '600 35px ' + fontStack; ctx.textAlign = 'center';
         ctx.fillText('IMPORT', boxX + boxW / 2, btnY + 59);
         canvas.toBlob(function (blob) { blob.arrayBuffer().then(resolve); }, 'image/png');
       }
-
       if (c.avatar) {
         var img = new Image(); img.onload = function () { renderCard(img); }; img.onerror = function () { renderCard(null); }; img.src = c.avatar;
       } else renderCard(null);
@@ -718,6 +887,18 @@
     };
   }
 
+  function getEditorSnapshot() {
+    syncNpcInputs(); syncCharRelInputs();
+    return JSON.stringify({
+      av: tempCharAvatar, pt: clearPortraitFlag ? '' : tempCharPortrait, fl: tempFaceLockEnabled, flm: tempFaceLockMode,
+      flc: document.getElementById('arFaceLockCustomInput').value,
+      nk: document.getElementById('arCharNickname').value, bio: document.getElementById('arCharBio').value,
+      hd: document.getElementById('arCharHandle').value, pw: document.getElementById('arCharPassword').value,
+      gp: tempGroup, nm: document.getElementById('arCharName').value, ag: document.getElementById('arCharAge').value,
+      gd: tempGender, ps: document.getElementById('arCharPersona').value, npcs: tempNpcs, rels: tempCharRels
+    });
+  }
+
   function exportAsJson(bundle, safeName) {
     downloadBlob(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json;charset=utf-8' }), safeName + '.json');
     showToast('已导出 JSON 完整备份');
@@ -758,7 +939,36 @@
     });
   }
 
+  function saveSingleImportedChar(cData, fallbackAvatarUrl, idxOffset) {
+    var newId = 'char_' + (Date.now() + (idxOffset || 0)), targetGroup = cData.group || 'Default', groups = getGroups();
+    if (groups.indexOf(targetGroup) === -1) { groups.push(targetGroup); saveGroups(groups); }
+    var cleanNpcs = (Array.isArray(cData.npcs) ? cData.npcs : []).map(function (n, idx) {
+      var nid = 'npc_' + (Date.now() + (idxOffset || 0)) + '_' + idx;
+      if (n.avatar) { npcAvatarCache[nid] = n.avatar; PhoneDB.set('archive_npc_avatar_' + nid, n.avatar); }
+      return { id: nid, name: n.name || 'NPC', relation: n.relation || '', desc: n.desc || '', hasSocial: !!n.hasSocial, handle: n.handle || '', bio: n.bio || '' };
+    });
+    var newChar = {
+      id: newId, nickname: cData.nickname || cData.name || '导入角色', bio: cData.bio || '',
+      handle: cData.handle || genHandle(), password: cData.password || genPassword(), group: targetGroup,
+      name: cData.name || '', age: cData.age || '', gender: cData.gender || '女', persona: cData.persona || '',
+      npcs: cleanNpcs, charRels: Array.isArray(cData.charRels) ? cData.charRels : [],
+      faceLockEnabled: !!cData.faceLockEnabled, faceLockMode: cData.faceLockMode === 'custom' ? 'custom' : 'builtin',
+      faceLockCustomPrompt: cData.faceLockCustomPrompt || '', pinned: false, updatedAt: Date.now()
+    };
+    var list = getChars(); list.unshift(newChar); saveChars(list);
+    var avUrl = cData.avatar || fallbackAvatarUrl || '';
+    if (avUrl && avUrl !== BUILTIN_DEFAULT_AVATAR) { charAvatarCache[newId] = avUrl; PhoneDB.set('archive_char_avatar_' + newId, avUrl); }
+    if (cData.portrait) { charPortraitCache[newId] = cData.portrait; PhoneDB.set('archive_char_portrait_' + newId, cData.portrait); }
+    return newChar;
+  }
+
   function importParsedData(parsed, fallbackAvatarUrl) {
+    if (parsed && parsed.format === 'xiaoshouji_archive_batch_v1' && Array.isArray(parsed.items) && parsed.items.length) {
+      parsed.items.forEach(function (item, idx) { saveSingleImportedChar(item, '', idx + 1); });
+      renderCharsList(); if (activeHomeTab === 'network') renderNetwork();
+      showToast('已批量导入 ' + parsed.items.length + ' 个角色');
+      return;
+    }
     var cData = null;
     if (parsed && parsed.format === 'xiaoshouji_archive_v1' && parsed.char) cData = parsed.char;
     else if (parsed && parsed.data && parsed.data.extensions && parsed.data.extensions.xiaoshouji_archive && parsed.data.extensions.xiaoshouji_archive.char) cData = parsed.data.extensions.xiaoshouji_archive.char;
@@ -767,34 +977,8 @@
       cData = { avatar: fallbackAvatarUrl || '', nickname: d.name || '导入角色', bio: d.personality || '', handle: genHandle(), password: genPassword(), group: (Array.isArray(d.tags) && d.tags[0]) ? d.tags[0] : 'Default', name: d.name || '', age: '', gender: '女', persona: [d.description, d.scenario].filter(Boolean).join('\n\n'), npcs: [], charRels: [] };
     }
     if (!cData) { showToast('无法识别该文件格式'); return; }
-
-    var newId = 'char_' + Date.now(), targetGroup = cData.group || 'Default', groups = getGroups();
-    if (groups.indexOf(targetGroup) === -1) { groups.push(targetGroup); saveGroups(groups); }
-
-    var cleanNpcs = (Array.isArray(cData.npcs) ? cData.npcs : []).map(function (n, idx) {
-      var nid = 'npc_' + Date.now() + '_' + idx;
-      if (n.avatar) { npcAvatarCache[nid] = n.avatar; PhoneDB.set('archive_npc_avatar_' + nid, n.avatar); }
-      return { id: nid, name: n.name || 'NPC', relation: n.relation || '', desc: n.desc || '', hasSocial: !!n.hasSocial, handle: n.handle || '', bio: n.bio || '' };
-    });
-
-    var newChar = {
-      id: newId, nickname: cData.nickname || cData.name || '导入角色', bio: cData.bio || '',
-      handle: cData.handle || genHandle(), password: cData.password || genPassword(), group: targetGroup,
-      name: cData.name || '', age: cData.age || '', gender: cData.gender || '女', persona: cData.persona || '',
-      npcs: cleanNpcs, charRels: Array.isArray(cData.charRels) ? cData.charRels : [],
-      faceLockEnabled: !!cData.faceLockEnabled,
-      faceLockMode: cData.faceLockMode === 'custom' ? 'custom' : 'builtin',
-      faceLockCustomPrompt: cData.faceLockCustomPrompt || '',
-      updatedAt: Date.now()
-    };
-
-    var list = getChars(); list.unshift(newChar); saveChars(list);
-    var avUrl = cData.avatar || fallbackAvatarUrl || '';
-    if (avUrl) { charAvatarCache[newId] = avUrl; PhoneDB.set('archive_char_avatar_' + newId, avUrl); }
-    if (cData.portrait) { charPortraitCache[newId] = cData.portrait; PhoneDB.set('archive_char_portrait_' + newId, cData.portrait); }
-    try { window.dispatchEvent(new CustomEvent('phone-archive-updated')); } catch (e) {}
-
-    netCharId = newId; selectedNpcId = ''; renderCharsList();
+    var newChar = saveSingleImportedChar(cData, fallbackAvatarUrl, 0);
+    netCharId = newChar.id; selectedNpcId = ''; renderCharsList();
     if (activeHomeTab === 'network') renderNetwork();
     showToast('已导入「' + (newChar.name || newChar.nickname) + '」');
   }
@@ -810,45 +994,80 @@
         ? '<span class="ar-pill-more" aria-label="分组操作">' + SVG_MORE +
             '<select class="ar-pill-native-select" data-group-menu="' + escapeHtml(g) + '">' +
               '<option value="" disabled selected hidden>分组操作</option>' +
-              '<option value="edit">编辑</option>' +
-              '<option value="delete">删除</option>' +
+              '<option value="edit">编辑</option><option value="delete">删除</option>' +
             '</select>' +
           '</span>'
         : '';
       return '<div class="ar-pill-btn' + (isActive ? ' active' : '') + (canManage ? ' has-more' : '') + '" data-filter-group="' + escapeHtml(g) + '"><span>' + escapeHtml(g) + '</span>' + moreHtml + '</div>';
     }).join('');
 
-    var filtered = activeGroupFilter === '全部' ? list : list.filter(function (c) { return (c.group || 'Default') === activeGroupFilter; });
-    var box = document.getElementById('arCharList');
+    var filtered = getFilteredChars(), box = document.getElementById('arCharList');
     if (!filtered.length) {
-      box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">' + (list.length ? '该分组暂无角色' : '还没有角色档案') + '</div><div class="ar-empty-sub">点击右上角「+ 新建」或「导入」添加角色</div></div>';
+      var emptyTitle = searchQuery.trim() ? '未找到匹配角色' : (list.length ? '该分组暂无角色' : '还没有角色档案');
+      var emptySub = searchQuery.trim() ? '可尝试更换关键词或清空搜索' : '点击右上角「+ 新建」或导入图标添加角色';
+      box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">' + emptyTitle + '</div><div class="ar-empty-sub">' + emptySub + '</div></div>';
       return;
     }
 
     box.innerHTML = filtered.map(function (c) {
       var av = getCharAvatar(c.id), displayName = c.name || c.nickname || '未命名';
+      var isSel = !!batchSelectedIds[c.id];
+      var pinHtml = c.pinned ? '<span class="ar-pin-badge" aria-label="已置顶">' + SVG_PIN + '</span>' : '';
+      var handleHtml = c.handle ? '<div class="ar-card-handle">' + escapeHtml(c.handle) + '</div>' : '';
+      var bioHtml = c.bio ? '<div class="ar-card-bio">' + escapeHtml(c.bio) + '</div>' : '';
+      var moreMenu =
+        '<div class="ar-card-more" aria-label="快捷操作">' + SVG_MORE +
+          '<select class="ar-pill-native-select" data-char-menu="' + escapeHtml(c.id) + '">' +
+            '<option value="" disabled selected hidden>操作</option>' +
+            '<option value="pin">' + (c.pinned ? '取消置顶' : '置顶') + '</option>' +
+            '<option value="dup">复制为新角色</option>' +
+            '<option value="edit">编辑档案</option>' +
+          '</select>' +
+        '</div>';
       return (
-        '<div class="ar-card" data-edit-char="' + escapeHtml(c.id) + '">' +
+        '<div class="ar-card' + (isSel ? ' is-selected' : '') + '" data-edit-char="' + escapeHtml(c.id) + '">' +
+          '<div class="ar-batch-check' + (isSel ? ' checked' : '') + '">' + SVG_CHECK + '</div>' +
           '<div class="ar-avatar' + (av ? ' has-img' : '') + '"' + (av ? ' style="background-image:url(\'' + av + '\')"' : '') + '>' + (av ? '' : escapeHtml(displayName.slice(0, 1))) + '</div>' +
-          '<div class="ar-card-info"><div class="ar-card-top"><div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div></div>' +
-          SVG_CHEVRON +
+          '<div class="ar-card-info">' +
+            '<div class="ar-card-top">' + pinHtml + '<div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div>' +
+            handleHtml + bioHtml +
+          '</div>' +
+          moreMenu + SVG_CHEVRON +
         '</div>'
       );
     }).join('');
   }
 
   function renderNetwork() {
-    var list = getChars(), box = document.getElementById('arNetworkContent');
-    if (!list.length) { box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">暂无关系网</div><div class="ar-empty-sub">先在「Char」页面新建并保存角色，这里会自动生成关系图谱</div></div>'; return; }
+    var allList = getChars(), groups = getGroups(), box = document.getElementById('arNetworkContent');
+    if (!allList.length) {
+      box.innerHTML = '<div class="ar-empty"><div class="ar-empty-title">暂无关系网</div><div class="ar-empty-sub">先在「Char」页面新建并保存角色，这里会自动生成关系图谱</div></div>';
+      return;
+    }
+    if (netGroupFilter !== '全部' && groups.indexOf(netGroupFilter) === -1) netGroupFilter = '全部';
+    var groupBarHtml = groups.length > 1
+      ? '<div class="ar-pills-row">' + ['全部'].concat(groups).map(function (g) {
+          return '<div class="ar-pill-btn' + (netGroupFilter === g ? ' active' : '') + '" data-net-group="' + escapeHtml(g) + '">' + escapeHtml(g) + '</div>';
+        }).join('') + '</div>'
+      : '';
+    var list = netGroupFilter === '全部' ? allList : allList.filter(function (c) { return (c.group || 'Default') === netGroupFilter; });
+    if (!list.length) {
+      box.innerHTML = groupBarHtml + '<div class="ar-empty"><div class="ar-empty-title">该分组暂无角色</div><div class="ar-empty-sub">切换其他分组或在「Char」中分配角色</div></div>';
+      return;
+    }
     var activeChar = list.find(function (c) { return c.id === netCharId; }) || list[0];
     netCharId = activeChar.id;
-    var pillsHtml = list.length > 1 ? '<div class="ar-pills-row">' + list.map(function (c) { return '<div class="ar-pill-btn' + (c.id === activeChar.id ? ' active' : '') + '" data-net-char="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>'; }).join('') + '</div>' : '';
+    var pillsHtml = list.length > 1
+      ? '<div class="ar-pills-row">' + list.map(function (c) {
+          return '<div class="ar-pill-btn' + (c.id === activeChar.id ? ' active' : '') + '" data-net-char="' + escapeHtml(c.id) + '">' + escapeHtml(c.name || c.nickname || '未命名') + '</div>';
+        }).join('') + '</div>'
+      : '';
     var centerName = activeChar.name || activeChar.nickname || '主角', centerAv = getCharAvatar(activeChar.id);
     var linesSvg = '', relLabelsHtml = '';
     var nodesHtml = '<div class="ar-net-node is-center" style="left:50%;top:50%;" data-net-center="' + escapeHtml(activeChar.id) + '"><div class="ar-net-circle' + (centerAv ? ' has-img' : '') + '"' + (centerAv ? ' style="background-image:url(\'' + centerAv + '\')"' : '') + '>' + (centerAv ? '' : escapeHtml(centerName.slice(0, 1))) + '</div><div class="ar-net-label">' + escapeHtml(centerName) + '</div></div>';
     var peers = [];
     (Array.isArray(activeChar.charRels) ? activeChar.charRels : []).forEach(function (cr) {
-      var target = list.find(function (c) { return c.id === cr.targetId; });
+      var target = allList.find(function (c) { return c.id === cr.targetId; });
       if (target) peers.push({ kind: 'char', id: target.id, name: target.name || target.nickname || 'Char', relation: cr.relation || '', avatar: getCharAvatar(target.id), hasSocial: true });
     });
     (Array.isArray(activeChar.npcs) ? activeChar.npcs : []).forEach(function (npc) {
@@ -861,7 +1080,8 @@
       if (node.relation) relLabelsHtml += '<div class="ar-net-rel" style="left:' + ((50 + xPct) / 2).toFixed(1) + '%;top:' + ((50 + yPct) / 2).toFixed(1) + '%;">' + escapeHtml(node.relation) + '</div>';
       nodesHtml += '<div class="ar-net-node' + (selectedNpcId === node.id ? ' selected' : '') + '" style="left:' + xPct.toFixed(1) + '%;top:' + yPct.toFixed(1) + '%;" ' + attr + '><div class="ar-net-circle' + (node.avatar ? ' has-img' : '') + '"' + (node.avatar ? ' style="background-image:url(\'' + node.avatar + '\')"' : '') + '>' + (node.avatar ? '' : escapeHtml(node.name.slice(0, 1))) + (node.hasSocial ? '<span class="ar-net-social-dot"></span>' : '') + '</div><div class="ar-net-label">' + escapeHtml(node.name) + '</div></div>';
     });
-    box.innerHTML = pillsHtml + '<div class="ar-net-card"><div class="ar-net-stage"><svg class="ar-net-svg">' + linesSvg + '</svg>' + relLabelsHtml + nodesHtml + '</div></div>';
+    var cardHead = '<div class="ar-net-card-head"><div class="ar-net-card-title">' + escapeHtml(centerName) + ' · ' + escapeHtml(activeChar.group || 'Default') + '</div><div class="ar-net-edit-btn" data-net-open="' + escapeHtml(activeChar.id) + '">查看档案</div></div>';
+    box.innerHTML = groupBarHtml + pillsHtml + '<div class="ar-net-card">' + cardHead + '<div class="ar-net-stage"><svg class="ar-net-svg">' + linesSvg + '</svg>' + relLabelsHtml + nodesHtml + '</div></div>';
   }
 
   function renderEditorGroups() {
@@ -971,11 +1191,13 @@
   }
   initLoad();
 
-  var shellEl = document.getElementById('arShell'), bottomBar = document.getElementById('arBottomBar'), homeTitle = document.getElementById('arHomeTitle');
+  var bottomBar = document.getElementById('arBottomBar'), homeTitle = document.getElementById('arHomeTitle');
   root.querySelectorAll('.ar-tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
       activeHomeTab = tab.getAttribute('data-ar-home');
       var isNet = activeHomeTab === 'network';
+      if (isNet && searchOpen) setSearchOpen(false);
+      if (isNet && batchMode) setBatchMode(false);
       root.querySelectorAll('.ar-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
       bottomBar.classList.toggle('is-network', isNet);
       shellEl.classList.toggle('is-subtab', isNet);
@@ -986,7 +1208,11 @@
     });
   });
 
-  function closeEditor() {
+  function closeEditor(force) {
+    if (!force && editorInitialSnap && getEditorSnapshot() !== editorInitialSnap) {
+      if (!confirm('当前档案有未保存的修改，确定放弃并返回吗？')) return;
+    }
+    editorInitialSnap = '';
     editorEl.classList.remove('open', 'is-kb-open');
     editorEl.style.height = ''; editorEl.style.bottom = '';
     setTimeout(function () { if (!editorEl.classList.contains('open')) editorEl.classList.remove('is-mounted'); }, 300);
@@ -1021,6 +1247,7 @@
     avBox.classList.toggle('has-img', !!tempCharAvatar);
 
     renderCharRelBox(); renderNpcList(); switchSubTab('info');
+    editorInitialSnap = getEditorSnapshot();
     editorEl.classList.add('is-mounted');
     requestAnimationFrame(function () { editorEl.classList.add('open'); });
   }
@@ -1077,7 +1304,7 @@
     downloadBlob(lastPngBlob, pendingPngSafeName + '.png'); showToast('已导出 PNG 角色卡');
   });
 
-  document.getElementById('arCloseEditor').addEventListener('click', closeEditor);
+  document.getElementById('arCloseEditor').addEventListener('click', function () { closeEditor(false); });
   document.getElementById('arTopTabs').addEventListener('click', function (e) {
     var tab = e.target.closest('[data-ar-page]'); if (!tab) return;
     if (currentSubTab === 'social') { syncNpcInputs(); syncCharRelInputs(); }
@@ -1175,13 +1402,43 @@
     this.value = '';
   });
 
-  document.getElementById('arCharList').addEventListener('click', function (e) {
+  var charListEl = document.getElementById('arCharList');
+  charListEl.addEventListener('change', function (e) {
+    var sel = e.target.closest('[data-char-menu]');
+    if (!sel) return;
+    var act = sel.value, cid = sel.getAttribute('data-char-menu');
+    sel.value = '';
+    if (act === 'pin') togglePinChar(cid);
+    else if (act === 'dup') duplicateChar(cid);
+    else if (act === 'edit') {
+      var target = getChars().find(function (c) { return c.id === cid; });
+      if (target) openEditor(target);
+    }
+  });
+
+  charListEl.addEventListener('click', function (e) {
+    if (e.target.closest('.ar-card-more')) return;
     var card = e.target.closest('[data-edit-char]'); if (!card) return;
-    var target = getChars().find(function (c) { return c.id === card.getAttribute('data-edit-char'); });
+    var cid = card.getAttribute('data-edit-char');
+    if (batchMode) {
+      if (batchSelectedIds[cid]) delete batchSelectedIds[cid]; else batchSelectedIds[cid] = true;
+      syncBatchBar(); renderCharsList();
+      return;
+    }
+    var target = getChars().find(function (c) { return c.id === cid; });
     if (target) openEditor(target);
   });
 
   document.getElementById('arNetworkContent').addEventListener('click', function (e) {
+    var gBtn = e.target.closest('[data-net-group]');
+    if (gBtn) { netGroupFilter = gBtn.getAttribute('data-net-group'); selectedNpcId = ''; renderNetwork(); return; }
+    var openBtn = e.target.closest('[data-net-open], [data-net-center]');
+    if (openBtn) {
+      var oid = openBtn.getAttribute('data-net-open') || openBtn.getAttribute('data-net-center');
+      var target = getChars().find(function (c) { return c.id === oid; });
+      if (target) openEditor(target);
+      return;
+    }
     var pill = e.target.closest('[data-net-char]');
     if (pill) { netCharId = pill.getAttribute('data-net-char'); selectedNpcId = ''; renderNetwork(); return; }
     var npcNode = e.target.closest('[data-net-npc]');
@@ -1204,6 +1461,7 @@
     var nickname = document.getElementById('arCharNickname').value.trim(), name = document.getElementById('arCharName').value.trim();
     if (!name && !nickname) { showToast('请至少填写网名或姓名'); return; }
     var list = getChars(), id = editingCharId || ('char_' + Date.now());
+    var oldObj = list.find(function (c) { return c.id === id; });
     var obj = {
       id: id, nickname: nickname, bio: document.getElementById('arCharBio').value.trim(),
       handle: document.getElementById('arCharHandle').value.trim(), password: document.getElementById('arCharPassword').value.trim(),
@@ -1213,6 +1471,8 @@
       faceLockEnabled: !!tempFaceLockEnabled,
       faceLockMode: tempFaceLockMode === 'custom' ? 'custom' : 'builtin',
       faceLockCustomPrompt: (document.getElementById('arFaceLockCustomInput').value || '').trim(),
+      pinned: !!(oldObj && oldObj.pinned),
+      isBuiltin: !!(oldObj && oldObj.isBuiltin),
       updatedAt: Date.now()
     };
     var idx = list.findIndex(function (c) { return c.id === id; });
@@ -1227,13 +1487,14 @@
       charPortraitCache[id] = tempCharPortrait; PhoneDB.set('archive_char_portrait_' + id, tempCharPortrait);
     }
 
-    saveChars(list); netCharId = id; selectedNpcId = ''; closeEditor();
+    saveChars(list); netCharId = id; selectedNpcId = ''; closeEditor(true);
     renderCharsList(); if (activeHomeTab === 'network') renderNetwork();
     showToast('已保存档案');
   });
 
   document.getElementById('arDeleteCharBtn').addEventListener('click', function () {
     if (!editingCharId) return;
+    if (!confirm('确定永久删除该角色档案吗？')) return;
     var oldChar = getChars().find(function (c) { return c.id === editingCharId; });
     if (oldChar && Array.isArray(oldChar.npcs)) {
       oldChar.npcs.forEach(function (n) { delete npcAvatarCache[n.id]; PhoneDB.del('archive_npc_avatar_' + n.id); });
@@ -1241,7 +1502,7 @@
     saveChars(getChars().filter(function (c) { return c.id !== editingCharId; }));
     delete charAvatarCache[editingCharId]; PhoneDB.del('archive_char_avatar_' + editingCharId);
     delete charPortraitCache[editingCharId]; PhoneDB.del('archive_char_portrait_' + editingCharId);
-    closeEditor(); renderCharsList(); if (activeHomeTab === 'network') renderNetwork();
+    closeEditor(true); renderCharsList(); if (activeHomeTab === 'network') renderNetwork();
     showToast('已删除档案');
   });
 })();
