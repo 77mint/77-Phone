@@ -1,4 +1,4 @@
-/* API 配置应用 - 黑白极简三态版 (?v=7) */
+/* API 配置应用 - 黑白极简三态版 (?v=8) */
 #app-api {
   --api-bg: #efefef;
   --api-card: #ffffff;
@@ -26,6 +26,10 @@
   --api-danger: #c9342b;
   --api-halo: rgba(0, 0, 0, 0.07);
   --api-tab-ind: rgba(0, 0, 0, 0.07);
+  --api-back-bg: #ffffff;
+  --api-back-border: rgba(0, 0, 0, 0.06);
+  --api-back-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  --api-back-fg: #1c1c1e;
 
   background: var(--api-bg);
   color: var(--api-text);
@@ -60,6 +64,10 @@ html[data-theme="dark"] #app-api {
   --api-danger: #ff6961;
   --api-halo: rgba(255, 255, 255, 0.11);
   --api-tab-ind: rgba(255, 255, 255, 0.14);
+  --api-back-bg: #1c1c1e;
+  --api-back-border: rgba(255, 255, 255, 0.1);
+  --api-back-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --api-back-fg: #f5f5f7;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -90,6 +98,10 @@ html[data-theme="dark"] #app-api {
     --api-danger: #ff6961;
     --api-halo: rgba(255, 255, 255, 0.11);
     --api-tab-ind: rgba(255, 255, 255, 0.14);
+    --api-back-bg: #1c1c1e;
+    --api-back-border: rgba(255, 255, 255, 0.1);
+    --api-back-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+    --api-back-fg: #f5f5f7;
   }
 }
 
@@ -103,22 +115,60 @@ html[data-theme="dark"] #app-api {
   background: var(--api-bg);
 }
 
+/* 顶栏（对齐图书/音乐/转换器：safe-area + 12px 顶距、34px 纯白圆钮） */
 .api-header {
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 54px;
   flex-shrink: 0;
-  gap: 10px;
+  gap: 12px;
 }
 
 .api-header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   flex: 1;
+}
+
+#app-api .api-shell .api-back {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 50% !important;
+  background: var(--api-back-bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0.5px solid var(--api-back-border) !important;
+  box-shadow: var(--api-back-shadow) !important;
+  color: var(--api-back-fg) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.18s ease;
+}
+
+#app-api .api-shell .api-back svg {
+  width: 16px !important;
+  height: 16px !important;
+  stroke: var(--api-back-fg) !important;
+  fill: none !important;
+  stroke-width: 2.2 !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+
+#app-api .api-shell .api-back.is-pressed {
+  transform: scale(0.92);
 }
 
 .api-header-title {
@@ -159,7 +209,7 @@ html[data-theme="dark"] #app-api {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 6px 16px calc(env(safe-area-inset-bottom, 0px) + 98px);
+  padding: 6px 16px calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
 .api-shell.api-kb-open .api-body {
@@ -295,6 +345,12 @@ html[data-theme="dark"] #app-api {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+.api-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
 }
 
 .api-field-label {
@@ -479,6 +535,7 @@ html[data-theme="dark"] #app-api {
   color: var(--api-text-sec) !important;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -585,7 +642,7 @@ html[data-theme="dark"] #app-api {
   color: var(--api-text-muted);
 }
 
-/* 温度双段黑白滑条 */
+/* 滑条 */
 .api-range-head {
   display: flex;
   align-items: baseline;
@@ -626,6 +683,81 @@ html[data-theme="dark"] #app-api {
   background: #ffffff;
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
   cursor: pointer;
+}
+
+/* 默认收起的高级参数折叠区 */
+#app-api .api-shell .api-adv-toggle {
+  width: 100%;
+  border: none !important;
+  border-top: 1px solid var(--api-divider) !important;
+  background: transparent !important;
+  padding: 12px 2px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.16s ease;
+}
+
+#app-api .api-shell .api-adv-toggle.is-pressed {
+  opacity: 0.65;
+}
+
+.api-adv-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.api-adv-title {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  color: var(--api-text);
+  flex-shrink: 0;
+}
+
+.api-adv-summary {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--api-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.api-adv-chev {
+  width: 15px;
+  height: 15px;
+  stroke: var(--api-text-muted);
+  stroke-width: 2.2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.18s ease;
+}
+
+.api-adv-toggle.open .api-adv-chev {
+  transform: rotate(90deg);
+  stroke: var(--api-text);
+}
+
+#app-api .api-shell .api-adv-box {
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--api-border) !important;
+  background: var(--api-surface-soft) !important;
+}
+
+#app-api .api-shell .api-adv-box.open {
+  display: flex;
+  animation: apiFadeIn 0.2s ease;
 }
 
 /* 黑白极简开关行（透明融入卡片，压过 dark.css 实色方框与绿色开关覆写） */
@@ -718,7 +850,8 @@ html[data-theme="dark"] #app-api {
 }
 
 /* 底部操作按钮 */
-.api-actions {
+.api-actions,
+.api-transfer-row {
   display: flex;
   gap: 8px;
   padding-top: 2px;
@@ -770,7 +903,21 @@ html[data-theme="dark"] #app-api {
   color: var(--api-danger);
 }
 
-/* 日志卡片 */
+/* 日志筛选胶囊与日志卡片 */
+.api-log-filters {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0 12px;
+  scrollbar-width: none;
+}
+
+.api-log-filters::-webkit-scrollbar {
+  display: none;
+}
+
 .api-log-list {
   display: flex;
   flex-direction: column;
@@ -879,32 +1026,139 @@ html[data-theme="dark"] #app-api {
   font-weight: 600;
 }
 
-/* 底部液态玻璃导航栏（严格保留 .lg-bottom-bar 材质，不覆写实色背景） */
-.api-dock.lg-bottom-bar {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-  width: min(244px, calc(100% - 48px));
-  height: 58px;
-  padding: 4px;
-  border-radius: 999px;
-  display: flex;
+/* 导入配置弹窗（关闭态严格 display: none，键盘弹起自动贴顶） */
+.api-modal-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.38);
+  display: none;
   align-items: center;
-  z-index: 30;
-  transition: opacity 0.18s ease, transform 0.2s ease;
+  justify-content: center;
+  padding: 20px 18px;
 }
 
-.api-shell.api-kb-open .api-dock.lg-bottom-bar {
-  display: none;
+.api-modal-mask.open {
+  display: flex;
+  animation: apiFadeIn 0.2s ease;
+}
+
+.api-shell.api-kb-open .api-modal-mask.open {
+  align-items: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+}
+
+#app-api .api-shell .api-modal-card {
+  width: 100%;
+  max-width: 360px;
+  background: var(--api-card) !important;
+  border: 0.5px solid var(--api-border) !important;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.api-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.api-modal-title {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  color: var(--api-text);
+}
+
+#app-api .api-shell .api-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none !important;
+  background: var(--api-surface) !important;
+  color: var(--api-text-sec) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-api .api-shell .api-modal-close svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app-api .api-shell .api-modal-close.is-pressed {
+  transform: scale(0.9);
+  opacity: 0.78;
+}
+
+#app-api .api-shell .api-textarea {
+  width: 100%;
+  min-height: 132px;
+  border: 0.5px solid var(--api-border) !important;
+  outline: none;
+  border-radius: 14px;
+  background: var(--api-surface) !important;
+  color: var(--api-text) !important;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: max(16px, var(--app-font-size, 15px)) !important;
+  line-height: 1.45;
+  resize: none;
+  display: block;
+}
+
+#app-api .api-shell .api-textarea::placeholder {
+  color: var(--api-text-muted);
+}
+
+.api-modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 底部液态玻璃导航栏（对齐全站 52px 高度 + 左右 16px + 统一贴底距离；绝不覆写 .lg-bottom-bar 材质，不写无条件 pointer-events: auto） */
+#app-api .api-shell .api-dock.lg-bottom-bar {
+  position: absolute !important;
+  top: auto !important;
+  left: 16px !important;
+  right: 16px !important;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px)) !important;
+  transform: none !important;
+  margin: 0 !important;
+  width: auto !important;
+  height: 52px !important;
+  padding: 5px !important;
+  border-radius: 999px !important;
+  display: flex !important;
+  align-items: center !important;
+  z-index: 30;
+  overflow: hidden;
+  transition: opacity 0.18s ease;
+}
+
+#app-api .api-shell.api-kb-open .api-dock.lg-bottom-bar {
+  display: none !important;
 }
 
 .api-tab-indicator {
   position: absolute;
-  top: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  height: calc(100% - 8px);
+  top: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  height: calc(100% - 10px);
   border-radius: 999px;
   background: var(--api-tab-ind);
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
@@ -927,27 +1181,30 @@ html[data-theme="dark"] #app-api {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1.5px;
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.1;
   cursor: pointer;
   transition: color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
 .api-tab-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
 .api-tab-btn.active {
   color: var(--api-text);
+  font-weight: 700;
 }
 
 /* 通用触控按压反馈 */
