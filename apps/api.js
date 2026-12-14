@@ -1,4 +1,4 @@
-/* API 配置应用 (?v=7) */
+/* API 配置应用 (?v=8) */
 (function () {
   const CFG_KEY = 'phone_api_config_v2';
   const BUNDLE_KEY = 'phone_api_bundle_presets';
@@ -7,12 +7,13 @@
   const ACTIVE_KEY = 'phone_api_active_presets_v1';
   const LOG_KEY = 'phone_api_logs';
   const MAX_LOGS = 30;
-  const FETCH_TIMEOUT = 15000;
+  const DEFAULT_TIMEOUT_SEC = 15;
 
   const DEFAULT_CFG = {
     llm: {
       provider: 'openai', url: 'https://api.openai.com/v1', key: '', model: '',
-      temperature: 0.8, stream: true, useSub: false,
+      temperature: 0.8, maxTokens: '', timeout: DEFAULT_TIMEOUT_SEC, topP: 1.0,
+      stream: true, useSub: false,
       subProvider: 'openai', subUrl: '', subKey: '', subModel: '', retry: false, modelsCache: []
     },
     voice: {
@@ -63,9 +64,15 @@
     ['th', 'ไทย'], ['vi', 'Tiếng Việt']
   ];
 
+  const LOG_FILTERS = [
+    ['all', '全部'], ['err', '仅错误'], ['LLM', '对话'],
+    ['VOICE', '语音'], ['IMAGE', '生图'], ['TRANSLATE', '翻译']
+  ];
+
   const SVG = {
-    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
     chev: '<svg class="api-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+    advChev: '<svg class="api-adv-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
     select: '<svg class="api-select-arrow" viewBox="0 0 24 24"><path d="M7 10l5-5 5 5M7 14l5 5 5-5"/></svg>',
     eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/></svg>',
@@ -85,11 +92,30 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
+  function clampTimeout(v) {
+    const n = parseInt(v, 10);
+    if (!Number.isFinite(n)) return DEFAULT_TIMEOUT_SEC;
+    return Math.max(5, Math.min(120, n));
+  }
+  function clampTopP(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 1.0;
+    return Math.max(0.1, Math.min(1.0, Math.round(n * 20) / 20));
+  }
+  function cleanMaxTokens(v) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    const n = parseInt(s, 10);
+    return Number.isFinite(n) && n > 0 ? String(Math.min(128000, n)) : '';
+  }
 
   function loadCfg() {
     const saved = readJSON(CFG_KEY, {});
     const out = {};
     Object.keys(DEFAULT_CFG).forEach(k => { out[k] = Object.assign({}, DEFAULT_CFG[k], saved[k] || {}); });
+    out.llm.timeout = clampTimeout(out.llm.timeout);
+    out.llm.topP = clampTopP(out.llm.topP);
+    out.llm.maxTokens = cleanMaxTokens(out.llm.maxTokens);
     return out;
   }
   function extractPresetData(mod, p) {
@@ -133,7 +159,8 @@
   const savedActive = loadActive();
   let state = {
     cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(),
-    tab: 'config', openCard: '', series: { llm: '全部', image: '全部' },
+    tab: 'config', openCard: '', advOpen: false, logFilter: 'all',
+    series: { llm: '全部', image: '全部' },
     activeModPreset: savedActive.mod, activeBundle: savedActive.bundle
   };
   let rootEl = null;
@@ -143,6 +170,7 @@
   function saveBundles() { writeJSON(BUNDLE_KEY, state.bundles); }
   function saveActive() { writeJSON(ACTIVE_KEY, { mod: state.activeModPreset, bundle: state.activeBundle }); }
   function saveLogs() { writeJSON(LOG_KEY, state.logs.slice(0, MAX_LOGS)); }
+  function getTimeoutSec() { return clampTimeout(state.cfg.llm && state.cfg.llm.timeout); }
 
   function cleanUrl(u) {
     let s = String(u || '').trim().replace(/\s+/g, '');
@@ -181,7 +209,7 @@
       return { raw, reason: '请求频率超限或当前账号余额不足。', advice: '稍后重试，或前往服务商后台检查额度与并发限制。' };
     }
     if (/abort|timeout/i.test(low)) {
-      return { raw, reason: '请求超过 15 秒未收到响应，连接已超时。', advice: '检查网络线路是否稳定，或切换更低延迟的接口节点。' };
+      return { raw, reason: `请求超过 ${getTimeoutSec()} 秒未收到响应，连接已超时。`, advice: '检查网络线路是否稳定，或在高级参数中适当调大超时时间。' };
     }
     if (/load failed|failed to fetch|networkerror|cors/i.test(low)) {
       return { raw, reason: '浏览器无法访问该地址，或中转站未开启跨域（CORS）许可。', advice: '确认地址以 https:// 开头且可正常访问；若浏览器能打开仍报错，需联系服务方开启跨域支持。' };
@@ -212,7 +240,7 @@
 
   async function fetchWithTimeout(url, options) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+    const timer = setTimeout(() => ctrl.abort(), getTimeoutSec() * 1000);
     try {
       return await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal }));
     } finally {
@@ -364,6 +392,9 @@
   function renderLLMBody() {
     const c = state.cfg.llm;
     const pct = Math.max(0, Math.min(100, (Number(c.temperature || 0.8) / 2) * 100));
+    const topPVal = clampTopP(c.topP);
+    const topPPct = Math.max(0, Math.min(100, ((topPVal - 0.1) / 0.9) * 100));
+    const advSum = `${c.maxTokens ? '上限 ' + c.maxTokens : '长度默认'} · 超时 ${clampTimeout(c.timeout)}s · Top P ${topPVal.toFixed(2)}`;
     const provs = PROVIDERS.llm.map(p =>
       `<button type="button" class="api-seg-btn${c.provider === p.id ? ' active' : ''}" data-act="seg" data-mod="llm" data-field="provider" data-val="${p.id}">${esc(p.label)}</button>`
     ).join('');
@@ -399,6 +430,30 @@
         ${renderSwitchRow('llm', 'retry', '失败自动重试', '主接口异常时自动重试 1 次（优先切副 API）', c.retry)}
       </div>
       ${renderSubApiHTML('llm', c)}
+      <button type="button" class="api-adv-toggle${state.advOpen ? ' open' : ''}" data-act="toggle-adv">
+        <div class="api-adv-left">
+          <span class="api-adv-title">高级参数</span>
+          <span class="api-adv-summary">${esc(advSum)}</span>
+        </div>
+        ${SVG.advChev}
+      </button>
+      <div class="api-adv-box${state.advOpen ? ' open' : ''}">
+        <div class="api-grid-2">
+          <div class="api-field">
+            <span class="api-field-label">最大回复长度</span>
+            <div class="api-input-box"><input class="api-input" type="number" inputmode="numeric" min="0" max="128000" data-mod="llm" data-field="maxTokens" value="${esc(c.maxTokens)}" placeholder="默认不限" autocomplete="off" /></div>
+          </div>
+          <div class="api-field">
+            <span class="api-field-label">请求超时（秒）</span>
+            <div class="api-input-box"><input class="api-input" type="number" inputmode="numeric" min="5" max="120" data-mod="llm" data-field="timeout" value="${esc(clampTimeout(c.timeout))}" placeholder="15" autocomplete="off" /></div>
+          </div>
+        </div>
+        <div class="api-field">
+          <div class="api-range-head"><span class="api-field-label">核采样（Top P）</span><span class="api-range-val" data-topp-val>${topPVal.toFixed(2)}</span></div>
+          <input class="api-range" type="range" min="0.1" max="1" step="0.05" value="${topPVal}" style="--pct:${topPPct}%" data-act="top-p" />
+          <span class="api-field-hint">常规对话保持 1.00 即可；调低可收敛用词范围</span>
+        </div>
+      </div>
       <div class="api-test-msg" data-msg="llm"></div>
       <div class="api-actions">
         <button type="button" class="api-btn-secondary" data-act="test" data-mod="llm">测试连接</button>
@@ -555,6 +610,15 @@
         <button type="button" class="api-preset-save-btn" data-act="b-save">保存配置组</button>
       </div>
       <div class="api-mp-msg" data-mp-msg="bundles"></div>
+    </div>
+    <div class="api-section">
+      <div class="api-section-head"><span class="api-field-label">配置导入与导出</span></div>
+      <div class="api-field-hint">脱敏复制会自动清空所有密钥，适合分享或留档；导入脱敏配置时保留本地已有密钥。</div>
+      <div class="api-transfer-row">
+        <button type="button" class="api-btn-secondary" data-act="export-masked">脱敏复制</button>
+        <button type="button" class="api-btn-secondary" data-act="open-import">导入配置</button>
+      </div>
+      <div class="api-mp-msg" data-mp-msg="transfer"></div>
     </div>`;
   }
 
@@ -586,13 +650,28 @@
 
   function renderLogs() {
     if (!rootEl) return;
+    const filterEl = rootEl.querySelector('#apiLogFilters');
     const el = rootEl.querySelector('#apiLogList');
+    if (filterEl) {
+      filterEl.innerHTML = LOG_FILTERS.map(([id, label]) =>
+        `<button type="button" class="api-seg-btn${state.logFilter === id ? ' active' : ''}" data-act="log-filter" data-val="${id}">${label}</button>`
+      ).join('');
+    }
     if (!el) return;
     if (!state.logs.length) {
       el.innerHTML = '<div class="api-log-empty">暂无调用日志</div>';
       return;
     }
-    el.innerHTML = state.logs.map(l => `<div class="api-log-card">
+    const list = state.logs.filter(l => {
+      if (state.logFilter === 'all') return true;
+      if (state.logFilter === 'err') return !l.ok;
+      return String(l.module || '').toUpperCase() === state.logFilter;
+    });
+    if (!list.length) {
+      el.innerHTML = '<div class="api-log-empty">当前筛选下暂无日志</div>';
+      return;
+    }
+    el.innerHTML = list.map(l => `<div class="api-log-card">
       <div class="api-log-top">
         <span class="api-log-status${l.ok ? '' : ' err'}">${esc(l.module)} · ${l.ok ? '成功' : '失败'}</span>
         <div class="api-log-meta">
@@ -631,9 +710,80 @@
         let v = el.value;
         if (f === 'url' || f === 'subUrl') v = cleanUrl(v);
         if (f === 'key' || f === 'subKey') v = cleanKey(v);
+        if (f === 'timeout') v = clampTimeout(v);
+        if (f === 'maxTokens') v = cleanMaxTokens(v);
         state.cfg[mod][f] = v;
       }
     });
+  }
+
+  function exportMaskedConfig() {
+    ['llm', 'voice', 'image', 'translate'].forEach(syncCardInputs);
+    const data = clone(state.cfg);
+    Object.keys(data).forEach(k => {
+      if (data[k] && typeof data[k] === 'object') {
+        if ('key' in data[k]) data[k].key = '';
+        if ('subKey' in data[k]) data[k].subKey = '';
+        if ('modelsCache' in data[k]) data[k].modelsCache = [];
+      }
+    });
+    const text = JSON.stringify({ app: 'XiaoShouJiAPI', version: 2, masked: true, config: data }, null, 2);
+    copyText(text, null, () => showPresetMsg('transfer', '已复制脱敏配置（已隐藏全部密钥）'));
+  }
+
+  function openImportModal() {
+    if (!rootEl) return;
+    const mask = rootEl.querySelector('#apiImportMask');
+    const ta = rootEl.querySelector('#apiImportInput');
+    if (ta) ta.value = '';
+    showPresetMsg('import', '', false);
+    const msg = rootEl.querySelector('[data-mp-msg="import"]');
+    if (msg) msg.className = 'api-mp-msg';
+    if (mask) mask.classList.add('open');
+  }
+
+  function closeImportModal() {
+    if (!rootEl) return;
+    const mask = rootEl.querySelector('#apiImportMask');
+    if (mask) mask.classList.remove('open');
+  }
+
+  function applyImportedConfig() {
+    if (!rootEl) return;
+    const ta = rootEl.querySelector('#apiImportInput');
+    const raw = String(ta ? ta.value : '').trim();
+    if (!raw) return showPresetMsg('import', '请先粘贴 JSON 配置内容', true);
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) {
+      return showPresetMsg('import', 'JSON 格式无效，请检查内容是否完整', true);
+    }
+    const src = (parsed && parsed.config && typeof parsed.config === 'object') ? parsed.config : parsed;
+    if (!src || typeof src !== 'object') return showPresetMsg('import', '未识别到有效的配置结构', true);
+    const mods = ['llm', 'voice', 'image', 'translate'].filter(m => src[m] && typeof src[m] === 'object');
+    if (!mods.length) return showPresetMsg('import', '未找到可用的模块配置（llm / voice / image / translate）', true);
+
+    let keptKey = false;
+    mods.forEach(m => {
+      const incoming = src[m];
+      const cur = state.cfg[m];
+      Object.keys(DEFAULT_CFG[m]).forEach(f => {
+        if (incoming[f] === undefined) return;
+        if ((f === 'key' || f === 'subKey') && !cleanKey(incoming[f])) {
+          if (cur[f]) keptKey = true;
+          return;
+        }
+        if (f === 'url' || f === 'subUrl') cur[f] = cleanUrl(incoming[f]);
+        else if (f === 'key' || f === 'subKey') cur[f] = cleanKey(incoming[f]);
+        else if (f === 'timeout') cur[f] = clampTimeout(incoming[f]);
+        else if (f === 'topP') cur[f] = clampTopP(incoming[f]);
+        else if (f === 'maxTokens') cur[f] = cleanMaxTokens(incoming[f]);
+        else cur[f] = clone(incoming[f]);
+      });
+    });
+    saveCfg();
+    closeImportModal();
+    renderConfigList();
+    showPresetMsg('transfer', keptKey ? `已导入 ${mods.length} 项模块配置（本地密钥已保留）` : `已导入 ${mods.length} 项模块配置`);
   }
 
   async function pullModels(mod) {
@@ -742,22 +892,29 @@
     return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').trim();
   }
 
-  function copyText(str, btn) {
+  function copyText(str, btn, onDone) {
     const done = () => {
       const span = btn && btn.querySelector('span');
       if (span) { span.textContent = '已复制'; setTimeout(() => { span.textContent = '复制'; }, 1200); }
+      if (typeof onDone === 'function') onDone();
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(str).then(done).catch(done);
+      navigator.clipboard.writeText(str).then(done).catch(() => fallbackCopy(str, done));
     } else {
-      const ta = document.createElement('textarea');
-      ta.value = str;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
-      ta.remove();
-      done();
+      fallbackCopy(str, done);
     }
+  }
+
+  function fallbackCopy(str, done) {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    done();
   }
 
   function switchTab(tab) {
@@ -775,7 +932,7 @@
   }
 
   function bindTouchPress(container) {
-    const sel = '.api-btn-primary,.api-btn-secondary,.api-seg-btn,.api-mini-action,.api-preset-row,.api-preset-save-btn,.api-icon-btn,.api-clear-top,.api-copy-btn,.api-tab-btn,.api-card-head';
+    const sel = '.api-back,.api-btn-primary,.api-btn-secondary,.api-seg-btn,.api-mini-action,.api-preset-row,.api-preset-save-btn,.api-icon-btn,.api-clear-top,.api-copy-btn,.api-tab-btn,.api-card-head,.api-adv-toggle,.api-modal-close';
     let active = null, sx = 0, sy = 0, downAt = 0;
     const clear = () => {
       if (!active) return;
@@ -812,6 +969,7 @@
   }
 
   function handleClick(e) {
+    if (e.target && e.target.id === 'apiImportMask') return closeImportModal();
     const btn = e.target.closest('[data-act], [data-tab]');
     if (!btn) return;
     if (btn.dataset.tab) return switchTab(btn.dataset.tab);
@@ -829,9 +987,20 @@
       renderLogs();
       return;
     }
+    if (act === 'log-filter') {
+      state.logFilter = btn.dataset.val || 'all';
+      renderLogs();
+      return;
+    }
     if (act === 'toggle-card') {
       const id = btn.dataset.card;
       state.openCard = state.openCard === id ? '' : id;
+      renderConfigList();
+      return;
+    }
+    if (act === 'toggle-adv') {
+      syncCardInputs('llm');
+      state.advOpen = !state.advOpen;
       renderConfigList();
       return;
     }
@@ -878,6 +1047,10 @@
     if (act === 'pull') return pullModels(mod);
     if (act === 'test') return testConnection(mod);
     if (act === 'quota') return queryQuota();
+    if (act === 'export-masked') return exportMaskedConfig();
+    if (act === 'open-import') return openImportModal();
+    if (act === 'close-import') return closeImportModal();
+    if (act === 'do-import') return applyImportedConfig();
     if (act === 'test-tr') {
       syncCardInputs('translate');
       showMsg('translate', '正在执行翻译测试…');
@@ -1013,6 +1186,15 @@
       saveCfg();
       return;
     }
+    if (t.dataset.act === 'top-p') {
+      const v = clampTopP(t.value);
+      state.cfg.llm.topP = v;
+      t.style.setProperty('--pct', `${((v - 0.1) / 0.9) * 100}%`);
+      const valEl = rootEl.querySelector('[data-topp-val]');
+      if (valEl) valEl.textContent = v.toFixed(2);
+      saveCfg();
+      return;
+    }
     if (t.dataset.act === 'pick-model') {
       const mod = t.dataset.mod;
       state.cfg[mod].model = t.value;
@@ -1034,19 +1216,37 @@
     rootEl.innerHTML = `<div class="api-shell">
       <div class="api-header">
         <div class="api-header-left">
-          <button type="button" class="app-back" data-act="back" aria-label="返回">${SVG.back}</button>
+          <button type="button" class="app-back api-back" data-act="back" aria-label="返回">${SVG.back}</button>
           <div class="api-header-title" id="apiHeaderTitle">API 配置</div>
         </div>
         <button type="button" class="api-clear-top" data-act="clear-logs">清空</button>
       </div>
       <div class="api-body">
         <div class="api-panel active" data-panel="config"><div class="api-list" id="apiConfigList"></div></div>
-        <div class="api-panel" data-panel="logs"><div class="api-log-list" id="apiLogList"></div></div>
+        <div class="api-panel" data-panel="logs">
+          <div class="api-log-filters" id="apiLogFilters"></div>
+          <div class="api-log-list" id="apiLogList"></div>
+        </div>
       </div>
       <div class="api-dock lg-bottom-bar" id="apiDock">
         <div class="api-tab-indicator"></div>
         <button type="button" class="api-tab-btn active" data-tab="config">${SVG.tabCfg}<span>配置</span></button>
         <button type="button" class="api-tab-btn" data-tab="logs">${SVG.tabLog}<span>日志</span></button>
+      </div>
+      <div class="api-modal-mask" id="apiImportMask">
+        <div class="api-modal-card">
+          <div class="api-modal-head">
+            <span class="api-modal-title">导入配置</span>
+            <button type="button" class="api-modal-close" data-act="close-import" aria-label="关闭">${SVG.close}</button>
+          </div>
+          <div class="api-field-hint">支持完整或脱敏 JSON；若导入内容未含密钥，将自动保留本地已有密钥。</div>
+          <textarea class="api-textarea" id="apiImportInput" placeholder="粘贴 API 配置 JSON" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+          <div class="api-mp-msg" data-mp-msg="import"></div>
+          <div class="api-modal-actions">
+            <button type="button" class="api-btn-secondary" data-act="close-import">取消</button>
+            <button type="button" class="api-btn-primary" data-act="do-import">确认导入</button>
+          </div>
+        </div>
       </div>
     </div>`;
     renderConfigList();
