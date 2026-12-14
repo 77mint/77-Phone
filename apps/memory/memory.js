@@ -1,4 +1,4 @@
-/* 记忆应用主入口：记忆本（默认首页） + 极简记忆设置 (?v=4) */
+/* 记忆应用主入口：记忆本（默认首页） + 极简记忆设置 (?v=5) */
 (function () {
   const SVG = {
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -52,22 +52,47 @@
     if (!container || container._memMainPress) return;
     container._memMainPress = true;
     let activeBtn = null;
+    let startX = 0;
+    let startY = 0;
+
     const clear = () => {
       if (activeBtn) {
         activeBtn.classList.remove('is-pressed');
         activeBtn = null;
       }
     };
-    container.addEventListener('pointerdown', e => {
+
+    container.addEventListener('touchstart', e => {
+      if (e.target.closest('.mem-detail') || e.target.closest('.mem-modal-mask')) return;
+      const btn = e.target.closest('button, .mem-char-card');
+      if (!btn || !e.touches || !e.touches[0]) return;
+      clear();
+      activeBtn = btn;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      btn.classList.add('is-pressed');
+    }, { passive: true });
+
+    container.addEventListener('touchmove', e => {
+      if (!activeBtn || !e.touches || !e.touches[0]) return;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      const dy = Math.abs(e.touches[0].clientY - startY);
+      if (dx > 10 || dy > 10) clear();
+    }, { passive: true });
+
+    container.addEventListener('touchend', clear, { passive: true });
+    container.addEventListener('touchcancel', clear, { passive: true });
+
+    container.addEventListener('mousedown', e => {
+      if (e.target.closest('.mem-detail') || e.target.closest('.mem-modal-mask')) return;
       const btn = e.target.closest('button, .mem-char-card');
       if (!btn) return;
       clear();
       activeBtn = btn;
       btn.classList.add('is-pressed');
     });
-    container.addEventListener('pointerup', clear);
-    container.addEventListener('pointercancel', clear);
-    container.addEventListener('pointerleave', clear);
+    container.addEventListener('mouseup', clear);
+    container.addEventListener('mouseleave', clear);
   }
 
   function computeCharStats(charId) {
@@ -85,24 +110,42 @@
     return { days, memCount, vecCount };
   }
 
+  function applyCardAvatar(wrap, charId, name, url) {
+    if (!wrap || !url) return;
+    const box = wrap.querySelector('.mem-char-avatar[data-avatar-id="' + CSS.escape(String(charId)) + '"]');
+    if (!box) return;
+    const initial = String(name || '?').trim().slice(0, 1);
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.onerror = () => {
+      box.innerHTML = '<span>' + esc(initial) + '</span>';
+    };
+    box.innerHTML = '';
+    box.appendChild(img);
+  }
+
   function renderBookView() {
     const wrap = rootEl && rootEl.querySelector('#memViewBook');
     if (!wrap) return;
     const chars = C().getCharacters();
     if (!chars.length) {
-      wrap.innerHTML = '<div class="mem-empty">还没有角色档案，先去「档案」应用创建角色吧。</div>';
+      wrap.innerHTML = '<div class="mem-empty">暂无角色档案，请先前往「档案」应用创建角色。</div>';
       return;
     }
 
+    const pendingAvatars = [];
     const cards = chars.map(ch => {
       const st = computeCharStats(ch.id);
       const initial = String(ch.name || '?').trim().slice(0, 1);
-      const avatarHtml = ch.avatar
-        ? '<img src="' + esc(ch.avatar) + '" alt="">'
+      const syncAvatar = typeof C().getSyncAvatar === 'function' ? C().getSyncAvatar(ch) : (ch.avatar || '');
+      if (!syncAvatar && typeof C().resolveAvatar === 'function') pendingAvatars.push(ch);
+      const avatarHtml = syncAvatar
+        ? '<img src="' + esc(syncAvatar) + '" alt="">'
         : '<span>' + esc(initial) + '</span>';
       return (
         '<div class="mem-char-card" data-char-id="' + esc(ch.id) + '">' +
-          '<div class="mem-char-avatar">' + avatarHtml + '</div>' +
+          '<div class="mem-char-avatar" data-avatar-id="' + esc(ch.id) + '">' + avatarHtml + '</div>' +
           '<div class="mem-char-name">' + esc(ch.name || '未命名角色') + '</div>' +
           '<div class="mem-char-stats">' +
             '<div><div class="mem-stat-val">' + st.days + '</div><div class="mem-stat-lbl">Day</div></div>' +
@@ -115,6 +158,12 @@
     }).join('');
 
     wrap.innerHTML = '<div class="mem-char-grid">' + cards + '</div>';
+
+    pendingAvatars.forEach(ch => {
+      C().resolveAvatar(ch).then(url => {
+        if (url) applyCardAvatar(wrap, ch.id, ch.name, url);
+      });
+    });
   }
 
   function renderSettingsView() {
@@ -131,7 +180,7 @@
         '<div class="mem-row">' +
           '<div class="mem-row-info">' +
             '<div class="mem-row-title">AI 摘要总结</div>' +
-            '<div class="mem-row-sub">聊满设定句数后，自动调用 API 里的模型提炼重点并记入记忆</div>' +
+            '<div class="mem-row-sub">对话达到设定句数后，自动调用 API 模型提炼重点并记入记忆</div>' +
           '</div>' +
           '<button type="button" class="mem-switch' + (cfg.autoSummarize ? ' on' : '') + '" data-cfg="autoSummarize" aria-label="AI 摘要总结"></button>' +
         '</div>' +
@@ -147,8 +196,8 @@
         '</div>' +
 
         '<div class="mem-block">' +
-          '<div class="mem-label">额外唤醒旧记忆</div>' +
-          '<div class="mem-row-sub" style="margin:-3px 0 9px;">核心与最近记忆默认带上，此处设置额外翻找的长期记忆条数</div>' +
+          '<div class="mem-label">额外检索长期记忆</div>' +
+          '<div class="mem-row-sub" style="margin:-3px 0 9px;">核心与近期记忆默认载入，此处设置额外召回的长期记忆条数</div>' +
           '<div class="mem-seg">' +
             [3, 4, 6].map(n =>
               '<button type="button" class="mem-seg-btn' + (cfg.topK === n ? ' active' : '') + '" data-topk="' + n + '">' + n + ' 条</button>'
@@ -160,7 +209,7 @@
           '<div class="mem-row">' +
             '<div class="mem-row-info">' +
               '<div class="mem-row-title">线上与线下默认互通</div>' +
-              '<div class="mem-row-sub">开启后两边共享记忆，关闭则各自独立；也可在角色页单独设置</div>' +
+              '<div class="mem-row-sub">开启后共享记忆，关闭则各自独立；可在角色详情页单独覆写</div>' +
             '</div>' +
             '<button type="button" class="mem-switch' + (cfg.syncOnlineOffline ? ' on' : '') + '" data-cfg="syncOnlineOffline" aria-label="线上与线下默认互通"></button>' +
           '</div>' +
@@ -171,7 +220,7 @@
         '<button type="button" class="mem-collapse-head" data-act="toggle-adv">' +
           '<div class="mem-row-info">' +
             '<div class="mem-row-title">高级与测试</div>' +
-            '<div class="mem-row-sub">向量检索配置与回忆效果测试</div>' +
+            '<div class="mem-row-sub">向量检索配置与召回效果测试</div>' +
           '</div>' +
           SVG.chev +
         '</button>' +
@@ -179,7 +228,7 @@
           '<div class="mem-row">' +
             '<div class="mem-row-info">' +
               '<div class="mem-row-title">向量检索 (Embedding)</div>' +
-              '<div class="mem-row-sub">按语义相似度辅助翻找长期记忆</div>' +
+              '<div class="mem-row-sub">按语义相似度辅助召回长期记忆</div>' +
             '</div>' +
             '<button type="button" class="mem-switch' + (cfg.embedEnabled ? ' on' : '') + '" data-cfg="embedEnabled" aria-label="向量检索"></button>' +
           '</div>' +
@@ -191,7 +240,7 @@
               '</div>'
             : '') +
           '<div class="mem-block">' +
-            '<div class="mem-label">测试回忆效果</div>' +
+            '<div class="mem-label">召回测试</div>' +
             '<div class="mem-field"><select class="mem-select" id="memTestChar">' + charOpts + '</select></div>' +
             '<div class="mem-field">' +
               '<div class="mem-seg cols-2">' +
@@ -199,8 +248,8 @@
                 '<button type="button" class="mem-seg-btn" data-test-ch="offline">模拟线下</button>' +
               '</div>' +
             '</div>' +
-            '<div class="mem-field"><input type="text" class="mem-input" id="memTestQuery" autocomplete="off" placeholder="输入一句聊天内容，预览会想起哪些记忆"></div>' +
-            '<button type="button" class="mem-btn mem-btn-primary" style="width:100%;" data-act="run-test">查看唤醒结果</button>' +
+            '<div class="mem-field"><input type="text" class="mem-input" id="memTestQuery" autocomplete="off" placeholder="输入对话内容以预览召回结果"></div>' +
+            '<button type="button" class="mem-btn mem-btn-primary" style="width:100%;" data-act="run-test">查看召回结果</button>' +
             '<div class="mem-test-res" id="memTestRes"></div>' +
           '</div>' +
         '</div>' +
@@ -318,7 +367,7 @@
         out.innerHTML = '<div class="mem-test-item">正在检索当前回合记忆…</div>';
         const res = await C().search(cid, inp ? inp.value : '', { channel: testChannel, recordHits: false });
         if (!res.all.length) {
-          out.innerHTML = '<div class="mem-test-item">当前回合及场景下暂无命中的记忆。</div>';
+          out.innerHTML = '<div class="mem-test-item">当前回合及场景下暂无命中记忆。</div>';
           return;
         }
         const layerMap = { core: '核心', short: '短期', long: '长期' };
@@ -348,11 +397,19 @@
     window.visualViewport.addEventListener('resize', () => {
       if (!rootEl) return;
       const active = document.activeElement;
-      if (active && rootEl.contains(active) && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) {
-        setTimeout(() => {
-          try { active.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-        }, 80);
-      }
+      if (!active || !rootEl.contains(active) || !/INPUT|TEXTAREA|SELECT/.test(active.tagName)) return;
+      const scroller = active.closest('.mem-modal, .mem-detail-body, .mem-body');
+      if (!scroller) return;
+      setTimeout(() => {
+        const aRect = active.getBoundingClientRect();
+        const sRect = scroller.getBoundingClientRect();
+        const vBottom = Math.min(sRect.bottom, window.visualViewport.height - 16);
+        if (aRect.bottom > vBottom) {
+          scroller.scrollTop += (aRect.bottom - vBottom) + 16;
+        } else if (aRect.top < sRect.top + 12) {
+          scroller.scrollTop -= (sRect.top + 12 - aRect.top);
+        }
+      }, 60);
     });
   }
 
@@ -389,6 +446,11 @@
     bindEvents();
     bindViewport();
     updateTabUI();
+
+    window.addEventListener('phone-memory-restored', () => {
+      updateTabUI();
+      if (D() && typeof D().refresh === 'function') D().refresh();
+    });
 
     const obs = new MutationObserver(() => {
       const isOpen = rootEl.classList.contains('open') || rootEl.classList.contains('active');
