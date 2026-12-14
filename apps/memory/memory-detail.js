@@ -1,4 +1,4 @@
-/* 角色记忆详情页：上 3D 小行星 + 下列表 / 回合切换 / 单角色线上线下互通 (?v=2) */
+/* 角色记忆详情页：全屏深空 WebGL 星球 + 底部暗黑毛玻璃上拉抽屉 (?v=3) */
 (function () {
   const SVG = {
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -26,6 +26,7 @@
   let curChar = null;
   let curFilter = 'all';
   let highlightId = '';
+  let sheetOpen = false;
   let hooks = { onChanged: null, showToast: null };
 
   function C() {
@@ -41,9 +42,7 @@
   function fmtDate(ts) {
     if (!ts) return '';
     const d = new Date(ts);
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return m + '-' + day;
+    return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   function toast(msg) {
@@ -76,6 +75,54 @@
     container.addEventListener('pointerleave', clear);
   }
 
+  function ensureShell() {
+    if (!detailEl || detailEl._shellReady) return;
+    detailEl._shellReady = true;
+    detailEl.innerHTML =
+      '<div class="mem-planet-stage">' +
+        '<canvas class="mem-planet-canvas"></canvas>' +
+      '</div>' +
+      '<div class="mem-header">' +
+        '<div class="mem-header-left">' +
+          '<button type="button" class="mem-back" data-act="back" aria-label="返回">' + SVG.back + '</button>' +
+          '<h2 class="mem-title" id="memDetailName"></h2>' +
+        '</div>' +
+        '<div class="mem-header-actions">' +
+          '<button type="button" class="mem-pill-btn" data-act="sessions"><span id="memDetailSess">回合 1</span>' + SVG.down + '</button>' +
+          '<button type="button" class="mem-icon-btn" data-act="add" aria-label="新增记忆">' + SVG.plus + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mem-sheet" id="memDetailSheet">' +
+        '<div class="mem-sheet-head" data-act="toggle-sheet">' +
+          '<div class="mem-sheet-bar"></div>' +
+          '<div class="mem-sheet-summary">' +
+            '<div class="mem-sheet-title" id="memSheetTitle"></div>' +
+            '<div class="mem-sheet-hint" id="memSheetHint">上拉查看</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mem-sheet-body">' +
+          '<div class="mem-quick-row" id="memQuickRow"></div>' +
+          '<div class="mem-filter-row" id="memFilterRow"></div>' +
+          '<div class="mem-list-wrap" id="memListWrap"></div>' +
+        '</div>' +
+      '</div>';
+
+    // 支持在抽屉头部上下轻扫展开/收起
+    const head = detailEl.querySelector('.mem-sheet-head');
+    let sy = 0;
+    head.addEventListener('touchstart', e => {
+      if (e.touches && e.touches[0]) sy = e.touches[0].clientY;
+    }, { passive: true });
+    head.addEventListener('touchend', e => {
+      if (!e.changedTouches || !e.changedTouches[0]) return;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (dy < -24) setSheetOpen(true);
+      else if (dy > 24) setSheetOpen(false);
+    }, { passive: true });
+
+    bindDetailEvents();
+  }
+
   function mount(root, callbacks) {
     rootEl = root;
     hooks = Object.assign({ onChanged: null, showToast: null }, callbacks || {});
@@ -97,8 +144,18 @@
       });
     }
 
+    ensureShell();
     bindPress(detailEl);
     bindPress(modalMask);
+  }
+
+  function setSheetOpen(val) {
+    sheetOpen = !!val;
+    if (!detailEl) return;
+    const sheet = detailEl.querySelector('#memDetailSheet');
+    const hint = detailEl.querySelector('#memSheetHint');
+    if (sheet) sheet.classList.toggle('is-expanded', sheetOpen);
+    if (hint) hint.textContent = sheetOpen ? '点击收起' : '上拉查看';
   }
 
   function stopPlanet() {
@@ -118,9 +175,12 @@
           if (!mem || !mem.id) return;
           highlightId = mem.id;
           curFilter = 'all';
+          setSheetOpen(true);
           renderListOnly();
-          const card = detailEl.querySelector('.mem-item[data-id="' + CSS.escape(mem.id) + '"]');
-          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => {
+            const card = detailEl.querySelector('.mem-item[data-id="' + CSS.escape(mem.id) + '"]');
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 180);
         }
       });
       if (planetCtrl) planetCtrl._canvas = canvas;
@@ -128,19 +188,8 @@
 
     if (!planetCtrl) return;
     if (typeof planetCtrl.setData === 'function') {
-      if (planetCtrl.setData.length >= 2) {
-        planetCtrl.setData(curChar, memories);
-      } else {
-        planetCtrl.setData({
-          char: curChar,
-          name: (curChar && curChar.name) || '',
-          avatar: (curChar && curChar.avatar) || '',
-          memories
-        });
-      }
-    } else if (typeof planetCtrl.update === 'function') {
-      if (planetCtrl.update.length >= 2) planetCtrl.update(curChar, memories);
-      else planetCtrl.update({ char: curChar, name: curChar.name, avatar: curChar.avatar, memories });
+      if (planetCtrl.setData.length >= 2) planetCtrl.setData(curChar, memories);
+      else planetCtrl.setData({ char: curChar, id: curChar.id, name: curChar.name, avatar: curChar.avatar, memories });
     }
     if (typeof planetCtrl.resize === 'function') planetCtrl.resize();
     if (typeof planetCtrl.start === 'function') planetCtrl.start();
@@ -192,8 +241,8 @@
 
   function renderListOnly() {
     if (!detailEl || !curChar) return;
-    const listWrap = detailEl.querySelector('.mem-list-wrap');
-    const filterWrap = detailEl.querySelector('.mem-filter-row');
+    const listWrap = detailEl.querySelector('#memListWrap');
+    const filterWrap = detailEl.querySelector('#memFilterRow');
     if (!listWrap) return;
 
     const allScoped = C().getMemories(curChar.id);
@@ -214,59 +263,33 @@
 
   function render() {
     if (!detailEl || !curChar) return;
+    ensureShell();
     const { cCfg, active } = getActiveSessionInfo(curChar.id);
     const memories = C().getMemories(curChar.id);
     const state = C().getCharState(curChar.id, active.id);
     const effectiveSync = C().getEffectiveSync(curChar.id);
     const isOverride = typeof cCfg.syncOnlineOffline === 'boolean';
-    const syncSub = isOverride
-      ? (effectiveSync ? '本角色单独设为互通' : '本角色已隔离线上与线下')
-      : ('跟随全局设置（当前' + (effectiveSync ? '互通' : '隔离') + '）');
 
-    detailEl.innerHTML =
-      '<div class="mem-header">' +
-        '<div class="mem-header-left">' +
-          '<button type="button" class="mem-back" data-act="back" aria-label="返回">' + SVG.back + '</button>' +
-          '<h2 class="mem-title">' + esc(curChar.name || '未命名角色') + '</h2>' +
-        '</div>' +
-        '<div class="mem-header-actions">' +
-          '<button type="button" class="mem-pill-btn" data-act="sessions"><span>' + esc(active.name) + '</span>' + SVG.down + '</button>' +
-          '<button type="button" class="mem-icon-btn" data-act="add" aria-label="新增记忆">' + SVG.plus + '</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="mem-detail-body">' +
-        '<div class="mem-planet-card">' +
-          '<canvas class="mem-planet-canvas"></canvas>' +
-          '<div class="mem-planet-stat">' + esc(active.name) + ' · ' + memories.length + ' 条</div>' +
-          '<div class="mem-planet-tip">拖动旋转 · 点击星点查看</div>' +
-        '</div>' +
-        '<div class="mem-state-card">' +
-          '<div class="mem-state-head">' +
-            '<span class="mem-state-title">当前状态快照</span>' +
-            '<button type="button" class="mem-link-btn" data-act="edit-state">编辑</button>' +
-          '</div>' +
-          '<div class="mem-state-grid">' +
-            '<div class="mem-state-cell"><div class="mem-state-k">关系</div><div class="mem-state-v">' + esc(state.relation || '未记录') + '</div></div>' +
-            '<div class="mem-state-cell"><div class="mem-state-k">心情</div><div class="mem-state-v">' + esc(state.mood || '未记录') + '</div></div>' +
-            '<div class="mem-state-cell"><div class="mem-state-k">近况</div><div class="mem-state-v">' + esc(state.current || '未记录') + '</div></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="mem-sync-bar">' +
-          '<div class="mem-sync-left">' +
-            '<div class="mem-sync-title">线上与线下记忆互通</div>' +
-            '<div class="mem-sync-sub">' + esc(syncSub) + (isOverride ? ' · <button type="button" class="mem-link-btn" data-act="reset-sync" style="padding:0;font-size:11px;">恢复默认</button>' : '') + '</div>' +
-          '</div>' +
-          '<div class="mem-sync-right">' +
-            '<button type="button" class="mem-mini-btn" data-act="distill">整理短期</button>' +
-            '<button type="button" class="mem-switch' + (effectiveSync ? ' on' : '') + '" data-act="toggle-sync" aria-label="切换线上线下互通"></button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="mem-filter-row"></div>' +
-        '<div class="mem-list-wrap"></div>' +
-      '</div>';
+    const nameEl = detailEl.querySelector('#memDetailName');
+    const sessEl = detailEl.querySelector('#memDetailSess');
+    const sheetTitleEl = detailEl.querySelector('#memSheetTitle');
+    const quickRow = detailEl.querySelector('#memQuickRow');
 
+    if (nameEl) nameEl.textContent = curChar.name || '未命名角色';
+    if (sessEl) sessEl.textContent = active.name;
+    if (sheetTitleEl) sheetTitleEl.textContent = active.name + ' · ' + memories.length + ' 条记忆';
+
+    const stateBrief = [state.relation, state.mood].filter(Boolean).join(' / ') || '未记录';
+    if (quickRow) {
+      quickRow.innerHTML =
+        '<button type="button" class="mem-quick-pill" data-act="edit-state">状态：' + esc(stateBrief) + '</button>' +
+        '<button type="button" class="mem-quick-pill' + (effectiveSync ? ' is-on' : '') + '" data-act="toggle-sync">线上线下：' + (effectiveSync ? '互通' : '已隔离') + '</button>' +
+        (isOverride ? '<button type="button" class="mem-quick-pill" data-act="reset-sync">恢复默认</button>' : '') +
+        '<button type="button" class="mem-quick-pill" data-act="distill">整理短期</button>';
+    }
+
+    setSheetOpen(sheetOpen);
     renderListOnly();
-    bindDetailEvents();
     requestAnimationFrame(() => syncPlanet(memories));
   }
 
@@ -313,6 +336,8 @@
 
       if (act === 'back') {
         close();
+      } else if (act === 'toggle-sheet') {
+        setSheetOpen(!sheetOpen);
       } else if (act === 'add') {
         openMemoryModal(curChar, null);
       } else if (act === 'sessions') {
@@ -546,8 +571,7 @@
 
         const sRow = e.target.closest('.mem-session-item[data-sid]');
         if (sRow) {
-          const sid = sRow.getAttribute('data-sid');
-          C().switchSession(curChar.id, sid);
+          C().switchSession(curChar.id, sRow.getAttribute('data-sid'));
           highlightId = '';
           curFilter = 'all';
           closeModal();
@@ -560,9 +584,8 @@
         const act = e.target.closest('[data-sact]');
         if (!act) return;
         const a = act.getAttribute('data-sact');
-        if (a === 'close') {
-          closeModal();
-        } else if (a === 'create') {
+        if (a === 'close') closeModal();
+        else if (a === 'create') {
           const name = modal.querySelector('#memNewSessionName').value.trim();
           const created = C().createSession(curChar.id, name);
           highlightId = '';
@@ -618,6 +641,7 @@
     curChar = charObj;
     curFilter = 'all';
     highlightId = '';
+    sheetOpen = false;
     detailEl.classList.add('open');
     render();
   }
