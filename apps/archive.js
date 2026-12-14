@@ -1,6 +1,6 @@
 /* =========================================================
-   档案 App (apps/archive.js ?v=2)
-   - 首页签名位于 ID 下方 + 右上角搜索展开 + 置顶/复制原生玻璃菜单 + 批量整理
+   档案 App (apps/archive.js ?v=3)
+   - 首页签名直接位于角色名下方（不显示 @handle）+ 右上角搜索展开 + 置顶/复制原生玻璃菜单 + 批量整理
    - 底栏双图标 (id-card / split) + 关系网按分组筛选与点击直达 + 编辑未保存防误触
    - 内置水小九签名更新为「然而我只是一个小助手。」(BUILTIN_VER = '3')
    ========================================================= */
@@ -1013,7 +1013,6 @@
       var av = getCharAvatar(c.id), displayName = c.name || c.nickname || '未命名';
       var isSel = !!batchSelectedIds[c.id];
       var pinHtml = c.pinned ? '<span class="ar-pin-badge" aria-label="已置顶">' + SVG_PIN + '</span>' : '';
-      var handleHtml = c.handle ? '<div class="ar-card-handle">' + escapeHtml(c.handle) + '</div>' : '';
       var bioHtml = c.bio ? '<div class="ar-card-bio">' + escapeHtml(c.bio) + '</div>' : '';
       var moreMenu =
         '<div class="ar-card-more" aria-label="快捷操作">' + SVG_MORE +
@@ -1030,7 +1029,7 @@
           '<div class="ar-avatar' + (av ? ' has-img' : '') + '"' + (av ? ' style="background-image:url(\'' + av + '\')"' : '') + '>' + (av ? '' : escapeHtml(displayName.slice(0, 1))) + '</div>' +
           '<div class="ar-card-info">' +
             '<div class="ar-card-top">' + pinHtml + '<div class="ar-card-name">' + escapeHtml(displayName) + '</div><span class="ar-card-tag">' + escapeHtml(c.group || 'Default') + '</span></div>' +
-            handleHtml + bioHtml +
+            bioHtml +
           '</div>' +
           moreMenu + SVG_CHEVRON +
         '</div>'
