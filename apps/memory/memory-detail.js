@@ -1,4 +1,4 @@
-/* 角色记忆详情页：全屏深空 WebGL 星球 + 底部暗黑毛玻璃上拉抽屉 (?v=3) */
+/* 角色记忆详情页：极简卡片列表 + 回合与状态管理 (?v=4) */
 (function () {
   const SVG = {
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -22,11 +22,8 @@
   let rootEl = null;
   let detailEl = null;
   let modalMask = null;
-  let planetCtrl = null;
   let curChar = null;
   let curFilter = 'all';
-  let highlightId = '';
-  let sheetOpen = false;
   let hooks = { onChanged: null, showToast: null };
 
   function C() {
@@ -57,31 +54,51 @@
     if (!container || container._memPressBound) return;
     container._memPressBound = true;
     let activeBtn = null;
+    let startX = 0;
+    let startY = 0;
+
     const clear = () => {
       if (activeBtn) {
         activeBtn.classList.remove('is-pressed');
         activeBtn = null;
       }
     };
-    container.addEventListener('pointerdown', e => {
+
+    container.addEventListener('touchstart', e => {
+      const btn = e.target.closest('button, .mem-session-item');
+      if (!btn || !e.touches || !e.touches[0]) return;
+      clear();
+      activeBtn = btn;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      btn.classList.add('is-pressed');
+    }, { passive: true });
+
+    container.addEventListener('touchmove', e => {
+      if (!activeBtn || !e.touches || !e.touches[0]) return;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      const dy = Math.abs(e.touches[0].clientY - startY);
+      if (dx > 10 || dy > 10) clear();
+    }, { passive: true });
+
+    container.addEventListener('touchend', clear, { passive: true });
+    container.addEventListener('touchcancel', clear, { passive: true });
+
+    container.addEventListener('mousedown', e => {
       const btn = e.target.closest('button, .mem-session-item');
       if (!btn) return;
       clear();
       activeBtn = btn;
       btn.classList.add('is-pressed');
     });
-    container.addEventListener('pointerup', clear);
-    container.addEventListener('pointercancel', clear);
-    container.addEventListener('pointerleave', clear);
+    container.addEventListener('mouseup', clear);
+    container.addEventListener('mouseleave', clear);
   }
 
   function ensureShell() {
     if (!detailEl || detailEl._shellReady) return;
     detailEl._shellReady = true;
     detailEl.innerHTML =
-      '<div class="mem-planet-stage">' +
-        '<canvas class="mem-planet-canvas"></canvas>' +
-      '</div>' +
       '<div class="mem-header">' +
         '<div class="mem-header-left">' +
           '<button type="button" class="mem-back" data-act="back" aria-label="返回">' + SVG.back + '</button>' +
@@ -92,33 +109,11 @@
           '<button type="button" class="mem-icon-btn" data-act="add" aria-label="新增记忆">' + SVG.plus + '</button>' +
         '</div>' +
       '</div>' +
-      '<div class="mem-sheet" id="memDetailSheet">' +
-        '<div class="mem-sheet-head" data-act="toggle-sheet">' +
-          '<div class="mem-sheet-bar"></div>' +
-          '<div class="mem-sheet-summary">' +
-            '<div class="mem-sheet-title" id="memSheetTitle"></div>' +
-            '<div class="mem-sheet-hint" id="memSheetHint">上拉查看</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="mem-sheet-body">' +
-          '<div class="mem-quick-row" id="memQuickRow"></div>' +
-          '<div class="mem-filter-row" id="memFilterRow"></div>' +
-          '<div class="mem-list-wrap" id="memListWrap"></div>' +
-        '</div>' +
+      '<div class="mem-detail-body">' +
+        '<div class="mem-detail-hero" id="memDetailHero"></div>' +
+        '<div class="mem-filter-row" id="memFilterRow"></div>' +
+        '<div class="mem-list-wrap" id="memListWrap"></div>' +
       '</div>';
-
-    // 支持在抽屉头部上下轻扫展开/收起
-    const head = detailEl.querySelector('.mem-sheet-head');
-    let sy = 0;
-    head.addEventListener('touchstart', e => {
-      if (e.touches && e.touches[0]) sy = e.touches[0].clientY;
-    }, { passive: true });
-    head.addEventListener('touchend', e => {
-      if (!e.changedTouches || !e.changedTouches[0]) return;
-      const dy = e.changedTouches[0].clientY - sy;
-      if (dy < -24) setSheetOpen(true);
-      else if (dy > 24) setSheetOpen(false);
-    }, { passive: true });
 
     bindDetailEvents();
   }
@@ -149,52 +144,6 @@
     bindPress(modalMask);
   }
 
-  function setSheetOpen(val) {
-    sheetOpen = !!val;
-    if (!detailEl) return;
-    const sheet = detailEl.querySelector('#memDetailSheet');
-    const hint = detailEl.querySelector('#memSheetHint');
-    if (sheet) sheet.classList.toggle('is-expanded', sheetOpen);
-    if (hint) hint.textContent = sheetOpen ? '点击收起' : '上拉查看';
-  }
-
-  function stopPlanet() {
-    if (planetCtrl && typeof planetCtrl.stop === 'function') {
-      try { planetCtrl.stop(); } catch (e) {}
-    }
-  }
-
-  function syncPlanet(memories) {
-    const canvas = detailEl && detailEl.querySelector('.mem-planet-canvas');
-    if (!canvas || !window._PhoneMemoryPlanet3D || typeof window._PhoneMemoryPlanet3D.create !== 'function') return;
-
-    if (!planetCtrl || planetCtrl._canvas !== canvas) {
-      stopPlanet();
-      planetCtrl = window._PhoneMemoryPlanet3D.create(canvas, {
-        onSelect: mem => {
-          if (!mem || !mem.id) return;
-          highlightId = mem.id;
-          curFilter = 'all';
-          setSheetOpen(true);
-          renderListOnly();
-          setTimeout(() => {
-            const card = detailEl.querySelector('.mem-item[data-id="' + CSS.escape(mem.id) + '"]');
-            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 180);
-        }
-      });
-      if (planetCtrl) planetCtrl._canvas = canvas;
-    }
-
-    if (!planetCtrl) return;
-    if (typeof planetCtrl.setData === 'function') {
-      if (planetCtrl.setData.length >= 2) planetCtrl.setData(curChar, memories);
-      else planetCtrl.setData({ char: curChar, id: curChar.id, name: curChar.name, avatar: curChar.avatar, memories });
-    }
-    if (typeof planetCtrl.resize === 'function') planetCtrl.resize();
-    if (typeof planetCtrl.start === 'function') planetCtrl.start();
-  }
-
   function getActiveSessionInfo(charId) {
     const cCfg = C().getCharCfg(charId);
     const active = cCfg.sessions.find(s => s.id === cCfg.activeSessionId) || cCfg.sessions[0];
@@ -218,10 +167,9 @@
 
     const kws = (it.keywords || []).map(k => '<span class="mem-kw">#' + esc(k) + '</span>').join('');
     const hits = it.hits ? '<span class="mem-kw">命中 ' + it.hits + ' 次</span>' : '';
-    const hl = highlightId === it.id ? ' is-highlight' : '';
 
     return (
-      '<div class="mem-item' + hl + '" data-id="' + esc(it.id) + '">' +
+      '<div class="mem-item" data-id="' + esc(it.id) + '">' +
         '<div class="mem-item-top">' +
           '<div class="mem-tags">' + tags.join('') + '</div>' +
           '<div class="mem-item-time">' + esc(fmtDate(it.createdAt)) + '</div>' +
@@ -255,7 +203,7 @@
     }
 
     if (!filtered.length) {
-      listWrap.innerHTML = '<div class="mem-empty">当前筛选下还没有记忆，点右上角「+」即可记录。</div>';
+      listWrap.innerHTML = '<div class="mem-empty">当前筛选下暂无记忆，可点击右上角新增。</div>';
     } else {
       listWrap.innerHTML = filtered.map(renderMemoryCard).join('');
     }
@@ -272,25 +220,36 @@
 
     const nameEl = detailEl.querySelector('#memDetailName');
     const sessEl = detailEl.querySelector('#memDetailSess');
-    const sheetTitleEl = detailEl.querySelector('#memSheetTitle');
-    const quickRow = detailEl.querySelector('#memQuickRow');
+    const heroEl = detailEl.querySelector('#memDetailHero');
 
     if (nameEl) nameEl.textContent = curChar.name || '未命名角色';
     if (sessEl) sessEl.textContent = active.name;
-    if (sheetTitleEl) sheetTitleEl.textContent = active.name + ' · ' + memories.length + ' 条记忆';
 
-    const stateBrief = [state.relation, state.mood].filter(Boolean).join(' / ') || '未记录';
-    if (quickRow) {
-      quickRow.innerHTML =
-        '<button type="button" class="mem-quick-pill" data-act="edit-state">状态：' + esc(stateBrief) + '</button>' +
-        '<button type="button" class="mem-quick-pill' + (effectiveSync ? ' is-on' : '') + '" data-act="toggle-sync">线上线下：' + (effectiveSync ? '互通' : '已隔离') + '</button>' +
-        (isOverride ? '<button type="button" class="mem-quick-pill" data-act="reset-sync">恢复默认</button>' : '') +
-        '<button type="button" class="mem-quick-pill" data-act="distill">整理短期</button>';
+    const initial = String(curChar.name || '?').trim().slice(0, 1);
+    const avatarHtml = curChar.avatar
+      ? '<img src="' + esc(curChar.avatar) + '" alt="">'
+      : '<span>' + esc(initial) + '</span>';
+    const stateParts = [state.relation, state.mood, state.current].filter(Boolean);
+    const stateText = stateParts.length ? stateParts.join(' · ') : '未设置状态';
+
+    if (heroEl) {
+      heroEl.innerHTML =
+        '<div class="mem-detail-hero-top">' +
+          '<div class="mem-detail-avatar">' + avatarHtml + '</div>' +
+          '<div class="mem-detail-meta">' +
+            '<div class="mem-detail-sub">' + esc(active.name) + ' · ' + memories.length + ' 条记忆</div>' +
+            '<div class="mem-detail-state">' + esc(stateText) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mem-quick-row">' +
+          '<button type="button" class="mem-quick-pill" data-act="edit-state">编辑状态</button>' +
+          '<button type="button" class="mem-quick-pill' + (effectiveSync ? ' is-on' : '') + '" data-act="toggle-sync">线上线下：' + (effectiveSync ? '互通' : '独立') + '</button>' +
+          (isOverride ? '<button type="button" class="mem-quick-pill" data-act="reset-sync">恢复默认</button>' : '') +
+          '<button type="button" class="mem-quick-pill" data-act="distill">整理短期</button>' +
+        '</div>';
     }
 
-    setSheetOpen(sheetOpen);
     renderListOnly();
-    requestAnimationFrame(() => syncPlanet(memories));
   }
 
   function bindDetailEvents() {
@@ -320,7 +279,7 @@
         } else if (op === 'edit') {
           openMemoryModal(curChar, item);
         } else if (op === 'del') {
-          if (window.confirm('确定删除这条记忆吗？')) {
+          if (window.confirm('确认删除此条记忆？')) {
             C().deleteMemory(id);
             toast('已删除记忆');
             render();
@@ -336,8 +295,6 @@
 
       if (act === 'back') {
         close();
-      } else if (act === 'toggle-sheet') {
-        setSheetOpen(!sheetOpen);
       } else if (act === 'add') {
         openMemoryModal(curChar, null);
       } else if (act === 'sessions') {
@@ -347,7 +304,7 @@
       } else if (act === 'toggle-sync') {
         const next = !C().getEffectiveSync(curChar.id);
         C().setCharSync(curChar.id, next);
-        toast(next ? '已开启本角色线上线下互通' : '已隔离本角色线上与线下记忆');
+        toast(next ? '已开启本角色线上线下互通' : '已设为本角色线上线下独立');
         render();
       } else if (act === 'reset-sync') {
         C().setCharSync(curChar.id, null);
@@ -397,7 +354,7 @@
       openModal(
         '<div class="mem-modal-head">' +
           '<div class="mem-modal-title">' + (isEdit ? '编辑记忆' : '新增记忆 · ' + esc(target.name || '')) + '</div>' +
-          '<button type="button" class="mem-modal-close" data-mact="close">' + SVG.close + '</button>' +
+          '<button type="button" class="mem-modal-close" data-mact="close" aria-label="关闭">' + SVG.close + '</button>' +
         '</div>' +
         '<div class="mem-field">' +
           '<div class="mem-label">记忆层级</div>' +
@@ -417,7 +374,7 @@
         '</div>' +
         '<div class="mem-field">' +
           '<div class="mem-label">记忆内容</div>' +
-          '<textarea class="mem-textarea" id="memEditContent" autocomplete="off" placeholder="写下想让角色记住的事…">' + esc(isEdit ? editItem.content : '') + '</textarea>' +
+          '<textarea class="mem-textarea" id="memEditContent" autocomplete="off" placeholder="输入记忆内容">' + esc(isEdit ? editItem.content : '') + '</textarea>' +
         '</div>' +
         '<div class="mem-field">' +
           '<div class="mem-label">关键词（选填，空格分隔）</div>' +
@@ -425,12 +382,12 @@
         '</div>' +
         '<div class="mem-check-row">' +
           '<span class="mem-row-title" style="font-size:calc(var(--app-font-size,15px) - 1px);">标记为未完伏笔</span>' +
-          '<button type="button" class="mem-switch' + (isArc ? ' on' : '') + '" data-mact="arc"></button>' +
+          '<button type="button" class="mem-switch' + (isArc ? ' on' : '') + '" data-mact="arc" aria-label="标记为未完伏笔"></button>' +
         '</div>' +
         (layer === 'core'
           ? '<div class="mem-check-row">' +
-              '<span class="mem-row-title" style="font-size:calc(var(--app-font-size,15px) - 1px);">跨回合保留此核心记忆</span>' +
-              '<button type="button" class="mem-switch' + (crossSession ? ' on' : '') + '" data-mact="cross"></button>' +
+              '<span class="mem-row-title" style="font-size:calc(var(--app-font-size,15px) - 1px);">跨回合保留核心记忆</span>' +
+              '<button type="button" class="mem-switch' + (crossSession ? ' on' : '') + '" data-mact="cross" aria-label="跨回合保留核心记忆"></button>' +
             '</div>'
           : '') +
         '<div class="mem-btn-row">' +
@@ -475,7 +432,7 @@
         } else if (a === 'save') {
           const content = modal.querySelector('#memEditContent').value.trim();
           if (!content) {
-            toast('请先填写记忆内容');
+            toast('请填写记忆内容');
             return;
           }
           const keywords = C().parseKeywords(modal.querySelector('#memEditKw').value);
@@ -518,7 +475,7 @@
               '<div class="mem-session-meta">' + cnt + ' 条本回合记忆</div>' +
             '</div>' +
             '<div class="mem-session-ops">' +
-              '<button type="button" class="mem-op-btn" data-sop="rename" data-sid="' + esc(s.id) + '">改名</button>' +
+              '<button type="button" class="mem-op-btn" data-sop="rename" data-sid="' + esc(s.id) + '">重命名</button>' +
               (canDel ? '<button type="button" class="mem-op-btn is-danger" data-sop="del" data-sid="' + esc(s.id) + '">删除</button>' : '') +
             '</div>' +
           '</div>'
@@ -527,13 +484,13 @@
 
       openModal(
         '<div class="mem-modal-head">' +
-          '<div class="mem-modal-title">切换或新建回合</div>' +
-          '<button type="button" class="mem-modal-close" data-sact="close">' + SVG.close + '</button>' +
+          '<div class="mem-modal-title">回合管理</div>' +
+          '<button type="button" class="mem-modal-close" data-sact="close" aria-label="关闭">' + SVG.close + '</button>' +
         '</div>' +
-        '<div class="mem-row-sub" style="margin:-6px 0 12px;">不同回合的记忆完全隔离，互不串联；跨回合核心记忆会保留。</div>' +
+        '<div class="mem-row-sub" style="margin:-6px 0 12px;">不同回合记忆相互独立；跨回合核心记忆将自动保留。</div>' +
         '<div class="mem-session-list">' + rows + '</div>' +
         '<div class="mem-field">' +
-          '<input type="text" class="mem-input" id="memNewSessionName" autocomplete="off" placeholder="输入新回合名称（可留空自动编号）">' +
+          '<input type="text" class="mem-input" id="memNewSessionName" autocomplete="off" placeholder="回合名称（选填）">' +
         '</div>' +
         '<div class="mem-btn-row">' +
           '<button type="button" class="mem-btn mem-btn-soft" data-sact="close">关闭</button>' +
@@ -558,7 +515,7 @@
               render();
             }
           } else if (sop === 'del' && cur) {
-            if (window.confirm('删除「' + cur.name + '」会一并清空该回合的记忆，确定吗？')) {
+            if (window.confirm('删除「' + cur.name + '」将同步清空该回合记忆，确认继续？')) {
               C().deleteSession(curChar.id, sid);
               toast('已删除回合');
               draw();
@@ -572,7 +529,6 @@
         const sRow = e.target.closest('.mem-session-item[data-sid]');
         if (sRow) {
           C().switchSession(curChar.id, sRow.getAttribute('data-sid'));
-          highlightId = '';
           curFilter = 'all';
           closeModal();
           render();
@@ -588,12 +544,11 @@
         else if (a === 'create') {
           const name = modal.querySelector('#memNewSessionName').value.trim();
           const created = C().createSession(curChar.id, name);
-          highlightId = '';
           curFilter = 'all';
           closeModal();
           render();
           notifyChanged();
-          toast('已开启「' + created.name + '」');
+          toast('已切换至「' + created.name + '」');
         }
       });
     };
@@ -607,11 +562,11 @@
     openModal(
       '<div class="mem-modal-head">' +
         '<div class="mem-modal-title">编辑当前状态</div>' +
-        '<button type="button" class="mem-modal-close" data-stact="close">' + SVG.close + '</button>' +
+        '<button type="button" class="mem-modal-close" data-stact="close" aria-label="关闭">' + SVG.close + '</button>' +
       '</div>' +
-      '<div class="mem-field"><div class="mem-label">关系</div><input type="text" class="mem-input" id="memStRel" autocomplete="off" placeholder="例如：暧昧中 / 挚友 / 恋人" value="' + esc(st.relation) + '"></div>' +
-      '<div class="mem-field"><div class="mem-label">心情</div><input type="text" class="mem-input" id="memStMood" autocomplete="off" placeholder="例如：开心 / 有点吃醋" value="' + esc(st.mood) + '"></div>' +
-      '<div class="mem-field"><div class="mem-label">近况</div><input type="text" class="mem-input" id="memStCur" autocomplete="off" placeholder="例如：刚约好周末去看海" value="' + esc(st.current) + '"></div>' +
+      '<div class="mem-field"><div class="mem-label">关系</div><input type="text" class="mem-input" id="memStRel" autocomplete="off" placeholder="例如：挚友 / 恋人" value="' + esc(st.relation) + '"></div>' +
+      '<div class="mem-field"><div class="mem-label">心情</div><input type="text" class="mem-input" id="memStMood" autocomplete="off" placeholder="例如：平静 / 愉悦" value="' + esc(st.mood) + '"></div>' +
+      '<div class="mem-field"><div class="mem-label">近况</div><input type="text" class="mem-input" id="memStCur" autocomplete="off" placeholder="输入当前近况" value="' + esc(st.current) + '"></div>' +
       '<div class="mem-btn-row">' +
         '<button type="button" class="mem-btn mem-btn-soft" data-stact="close">取消</button>' +
         '<button type="button" class="mem-btn mem-btn-primary" data-stact="save">保存</button>' +
@@ -640,14 +595,11 @@
     if (!detailEl || !charObj) return;
     curChar = charObj;
     curFilter = 'all';
-    highlightId = '';
-    sheetOpen = false;
     detailEl.classList.add('open');
     render();
   }
 
   function close() {
-    stopPlanet();
     closeModal();
     if (detailEl) detailEl.classList.remove('open');
     curChar = null;
