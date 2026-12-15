@@ -1,5 +1,5 @@
 /* =========================================================
-   小团外卖 - 数据、Fluent 3D 美食图库、分类图标与存储 (apps/takeout/takeout-data.js)
+   小团外卖 - 数据、精选美食实拍图库、分类图标与存储 (apps/takeout/takeout-data.js)
    ========================================================= */
 (function () {
     const K = {
@@ -12,39 +12,20 @@
         COVER_IDS: 'takeout_cover_ids_v1'
     };
 
-    /* 轻量样式补丁：让 3D 透明美食图清透居中不裁切，并去掉过暗灰遮罩 */
-    if (!document.getElementById('tk-3d-art-style')) {
+    /* 轻量样式补丁：保持实拍美食大片透亮满铺，仅底部留极轻文字护底 */
+    if (!document.getElementById('tk-photo-tune-style')) {
         const st = document.createElement('style');
-        st.id = 'tk-3d-art-style';
+        st.id = 'tk-photo-tune-style';
         st.textContent = `
             #app-takeout .tk-store-banner-scrim {
-                background: linear-gradient(180deg, rgba(0,0,0,0) 60%, rgba(0,0,0,0.05) 100%) !important;
+                background: linear-gradient(180deg, rgba(0,0,0,0) 58%, rgba(0,0,0,0.18) 100%) !important;
             }
-            #app-takeout .tk-store-banner-img[src*="fluentui-emoji"] {
-                object-fit: contain !important;
-                padding: 14px 0 !important;
-                filter: drop-shadow(0 8px 14px rgba(0,0,0,0.12));
-            }
-            #app-takeout .tk-store-header-img[src*="fluentui-emoji"] {
-                object-fit: contain !important;
-                padding: 26px 0 54px !important;
-                filter: drop-shadow(0 10px 18px rgba(0,0,0,0.16));
-            }
-            #app-takeout .tk-dish-img[src*="fluentui-emoji"],
-            #app-takeout .tk-cart-drawer-thumb[src*="fluentui-emoji"] {
-                object-fit: contain !important;
-                padding: 8px !important;
-                background: #FAF6F0 !important;
-            }
-            html[data-theme="dark"] #app-takeout .tk-dish-img[src*="fluentui-emoji"],
-            html[data-theme="dark"] #app-takeout .tk-cart-drawer-thumb[src*="fluentui-emoji"] {
-                background: #2C2C2E !important;
-            }
-            @media (prefers-color-scheme: dark) {
-                html:not([data-theme="light"]) #app-takeout .tk-dish-img[src*="fluentui-emoji"],
-                html:not([data-theme="light"]) #app-takeout .tk-cart-drawer-thumb[src*="fluentui-emoji"] {
-                    background: #2C2C2E !important;
-                }
+            #app-takeout .tk-store-banner-img,
+            #app-takeout .tk-store-header-img,
+            #app-takeout .tk-dish-img,
+            #app-takeout .tk-cart-drawer-thumb {
+                object-fit: cover !important;
+                padding: 0 !important;
             }
         `;
         document.head.appendChild(st);
@@ -64,106 +45,91 @@
     ];
 
     const BANNER_GRADIENTS = {
-        breakfast: 'linear-gradient(135deg,#FFF8EE,#FDE8CF)',
-        lunch: 'linear-gradient(135deg,#FDF6EC,#F6E3CC)',
-        dinner: 'linear-gradient(135deg,#FCF4EF,#F3DFD4)',
-        supper: 'linear-gradient(135deg,#F8F1EC,#ECDBD0)',
-        milktea: 'linear-gradient(135deg,#FEF6EE,#F5E2D3)',
-        dessert: 'linear-gradient(135deg,#FFF3F6,#FDE0E7)',
-        japanese: 'linear-gradient(135deg,#F3F8F4,#E1EFE4)',
-        korean: 'linear-gradient(135deg,#FFF3EE,#FCDFD4)',
-        western: 'linear-gradient(135deg,#FAF5EC,#EFE4D2)'
+        breakfast: 'linear-gradient(135deg,#F6ECE1,#EBD8C3)',
+        lunch: 'linear-gradient(135deg,#F3EAE0,#E5D4C1)',
+        dinner: 'linear-gradient(135deg,#F2E6DF,#E3CFC4)',
+        supper: 'linear-gradient(135deg,#ECE2DC,#DBC9BF)',
+        milktea: 'linear-gradient(135deg,#F5EAE1,#E7D5C6)',
+        dessert: 'linear-gradient(135deg,#F7E7EB,#ECD3DA)',
+        japanese: 'linear-gradient(135deg,#E9F0EA,#D5E3D7)',
+        korean: 'linear-gradient(135deg,#F7E8E2,#EBD3C9)',
+        western: 'linear-gradient(135deg,#F2ECE3,#E4D9C7)'
     };
 
     const REVIEW_TAGS = ['口味很赞', '分量充足', '包装精致', '配送准时', '食材新鲜', '还会再点'];
 
-    /* ================= Fluent 3D 高清美食图库（36 款） ================= */
-    const FLUENT_BASE = 'https://cdn.jsdelivr.net/gh/shuding/fluentui-emoji-unicode/assets/';
-    const FOOD_3D = {
-        croissant: '1f950', bagel: '1f96f', pancake: '1f95e', waffle: '1f9c7',
-        egg: '1f373', sandwich: '1f96a', coffee: '2615', boba: '1f9cb',
-        juice: '1f9c3', tropical: '1f379', matcha: '1f375', cake: '1f370',
-        cupcake: '1f9c1', pudding: '1f36e', shavedIce: '1f367', dango: '1f361',
-        sushi: '1f363', bento: '1f371', ramen: '1f35c', curry: '1f35b',
-        rice: '1f35a', pot: '1f372', pan: '1f958', dumpling: '1f95f',
-        shrimp: '1f364', lobster: '1f99e', skewer: '1f362', meat: '1f356',
-        chicken: '1f357', steak: '1f969', pasta: '1f35d', pizza: '1f355',
-        burger: '1f354', fries: '1f35f', salad: '1f957', bowl: '1f963',
-        fish: '1f365'
+    /* ================= 精选高清实拍美食图库（Unsplash 实证直链） ================= */
+    const PHOTOS = {
+        breakfast: 'photo-1551963831-b3b1ca40c98e',
+        bakery: 'photo-1608198093002-ad4e005484ec',
+        coffee1: 'photo-1509042239860-f550ce710b93',
+        coffee2: 'photo-1534778101976-62847782c213',
+        coffee3: 'photo-1444418776041-9c7e33cc5a9c',
+        latte: 'photo-1541167760496-1628856ab772',
+        boba: 'photo-1717398804885-a6c22b3e5c2f',
+        cake: 'photo-1467647160393-708009aefd5c',
+        dessert: 'photo-1590671909091-43ff144014fe',
+        sushi: 'photo-1579871494447-9811cf80d66c',
+        ramen: 'photo-1556679343-c7306c1976bc',
+        fineDining: 'photo-1414235077428-338989a2e8c0',
+        pasta: 'photo-1551462147-37885acc36f1',
+        pizza: 'photo-1458642849426-cfb724f15ef7',
+        burger1: 'photo-1551782450-a2132b4ba21d',
+        burger2: 'photo-1568901346375-23c9450c58cd',
+        steak: 'photo-1549590143-d5855148a9d5',
+        koreanBbq: 'photo-1685161456730-200201620fae',
+        salad1: 'photo-1546069901-ba9599a7e63c',
+        salad2: 'photo-1761315600943-d8a5bb0c499f',
+        warmMeal: 'photo-1556909114-f6e7ad7d3136'
     };
 
-    function fluentUrl(key) {
-        const hex = FOOD_3D[key] || FOOD_3D.bento;
-        return `${FLUENT_BASE}${hex}_3d.png`;
+    const CAT_PHOTO_POOLS = {
+        breakfast: ['breakfast', 'bakery', 'coffee1', 'coffee2', 'latte', 'coffee3'],
+        lunch: ['salad1', 'warmMeal', 'ramen', 'salad2', 'fineDining', 'pasta'],
+        dinner: ['fineDining', 'warmMeal', 'steak', 'koreanBbq', 'salad1', 'ramen'],
+        supper: ['koreanBbq', 'steak', 'burger2', 'warmMeal', 'ramen', 'pizza'],
+        milktea: ['boba', 'latte', 'coffee2', 'coffee1', 'coffee3', 'dessert'],
+        dessert: ['cake', 'dessert', 'bakery', 'latte', 'breakfast', 'coffee2'],
+        japanese: ['sushi', 'ramen', 'fineDining', 'salad1', 'warmMeal', 'boba'],
+        korean: ['koreanBbq', 'ramen', 'warmMeal', 'burger2', 'salad2', 'fineDining'],
+        western: ['steak', 'pasta', 'burger1', 'pizza', 'burger2', 'salad2']
+    };
+
+    function photoUrl(key, wide) {
+        const id = PHOTOS[key] || PHOTOS.fineDining;
+        const w = wide ? 720 : 320;
+        return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
     }
 
-    function pickFoodKey(name, cat) {
+    function pickPhotoKey(name, cat) {
         const n = String(name || '');
-        if (/可颂|牛角|法棍|发糕/.test(n)) return 'croissant';
-        if (/贝果|甜甜圈/.test(n)) return 'bagel';
-        if (/华夫/.test(n)) return 'waffle';
-        if (/松饼|舒芙蕾|菠萝油/.test(n)) return 'pancake';
-        if (/煎蛋|溏心蛋|玉子烧|蛋饼|手抓饼|煎饼|油条/.test(n)) return 'egg';
-        if (/吐司|三明治/.test(n)) return 'sandwich';
-        if (/咖啡|美式|拿铁/.test(n)) return 'coffee';
-        if (/抹茶|奶绿|乌龙|青提|茶/.test(n) && !/奶茶|果茶|柠檬/.test(n)) return 'matcha';
-        if (/奶茶|波霸|珍珠|牛乳|黑糖|奶盖|芋泥|豆乳|豆奶/.test(n)) return 'boba';
-        if (/果茶|柠檬|杨枝甘露|葡萄|芒|百香果|西柚|气泡|酸梅汤|可尔必思|米露|梨汁|西瓜/.test(n)) return 'tropical';
-        if (/奶昔|果昔|豆浆/.test(n)) return 'juice';
-        if (/蛋糕|千层|提拉米苏|布朗尼/.test(n)) return 'cake';
-        if (/巴斯克|慕斯|泡芙/.test(n)) return 'cupcake';
-        if (/布丁|布蕾|双皮奶|糖水/.test(n)) return 'pudding';
-        if (/雪冰|刨冰|冰粉|烧仙草|冰沙/.test(n)) return 'shavedIce';
-        if (/圆子|大福|雪媚娘|青团|糍粑|蕨饼|芋圆/.test(n)) return 'dango';
-        if (/寿司|刺身|三文鱼|手卷|海胆/.test(n)) return 'sushi';
-        if (/便当|鳗鱼|猪排|波奇/.test(n)) return 'bento';
-        if (/拉面|乌冬|米线|拌面|小面|河粉|焖面|炸酱面|冷面|粉/.test(n)) return 'ramen';
-        if (/咖喱|烩饭|牛腩/.test(n)) return 'curry';
-        if (/盖饭|盖码|石锅拌饭|拌饭|煲仔/.test(n)) return 'rice';
-        if (/小龙虾/.test(n)) return 'lobster';
-        if (/虾|蟹|生蚝|海鲜|青口/.test(n)) return 'shrimp';
-        if (/烤串|串串|烧烤|烤冷面|章鱼/.test(n)) return 'skewer';
-        if (/炸鸡|鸡排|鸡翅|盐酥鸡|鸭腿|烤鸡/.test(n)) return 'chicken';
-        if (/薯条|地瓜条|土豆泥/.test(n)) return 'fries';
-        if (/牛排|羊排|牛肉/.test(n)) return 'steak';
-        if (/红烧肉|排骨|叉烧|五花肉|羊肉|烤肉|卤/.test(n)) return 'meat';
+        if (/可颂|面包|贝果|法棍|发糕|吐司|华夫/.test(n)) return 'bakery';
+        if (/拿铁|卡布|摩卡/.test(n)) return 'latte';
+        if (/咖啡|美式/.test(n)) return 'coffee1';
+        if (/奶茶|波霸|珍珠|牛乳|黑糖|奶盖|芋泥|果茶|柠檬|豆乳/.test(n)) return 'boba';
+        if (/蛋糕|千层|提拉米苏|布朗尼|巴斯克|慕斯/.test(n)) return 'cake';
+        if (/甜|布丁|双皮奶|舒芙蕾|松饼|泡芙|雪冰|冰粉|糖水|大福|圆子/.test(n)) return 'dessert';
+        if (/寿司|刺身|三文鱼|手卷|鳗鱼/.test(n)) return 'sushi';
+        if (/拉面|乌冬|米线|拌面|小面|河粉|焖面|炸酱面|冷面|粉|汤/.test(n)) return 'ramen';
+        if (/沙拉|藜麦|时蔬|牛油果|波奇/.test(n)) return 'salad1';
         if (/意面/.test(n)) return 'pasta';
         if (/披萨/.test(n)) return 'pizza';
-        if (/汉堡|蛋堡/.test(n)) return 'burger';
-        if (/鱼|桂鱼|酸菜鱼/.test(n)) return 'fish';
-        if (/火锅|部队锅|年糕锅|年糕|酸汤|参鸡汤|毛血旺|水煮/.test(n)) return 'pot';
-        if (/炒|豆腐|宫保|大阪烧|玉米/.test(n)) return 'pan';
-        if (/小笼|汤包|烧卖|抄手|云吞|饭团|包饭/.test(n)) return 'dumpling';
-        if (/沙拉|时蔬|四季豆|黄瓜|毛豆|藜麦|辣白菜/.test(n)) return 'salad';
-        if (/粥|汤|糊/.test(n)) return 'bowl';
-        const fallback = {
-            breakfast: 'croissant', lunch: 'bento', dinner: 'pot',
-            supper: 'skewer', milktea: 'boba', dessert: 'cake',
-            japanese: 'sushi', korean: 'pot', western: 'steak'
-        };
-        return fallback[cat] || 'bento';
+        if (/汉堡|蛋堡/.test(n)) return 'burger1';
+        if (/牛排|羊排|红烧肉|排骨|叉烧/.test(n)) return 'steak';
+        if (/烤肉|烧烤|烤串|串串|年糕|部队锅|五花肉|炸鸡|盐酥鸡|小龙虾/.test(n)) return 'koreanBbq';
+        if (/煎蛋|三明治|豆浆|油条|早/.test(n)) return 'breakfast';
+        const pool = CAT_PHOTO_POOLS[cat] || ['fineDining'];
+        return pool[0];
     }
 
-    const CAT_POOLS = {
-        breakfast: ['croissant', 'coffee', 'egg', 'sandwich', 'dumpling', 'bagel', 'bowl'],
-        lunch: ['bento', 'rice', 'ramen', 'curry', 'salad', 'fish', 'pan'],
-        dinner: ['pot', 'meat', 'shrimp', 'fish', 'pan', 'bowl', 'dumpling'],
-        supper: ['skewer', 'lobster', 'chicken', 'ramen', 'shrimp', 'bowl', 'fries'],
-        milktea: ['boba', 'tropical', 'coffee', 'matcha', 'juice', 'dango', 'pudding'],
-        dessert: ['cake', 'pancake', 'cupcake', 'pudding', 'shavedIce', 'dango', 'waffle'],
-        japanese: ['sushi', 'ramen', 'bento', 'shrimp', 'fish', 'chicken', 'dango'],
-        korean: ['pot', 'chicken', 'rice', 'ramen', 'dumpling', 'meat', 'fries'],
-        western: ['steak', 'pasta', 'burger', 'pizza', 'salad', 'chicken', 'cupcake']
-    };
-
-    function pickUniqueFoodKey(name, cat, used) {
-        const primary = pickFoodKey(name, cat);
+    function pickUniquePhotoKey(name, cat, used) {
+        const primary = pickPhotoKey(name, cat);
         if (!used || !used.has(primary)) {
             if (used) used.add(primary);
             return primary;
         }
-        const pool = CAT_POOLS[cat] || Object.keys(FOOD_3D);
-        const alt = pool.find(k => !used.has(k)) || Object.keys(FOOD_3D).find(k => !used.has(k)) || primary;
+        const pool = CAT_PHOTO_POOLS[cat] || Object.keys(PHOTOS);
+        const alt = pool.find(k => !used.has(k)) || Object.keys(PHOTOS).find(k => !used.has(k)) || primary;
         used.add(alt);
         return alt;
     }
@@ -422,16 +388,16 @@
         if (customCoverCache[store.id]) return customCoverCache[store.id];
         if (store.coverArt) return store.coverArt;
         const firstDish = store.items && store.items[0] ? store.items[0].name : store.name;
-        return fluentUrl(pickFoodKey(firstDish + store.name, store.category));
+        return photoUrl(pickPhotoKey(firstDish + store.name, store.category), true);
     }
 
     function getFallbackImage(mealCat, excludeUrl) {
-        const pool = CAT_POOLS[mealCat] || ['bento', 'ramen', 'cake'];
+        const pool = CAT_PHOTO_POOLS[mealCat] || ['fineDining', 'warmMeal', 'salad1'];
         for (const k of pool) {
-            const u = fluentUrl(k);
+            const u = photoUrl(k, false);
             if (u !== excludeUrl) return u;
         }
-        return fluentUrl('bento');
+        return photoUrl('fineDining', false);
     }
 
     function loadAssetsOnce(onReady) {
@@ -453,8 +419,8 @@
             const used = new Set();
             return {
                 ...s, mealCat: s.category, isFav: favs.has(s.id),
-                coverArt: fluentUrl(pickFoodKey(s.name, s.category)),
-                items: (s.items || []).map(it => ({ ...it, img: fluentUrl(pickUniqueFoodKey(it.name, s.category, used)) }))
+                coverArt: photoUrl(pickPhotoKey(s.name, s.category), true),
+                items: (s.items || []).map(it => ({ ...it, img: photoUrl(pickUniquePhotoKey(it.name, s.category, used), false) }))
             };
         });
 
@@ -465,20 +431,20 @@
                 const id = `st_${cat}_${idx + 1}`;
                 const used = new Set();
                 const extras = (extraMap[id] || []).map(d => ({
-                    ...d, sales: 30, img: fluentUrl(pickUniqueFoodKey(d.name, cat, used))
+                    ...d, sales: 30, img: photoUrl(pickUniquePhotoKey(d.name, cat, used), false)
                 }));
                 const baseItems = row[5].map((d, di) => ({
                     id: `${id}_d${di + 1}`, name: d[0], desc: d[1], price: d[2],
                     sales: 120 + (5 - di) * 37,
-                    img: fluentUrl(pickUniqueFoodKey(d[0], cat, used))
+                    img: photoUrl(pickUniquePhotoKey(d[0], cat, used), false)
                 }));
-                const coverKey = pickUniqueFoodKey(row[5][0][0] + row[0], cat, catUsedCover);
+                const coverKey = pickUniquePhotoKey(row[5][0][0] + row[0], cat, catUsedCover);
                 builtins.push({
                     id, isCustom: false, category: cat, mealCat: cat, name: row[0], rating: row[1],
                     eta: row[2], fee: row[3], packFee: cat === 'milktea' ? 1 : 2,
                     promos: row[4].map(p => ({ min: p[0], off: p[1] })),
                     monthlySales: 480 + idx * 173, isFav: favs.has(id),
-                    coverArt: fluentUrl(coverKey),
+                    coverArt: photoUrl(coverKey, true),
                     items: extras.concat(baseItems)
                 });
             });
