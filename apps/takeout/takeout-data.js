@@ -1,5 +1,5 @@
 /* =========================================================
-   小团外卖 - 数据、日系奶油手绘插画、存储与角色互动 (apps/takeout/takeout-data.js)
+   小团外卖 - 数据、手账水彩插画、存储与角色互动 (apps/takeout/takeout-data.js)
    ========================================================= */
 (function () {
     const K = {
@@ -26,195 +26,250 @@
     ];
 
     const BANNER_GRADIENTS = {
-        breakfast: 'linear-gradient(135deg,#FFF5E6,#FDE4C8)',
-        lunch: 'linear-gradient(135deg,#FDF3E7,#F6DEC4)',
-        dinner: 'linear-gradient(135deg,#F9EFEA,#EED9CE)',
-        supper: 'linear-gradient(135deg,#F4ECE6,#E5D4C6)',
-        milktea: 'linear-gradient(135deg,#FDF2E9,#F2DCCB)',
-        dessert: 'linear-gradient(135deg,#FFF0F3,#FBDCE4)',
-        japanese: 'linear-gradient(135deg,#F1F6F2,#DCEAE0)',
-        korean: 'linear-gradient(135deg,#FFF1EB,#FAD9CC)',
-        western: 'linear-gradient(135deg,#F7F2EA,#E9DEC9)'
+        breakfast: 'linear-gradient(135deg,#FBF7EF,#F3E6D3)',
+        lunch: 'linear-gradient(135deg,#FAF5EC,#EFE0CA)',
+        dinner: 'linear-gradient(135deg,#FBF4EE,#EEDAD0)',
+        supper: 'linear-gradient(135deg,#F6EFE9,#E8D7CA)',
+        milktea: 'linear-gradient(135deg,#FBF5EE,#EFE0D1)',
+        dessert: 'linear-gradient(135deg,#FCF4F5,#F5DDE2)',
+        japanese: 'linear-gradient(135deg,#F5F8F4,#E2ECE3)',
+        korean: 'linear-gradient(135deg,#FCF4F0,#F5DDD4)',
+        western: 'linear-gradient(135deg,#F9F5EE,#EBE0CE)'
     };
 
     const REVIEW_TAGS = ['口味很赞', '分量充足', '包装精致', '配送准时', '食材新鲜', '还会再点'];
 
-    /* ================= 日系奶油手绘插画库 ================= */
-    const INK = '#4A3B32';
+    /* ================= 手账水彩手绘插画库（21 款） ================= */
+    const INK = '#4A3C35';
     const ART_THEMES = {
-        croissant: {
-            bg1: '#FFF8EE', bg2: '#FDE8CC', blob: '#FFFDF8',
+        coffee: {
+            wash: '#E9D6C3', dots: ['#C99770', '#E2B892', '#8C5E42'],
             body: `
-                <ellipse cx="80" cy="118" rx="46" ry="10" fill="#E6C9A8" opacity=".45"/>
-                <path d="M36 96 C38 72, 62 56, 82 58 C104 60, 122 76, 124 96 C125 106, 114 112, 102 108 C94 105, 92 98, 80 98 C68 98, 66 105, 58 108 C46 112, 35 106, 36 96 Z" fill="#F2B872" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M58 63 C55 77, 56 91, 61 103 M81 58 C78 73, 78 86, 80 98 M103 65 C104 78, 102 92, 97 104" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
-                <path d="M52 75 C60 69, 70 66, 78 66" fill="none" stroke="#FFF4DF" stroke-width="3.2" stroke-linecap="round"/>
-                <g transform="translate(88,24) scale(.62)">
-                    <path d="M22 36 h44 v26 a18 18 0 0 1 -18 18 h-8 a18 18 0 0 1 -18 -18 z" fill="#FFFFFF" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
-                    <path d="M66 44 h8 a9 9 0 0 1 0 18 h-8" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
-                    <ellipse cx="44" cy="36" rx="22" ry="6" fill="#C98A5B" stroke="${INK}" stroke-width="3.6"/>
-                    <path d="M35 18 c-2 -7 4 -10 2 -16 M48 16 c-2 -7 4 -10 2 -16" fill="none" stroke="#C59B78" stroke-width="3.2" stroke-linecap="round"/>
-                </g>`
+                <path d="M26 112 L116 94 L132 122 L42 134 Z" fill="#EFE4D2" opacity=".75" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+                <path d="M40 109 L102 98 M46 117 L96 108" stroke="#C5B29A" stroke-width="1.1" stroke-dasharray="6 4"/>
+                <ellipse cx="80" cy="108" rx="34" ry="12" fill="#FBF8F1" stroke="${INK}" stroke-width="1.6"/>
+                <ellipse cx="80" cy="107" rx="22" ry="7" fill="#E6D9C7" opacity=".7"/>
+                <path d="M54 68 C54 94, 62 105, 80 105 C98 105, 106 94, 106 68 Z" fill="#F9F4EB" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M105 74 C117 72, 118 89, 103 91" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+                <ellipse cx="80" cy="68" rx="26" ry="8" fill="#8C583B" opacity=".82" stroke="${INK}" stroke-width="1.5"/>
+                <ellipse cx="78" cy="68" rx="14" ry="4" fill="#C98F63" opacity=".75"/>
+                <path d="M72 48 c-3 -8 4 -11 1 -18 M86 46 c-2 -7 4 -10 1 -17" fill="none" stroke="#B4937A" stroke-width="1.4" stroke-linecap="round"/>`
+        },
+        croissant: {
+            wash: '#F7DFC2', dots: ['#E39E5B', '#F3C58A', '#B8743B'],
+            body: `
+                <ellipse cx="80" cy="118" rx="46" ry="10" fill="#E4C8A6" opacity=".45"/>
+                <path d="M35 97 C37 72, 60 55, 81 56 C104 57, 123 75, 124 96 C125 107, 113 111, 102 107 C94 104, 91 96, 80 96 C69 96, 65 104, 57 107 C45 111, 34 107, 35 97 Z" fill="#ECA85E" opacity=".78" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M46 92 C52 72, 68 62, 81 62 C95 62, 108 74, 114 91" fill="#F8CE8C" opacity=".65"/>
+                <path d="M58 62 C54 78, 55 92, 60 104 M81 56 C78 72, 78 86, 80 96 M103 63 C104 78, 101 92, 97 104" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M52 74 C60 68, 69 65, 76 66" fill="none" stroke="#FFF6E5" stroke-width="2.2" stroke-linecap="round"/>`
         },
         toast: {
-            bg1: '#FFF9EC', bg2: '#FAE7C6', blob: '#FFFFFF',
+            wash: '#FBE4C8', dots: ['#F2B544', '#D99457', '#79B473'],
             body: `
-                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#E3C7A1" opacity=".45"/>
-                <path d="M40 62 C36 46, 52 38, 80 38 C108 38, 124 46, 120 62 L117 112 C117 118, 112 121, 106 121 L54 121 C48 121, 43 118, 43 112 Z" fill="#E4A86B" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M47 64 C44 52, 56 46, 80 46 C104 46, 116 52, 113 64 L110 112 L50 112 Z" fill="#FFF3DC"/>
-                <path d="M54 84 C52 72, 66 64, 80 68 C94 64, 108 74, 104 88 C106 100, 92 108, 78 104 C62 107, 50 97, 54 84 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
-                <circle cx="80" cy="85" r="12" fill="#FFB830" stroke="${INK}" stroke-width="2.6"/>
-                <circle cx="76" cy="81" r="3" fill="#FFF5D6"/>
-                <circle cx="103" cy="63" r="5" fill="#77B872" stroke="${INK}" stroke-width="2.2"/>`
+                <ellipse cx="80" cy="122" rx="45" ry="9" fill="#E2C7A6" opacity=".45"/>
+                <path d="M40 62 C36 45, 53 38, 80 38 C107 38, 124 45, 120 62 L117 112 C117 118, 112 121, 106 121 L54 121 C48 121, 43 118, 43 112 Z" fill="#DF9E5E" opacity=".78" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M47 64 C44 51, 57 46, 80 46 C103 46, 116 51, 113 64 L110 112 L50 112 Z" fill="#FAF0DE" opacity=".92" stroke="${INK}" stroke-width="1.1"/>
+                <path d="M54 84 C52 71, 66 64, 80 68 C94 64, 108 74, 104 88 C106 100, 92 108, 78 104 C62 107, 50 97, 54 84 Z" fill="#FFFFFF" opacity=".92" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="80" cy="85" r="11" fill="#F5B238" opacity=".88" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M75 81 c2 -2 5 -2 7 0" fill="none" stroke="#FFF7DC" stroke-width="1.8" stroke-linecap="round"/>`
         },
         boba: {
-            bg1: '#FDF5EC', bg2: '#F3DFCD', blob: '#FFFDFB',
+            wash: '#F1DCC8', dots: ['#C78F64', '#4A3C35', '#E8B388'],
             body: `
-                <ellipse cx="80" cy="130" rx="34" ry="8" fill="#D4B59A" opacity=".45"/>
-                <path d="M77 20 L86 20 L82 118 L73 118 Z" fill="#F29B7B" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
-                <path d="M50 52 L110 52 L101 122 C100 127, 96 129, 91 129 L69 129 C64 129, 60 127, 59 122 Z" fill="#E8C29E" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M52 52 L108 52 L106 69 C96 75, 86 66, 78 72 C68 78, 60 67, 53 71 Z" fill="#FFFDF9"/>
-                <path d="M46 52 C46 38, 114 38, 114 52 Z" fill="#FFFFFF" fill-opacity=".72" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-                <circle cx="67" cy="116" r="4.5" fill="${INK}"/><circle cx="79" cy="119" r="4.5" fill="${INK}"/><circle cx="91" cy="115" r="4.5" fill="${INK}"/><circle cx="74" cy="107" r="4" fill="${INK}"/><circle cx="87" cy="105" r="4" fill="${INK}"/>
-                <path d="M60 76 L64 106" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>`
+                <ellipse cx="80" cy="128" rx="34" ry="8" fill="#D5B89E" opacity=".45"/>
+                <path d="M77 20 L85 20 L81 116 L74 116 Z" fill="#E99778" opacity=".82" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M51 52 L109 52 L100 120 C99 125, 95 127, 90 127 L70 127 C65 127, 61 125, 60 120 Z" fill="#E3BC96" opacity=".76" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M52 52 L108 52 L106 69 C96 75, 86 66, 78 72 C68 78, 60 67, 53 71 Z" fill="#FAF5ED" opacity=".92"/>
+                <path d="M47 52 C47 39, 113 39, 113 52 Z" fill="#FFFFFF" opacity=".68" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="67" cy="115" r="4" fill="${INK}" opacity=".82"/><circle cx="79" cy="118" r="4" fill="${INK}" opacity=".82"/><circle cx="91" cy="114" r="4" fill="${INK}" opacity=".82"/><circle cx="74" cy="106" r="3.6" fill="${INK}" opacity=".78"/><circle cx="87" cy="105" r="3.6" fill="${INK}" opacity=".78"/>`
         },
         fruitTea: {
-            bg1: '#FFF5EC', bg2: '#FDE0D2', blob: '#FFFFFF',
+            wash: '#FBDED0', dots: ['#F28B6B', '#F7BC6B', '#84BA7D'],
             body: `
-                <ellipse cx="80" cy="130" rx="34" ry="8" fill="#E0B7A5" opacity=".45"/>
-                <path d="M84 22 L92 24 L80 116 L72 114 Z" fill="#8CC48A" stroke="${INK}" stroke-width="2.6"/>
-                <path d="M50 52 L110 52 L101 122 C100 127, 96 129, 91 129 L69 129 C64 129, 60 127, 59 122 Z" fill="#FFD199" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M52 52 L108 52 L106 67 C96 71, 86 63, 76 68 C67 72, 58 64, 53 67 Z" fill="#FFFDF9"/>
-                <circle cx="72" cy="94" r="12" fill="#FF8E53" stroke="${INK}" stroke-width="2.4"/>
-                <circle cx="72" cy="94" r="7" fill="#FFD8A8"/>
-                <circle cx="92" cy="106" r="8" fill="#F26B7A" stroke="${INK}" stroke-width="2.4"/>
-                <rect x="84" y="74" width="12" height="12" rx="3" transform="rotate(14 90 80)" fill="#FFFFFF" fill-opacity=".75" stroke="${INK}" stroke-width="2"/>
-                <path d="M46 52 L114 52" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>`
+                <ellipse cx="80" cy="128" rx="34" ry="8" fill="#DEB7A8" opacity=".45"/>
+                <path d="M84 22 L91 24 L80 114 L73 112 Z" fill="#88BC84" opacity=".85" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M51 52 L109 52 L100 120 C99 125, 95 127, 90 127 L70 127 C65 127, 61 125, 60 120 Z" fill="#F8C587" opacity=".72" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M52 52 L108 52 L106 67 C96 71, 86 63, 76 68 C67 72, 58 64, 53 67 Z" fill="#FFFDF7" opacity=".9"/>
+                <circle cx="72" cy="94" r="11.5" fill="#F28552" opacity=".75" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="72" cy="94" r="6.5" fill="#FCE0B6" opacity=".85"/>
+                <circle cx="92" cy="105" r="7.5" fill="#EA6A7A" opacity=".78" stroke="${INK}" stroke-width="1.5"/>
+                <rect x="84" y="74" width="11" height="11" rx="2.5" transform="rotate(14 89 79)" fill="#FFFFFF" opacity=".68" stroke="${INK}" stroke-width="1.3"/>`
         },
         cake: {
-            bg1: '#FFF3F6', bg2: '#FCE0E8', blob: '#FFFFFF',
+            wash: '#FADCE3', dots: ['#EA6375', '#F4B4C2', '#73B26F'],
             body: `
-                <ellipse cx="80" cy="122" rx="48" ry="11" fill="#E8C5CF" opacity=".5"/>
-                <ellipse cx="80" cy="116" rx="45" ry="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
-                <path d="M44 74 L112 64 L112 108 L44 108 Z" fill="#FFF5DF" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M44 88 L112 84 L112 94 L44 97 Z" fill="#F9B4C4"/>
-                <path d="M42 74 C52 56, 74 52, 114 64 L112 72 C102 79, 92 70, 82 77 C72 82, 60 72, 44 79 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-                <path d="M74 56 C70 42, 82 32, 92 42 C98 48, 92 60, 82 60 C77 60, 75 58, 74 56 Z" fill="#F25C6E" stroke="${INK}" stroke-width="2.8"/>
-                <path d="M80 39 L86 35 L88 41" fill="none" stroke="#6EB46C" stroke-width="2.6" stroke-linecap="round"/>`
+                <ellipse cx="80" cy="118" rx="46" ry="11" fill="#F9F6F0" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M45 74 L112 64 L112 108 L45 108 Z" fill="#F8EBD4" opacity=".88" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M45 88 L112 84 L112 93 L45 96 Z" fill="#F2A4B5" opacity=".72"/>
+                <path d="M43 74 C52 56, 74 52, 114 64 L112 72 C102 79, 92 70, 82 77 C72 82, 60 72, 45 79 Z" fill="#FFFFFF" opacity=".92" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M74 56 C70 43, 82 33, 91 42 C97 48, 91 60, 82 60 C77 60, 75 58, 74 56 Z" fill="#EA5A6E" opacity=".82" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M80 39 L86 35 L88 41" fill="none" stroke="#6EB46C" stroke-width="1.6" stroke-linecap="round"/>`
         },
         pancake: {
-            bg1: '#FFF8EC', bg2: '#F9E4C4', blob: '#FFFFFF',
+            wash: '#F9E4C6', dots: ['#DF8947', '#F5CA7B', '#C4773B'],
             body: `
-                <ellipse cx="80" cy="122" rx="48" ry="10" fill="#DFC3A0" opacity=".48"/>
-                <ellipse cx="80" cy="114" rx="44" ry="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
-                <ellipse cx="80" cy="100" rx="34" ry="13" fill="#F3BA78" stroke="${INK}" stroke-width="3"/>
-                <ellipse cx="80" cy="84" rx="32" ry="12" fill="#F7C78B" stroke="${INK}" stroke-width="3"/>
-                <ellipse cx="80" cy="69" rx="29" ry="11" fill="#FBD6A2" stroke="${INK}" stroke-width="3"/>
-                <path d="M62 67 C68 62, 92 62, 98 67 C94 74, 93 84, 88 84 C83 84, 82 75, 76 76 C70 77, 68 85, 64 81 Z" fill="#D57A3D" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-                <rect x="72" y="54" width="16" height="10" rx="3" fill="#FFE787" stroke="${INK}" stroke-width="2.4"/>`
+                <ellipse cx="80" cy="116" rx="46" ry="11" fill="#FBF8F1" stroke="${INK}" stroke-width="1.6"/>
+                <ellipse cx="80" cy="100" rx="34" ry="12" fill="#EAB16D" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <ellipse cx="80" cy="85" rx="31" ry="11" fill="#F1C082" opacity=".84" stroke="${INK}" stroke-width="1.6"/>
+                <ellipse cx="80" cy="70" rx="28" ry="10.5" fill="#F6CE97" opacity=".86" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M62 68 C68 63, 92 63, 98 68 C94 75, 93 84, 88 84 C83 84, 82 75, 76 76 C70 77, 68 85, 64 81 Z" fill="#C97338" opacity=".76" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+                <rect x="73" y="55" width="14" height="9" rx="2.5" fill="#F8DF7B" stroke="${INK}" stroke-width="1.4"/>`
         },
         sushi: {
-            bg1: '#F3F8F4', bg2: '#DCEBE0', blob: '#FFFFFF',
+            wash: '#DCECE0', dots: ['#EE8061', '#F4C95D', '#5F8D6B'],
             body: `
-                <ellipse cx="80" cy="120" rx="48" ry="9" fill="#BBD0C1" opacity=".45"/>
-                <rect x="34" y="96" width="92" height="16" rx="5" fill="#D9B084" stroke="${INK}" stroke-width="3"/>
-                <rect x="44" y="112" width="12" height="7" rx="2" fill="#C49669" stroke="${INK}" stroke-width="2.6"/>
-                <rect x="104" y="112" width="12" height="7" rx="2" fill="#C49669" stroke="${INK}" stroke-width="2.6"/>
-                <rect x="42" y="74" width="34" height="22" rx="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
-                <path d="M39 78 C43 60, 74 60, 79 78 C72 82, 46 82, 39 78 Z" fill="#FF8C6B" stroke="${INK}" stroke-width="2.8"/>
-                <path d="M49 69 L55 77 M59 67 L65 77 M69 69 L73 75" stroke="#FFD7C7" stroke-width="2.2" stroke-linecap="round"/>
-                <rect x="84" y="74" width="34" height="22" rx="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
-                <rect x="82" y="65" width="38" height="15" rx="6" fill="#FFD966" stroke="${INK}" stroke-width="2.8"/>
-                <rect x="97" y="64" width="8" height="32" rx="2" fill="#3D4A42" stroke="${INK}" stroke-width="2.2"/>`
+                <rect x="34" y="96" width="92" height="15" rx="4" fill="#D4AC82" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="44" y="111" width="11" height="7" rx="2" fill="#BE9266" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="105" y="111" width="11" height="7" rx="2" fill="#BE9266" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="42" y="75" width="34" height="21" rx="8" fill="#FAF8F3" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M39 79 C43 61, 74 61, 79 79 C72 83, 46 83, 39 79 Z" fill="#F28566" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M49 70 L55 77 M59 68 L65 77 M69 70 L73 75" stroke="#FCE0D2" stroke-width="1.5" stroke-linecap="round"/>
+                <rect x="84" y="75" width="34" height="21" rx="8" fill="#FAF8F3" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="82" y="66" width="38" height="14" rx="5" fill="#F6CE5B" opacity=".84" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="97" y="65" width="8" height="31" rx="1.5" fill="#46524A" opacity=".88" stroke="${INK}" stroke-width="1.3"/>`
         },
         ramen: {
-            bg1: '#FBF5EC', bg2: '#F2E0C9', blob: '#FFFFFF',
+            wash: '#F2DFC6', dots: ['#E8A958', '#E98796', '#8C5D3C'],
             body: `
-                <ellipse cx="80" cy="124" rx="40" ry="8" fill="#D8BEA0" opacity=".45"/>
-                <path d="M36 74 L124 74 C122 106, 106 118, 80 118 C54 118, 38 106, 36 74 Z" fill="#F2EDE6" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M58 117 L102 117 L98 124 L62 124 Z" fill="#E3D7C8" stroke="${INK}" stroke-width="2.6"/>
-                <ellipse cx="80" cy="74" rx="44" ry="12" fill="#F4C782" stroke="${INK}" stroke-width="3"/>
-                <path d="M52 74 C60 69, 68 78, 76 73 C84 68, 94 78, 104 73" fill="none" stroke="#FFF4D4" stroke-width="3.2" stroke-linecap="round"/>
-                <circle cx="62" cy="69" r="11" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
-                <circle cx="62" cy="69" r="5" fill="#FFB238"/>
-                <circle cx="96" cy="68" r="10" fill="#FFF8F0" stroke="${INK}" stroke-width="2.6"/>
-                <path d="M92 68 c2 -4 7 -3 6 1 c-1 3 -5 3 -6 0" fill="none" stroke="#F08A9B" stroke-width="2.4" stroke-linecap="round"/>
-                <line x1="76" y1="44" x2="122" y2="34" stroke="#8C5D3C" stroke-width="3.2" stroke-linecap="round"/>
-                <line x1="78" y1="50" x2="124" y2="44" stroke="#8C5D3C" stroke-width="3.2" stroke-linecap="round"/>`
+                <path d="M36 74 L124 74 C122 105, 106 118, 80 118 C54 118, 38 105, 36 74 Z" fill="#F7F3EA" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M58 117 L102 117 L98 124 L62 124 Z" fill="#E3D7C7" stroke="${INK}" stroke-width="1.5"/>
+                <ellipse cx="80" cy="74" rx="44" ry="12" fill="#EEBC72" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M52 74 C60 69, 68 78, 76 73 C84 68, 94 78, 104 73" fill="none" stroke="#FFF4D8" stroke-width="2.2" stroke-linecap="round"/>
+                <circle cx="62" cy="69" r="10.5" fill="#FFFFFF" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="62" cy="69" r="5" fill="#F4AA38"/>
+                <circle cx="96" cy="68" r="9.5" fill="#FFF8F0" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M92 68 c2 -4 7 -3 6 1 c-1 3 -5 3 -6 0" fill="none" stroke="#E88496" stroke-width="1.6" stroke-linecap="round"/>
+                <line x1="76" y1="45" x2="122" y2="35" stroke="#8C5D3C" stroke-width="2" stroke-linecap="round"/>
+                <line x1="78" y1="51" x2="124" y2="44" stroke="#8C5D3C" stroke-width="2" stroke-linecap="round"/>`
         },
         tteok: {
-            bg1: '#FFF3EE', bg2: '#FAD8CC', blob: '#FFFFFF',
+            wash: '#FADAD0', dots: ['#E36450', '#F5D46B', '#6A5B56'],
             body: `
-                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#E2B9AA" opacity=".48"/>
-                <path d="M38 74 L122 74 C120 105, 105 117, 80 117 C55 117, 40 105, 38 74 Z" fill="#4E4A4A" stroke="${INK}" stroke-width="3.2"/>
-                <path d="M29 74 H40 M120 74 H131" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
-                <ellipse cx="80" cy="74" rx="42" ry="11" fill="#EC6B56" stroke="${INK}" stroke-width="3"/>
-                <rect x="52" y="65" width="18" height="8" rx="4" transform="rotate(-14 61 69)" fill="#FFF5E6" stroke="${INK}" stroke-width="2.4"/>
-                <rect x="74" y="67" width="19" height="8" rx="4" transform="rotate(12 83 71)" fill="#FFF5E6" stroke="${INK}" stroke-width="2.4"/>
-                <rect x="92" y="64" width="17" height="8" rx="4" transform="rotate(-8 100 68)" fill="#FFE082" stroke="${INK}" stroke-width="2.4"/>
-                <path d="M64 46 c-2 -6 4 -9 2 -14 M82 44 c-2 -6 4 -9 2 -14 M98 47 c-2 -6 4 -9 2 -14" fill="none" stroke="#E5988B" stroke-width="2.8" stroke-linecap="round"/>`
+                <path d="M38 74 L122 74 C120 105, 105 117, 80 117 C55 117, 40 105, 38 74 Z" fill="#635D5B" opacity=".86" stroke="${INK}" stroke-width="1.7"/>
+                <path d="M29 74 H39 M121 74 H131" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+                <ellipse cx="80" cy="74" rx="42" ry="11" fill="#E76852" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="52" y="65" width="18" height="8" rx="4" transform="rotate(-14 61 69)" fill="#FAF3E6" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="74" y="67" width="19" height="8" rx="4" transform="rotate(12 83 71)" fill="#FAF3E6" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="92" y="64" width="17" height="8" rx="4" transform="rotate(-8 100 68)" fill="#F9DB79" stroke="${INK}" stroke-width="1.4"/>
+                <path d="M64 47 c-2 -6 4 -9 2 -14 M82 45 c-2 -6 4 -9 2 -14 M98 48 c-2 -6 4 -9 2 -14" fill="none" stroke="#DC9488" stroke-width="1.6" stroke-linecap="round"/>`
         },
         chicken: {
-            bg1: '#FFF7EC', bg2: '#FBE1BE', blob: '#FFFFFF',
+            wash: '#FBE2BE', dots: ['#E29444', '#EC8568', '#F6CF79'],
             body: `
-                <ellipse cx="80" cy="122" rx="42" ry="9" fill="#DFBE97" opacity=".48"/>
-                <path d="M46 72 L114 72 L106 118 L54 118 Z" fill="#FFFDF9" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M51 90 L109 90 M53 102 L107 102" stroke="#F08B6E" stroke-width="4"/>
-                <path d="M52 72 C46 56, 62 46, 74 56 C80 44, 98 46, 102 58 C114 58, 114 72, 104 74 Z" fill="#E89A48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-                <circle cx="66" cy="62" r="3" fill="#FFF1CF"/><circle cx="86" cy="58" r="3.5" fill="#FFF1CF"/><circle cx="99" cy="65" r="2.8" fill="#FFF1CF"/>`
+                <path d="M46 72 L114 72 L106 118 L54 118 Z" fill="#FAF7F0" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M51 90 L109 90 M53 101 L107 101" stroke="#E9886B" stroke-width="2.4" opacity=".8"/>
+                <path d="M52 72 C46 56, 62 46, 74 56 C80 44, 98 46, 102 58 C114 58, 114 72, 104 74 Z" fill="#E39445" opacity=".82" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <circle cx="66" cy="62" r="2.6" fill="#FFF3D4"/><circle cx="86" cy="58" r="3" fill="#FFF3D4"/><circle cx="99" cy="65" r="2.4" fill="#FFF3D4"/>`
         },
         steak: {
-            bg1: '#F9F3EC', bg2: '#EADBC8', blob: '#FFFFFF',
+            wash: '#EADBC8', dots: ['#A45B43', '#7BB472', '#EC6462'],
             body: `
-                <ellipse cx="80" cy="116" rx="50" ry="16" fill="#FFFFFF" stroke="${INK}" stroke-width="3"/>
-                <path d="M46 82 C44 64, 68 56, 92 60 C112 63, 120 78, 112 94 C104 106, 74 108, 56 102 C46 98, 46 90, 46 82 Z" fill="#A85D43" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <path d="M58 70 L78 96 M74 66 L96 94 M90 66 L106 86" stroke="#6E3928" stroke-width="3" stroke-linecap="round"/>
-                <path d="M72 78 C78 72, 88 74, 92 78" fill="none" stroke="#7EB874" stroke-width="3.4" stroke-linecap="round"/>
-                <circle cx="54" cy="99" r="6" fill="#F05D5E" stroke="${INK}" stroke-width="2.4"/>
-                <circle cx="65" cy="104" r="5.5" fill="#F6C85F" stroke="${INK}" stroke-width="2.4"/>`
+                <ellipse cx="80" cy="112" rx="50" ry="18" fill="#FBF8F2" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M46 82 C44 64, 68 56, 92 60 C112 63, 120 78, 112 94 C104 106, 74 108, 56 102 C46 98, 46 90, 46 82 Z" fill="#A65E46" opacity=".82" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M58 70 L78 96 M74 66 L96 94 M90 66 L106 86" stroke="#6E3B2B" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M72 78 C78 72, 88 74, 92 78" fill="none" stroke="#7EB874" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="54" cy="99" r="5.5" fill="#EA5F5E" opacity=".85" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="65" cy="104" r="5" fill="#F4C55B" opacity=".85" stroke="${INK}" stroke-width="1.4"/>`
         },
         pasta: {
-            bg1: '#FFF6ED', bg2: '#FBE0C8', blob: '#FFFFFF',
+            wash: '#FAE0C8', dots: ['#E35B4E', '#F3CA6E', '#6FB26E'],
             body: `
-                <ellipse cx="80" cy="114" rx="48" ry="15" fill="#FFFFFF" stroke="${INK}" stroke-width="3"/>
-                <path d="M44 96 C46 68, 66 58, 82 60 C102 62, 114 74, 116 96 C102 106, 58 106, 44 96 Z" fill="#F8D27A" stroke="${INK}" stroke-width="3"/>
-                <path d="M52 84 C64 74, 94 74, 108 86 M56 93 C70 84, 90 84, 104 94" fill="none" stroke="#D9A441" stroke-width="2.8" stroke-linecap="round"/>
-                <path d="M62 76 C68 62, 92 62, 98 76 C92 84, 68 84, 62 76 Z" fill="#E65C4F" stroke="${INK}" stroke-width="2.6"/>
-                <path d="M78 60 C72 52, 80 46, 84 54 C88 48, 95 53, 88 61 Z" fill="#6BB56B" stroke="${INK}" stroke-width="2.2"/>`
+                <ellipse cx="80" cy="112" rx="48" ry="16" fill="#FBF8F2" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M44 96 C46 68, 66 58, 82 60 C102 62, 114 74, 116 96 C102 106, 58 106, 44 96 Z" fill="#F5CC6E" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M52 84 C64 74, 94 74, 108 86 M56 93 C70 84, 90 84, 104 94" fill="none" stroke="#D19A39" stroke-width="1.7" stroke-linecap="round"/>
+                <path d="M62 76 C68 62, 92 62, 98 76 C92 84, 68 84, 62 76 Z" fill="#E35D50" opacity=".82" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M78 60 C72 52, 80 46, 84 54 C88 48, 95 53, 88 61 Z" fill="#6BB56B" stroke="${INK}" stroke-width="1.4"/>`
         },
         burger: {
-            bg1: '#FFF8EC', bg2: '#FCE4C0', blob: '#FFFFFF',
+            wash: '#FBE4C0', dots: ['#E8A85F', '#F8CC54', '#74B86B'],
             body: `
-                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#DFBE97" opacity=".48"/>
-                <path d="M44 102 L116 102 C116 112, 108 117, 98 117 L62 117 C52 117, 44 112, 44 102 Z" fill="#EBB06A" stroke="${INK}" stroke-width="3"/>
-                <rect x="42" y="90" width="76" height="13" rx="6" fill="#8C4E38" stroke="${INK}" stroke-width="3"/>
-                <path d="M43 90 L117 90 L104 98 L90 90 L76 99 L62 90 Z" fill="#FFD35C" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-                <path d="M42 82 C48 76, 56 86, 64 80 C72 74, 80 86, 88 80 C96 74, 106 86, 118 82" fill="none" stroke="#76BA6B" stroke-width="5.5" stroke-linecap="round"/>
-                <path d="M44 80 C44 54, 116 54, 116 80 Z" fill="#F0B56E" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
-                <circle cx="66" cy="65" r="2.2" fill="#FFF7DF"/><circle cx="80" cy="61" r="2.2" fill="#FFF7DF"/><circle cx="94" cy="66" r="2.2" fill="#FFF7DF"/>`
+                <path d="M44 102 L116 102 C116 112, 108 117, 98 117 L62 117 C52 117, 44 112, 44 102 Z" fill="#E6A962" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="42" y="90" width="76" height="12" rx="5.5" fill="#8C4E38" opacity=".86" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M43 90 L117 90 L104 98 L90 90 L76 99 L62 90 Z" fill="#FAD058" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M42 82 C48 76, 56 86, 64 80 C72 74, 80 86, 88 80 C96 74, 106 86, 118 82" fill="none" stroke="#76BA6B" stroke-width="4" stroke-linecap="round"/>
+                <path d="M44 80 C44 54, 116 54, 116 80 Z" fill="#EBB069" opacity=".84" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <circle cx="66" cy="65" r="2" fill="#FFF7DF"/><circle cx="80" cy="61" r="2" fill="#FFF7DF"/><circle cx="94" cy="66" r="2" fill="#FFF7DF"/>`
         },
         ricebowl: {
-            bg1: '#FDF6EC', bg2: '#F4E0C8', blob: '#FFFFFF',
+            wash: '#F3DFC8', dots: ['#C9794A', '#8BB2D6', '#F8DC64'],
             body: `
-                <ellipse cx="80" cy="123" rx="40" ry="8" fill="#D5BC9F" opacity=".48"/>
-                <path d="M38 78 L122 78 C120 107, 104 118, 80 118 C56 118, 40 107, 38 78 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="3.2"/>
-                <path d="M46 92 C64 98, 96 98, 114 92" fill="none" stroke="#8FB6D9" stroke-width="3" stroke-linecap="round"/>
-                <path d="M44 78 C46 56, 114 56, 116 78 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="3"/>
-                <path d="M52 76 C56 62, 82 60, 92 76 Z" fill="#C9794A" stroke="${INK}" stroke-width="2.6"/>
-                <circle cx="96" cy="68" r="9" fill="#FFE066" stroke="${INK}" stroke-width="2.4"/>
-                <circle cx="72" cy="66" r="3" fill="#6BB56B"/><circle cx="82" cy="64" r="2.8" fill="#6BB56B"/>`
+                <path d="M38 78 L122 78 C120 107, 104 118, 80 118 C56 118, 40 107, 38 78 Z" fill="#FAF7F0" stroke="${INK}" stroke-width="1.7"/>
+                <path d="M46 92 C64 98, 96 98, 114 92" fill="none" stroke="#89B0D4" stroke-width="2" stroke-linecap="round"/>
+                <path d="M44 78 C46 56, 114 56, 116 78 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M52 76 C56 62, 82 60, 92 76 Z" fill="#C77849" opacity=".82" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="96" cy="68" r="8.5" fill="#F8D860" stroke="${INK}" stroke-width="1.4"/>`
         },
         skewer: {
-            bg1: '#F7EFEA', bg2: '#EBD9CE', blob: '#FFFDFB',
+            wash: '#EAD9CD', dots: ['#D67146', '#E59652', '#C75C40'],
             body: `
-                <ellipse cx="80" cy="124" rx="44" ry="8" fill="#CBB4A5" opacity=".48"/>
-                <line x1="42" y1="112" x2="108" y2="46" stroke="#A67A53" stroke-width="3.4" stroke-linecap="round"/>
-                <line x1="56" y1="118" x2="120" y2="56" stroke="#A67A53" stroke-width="3.4" stroke-linecap="round"/>
-                <rect x="64" y="64" width="16" height="16" rx="5" transform="rotate(-45 72 72)" fill="#D97448" stroke="${INK}" stroke-width="2.8"/>
-                <rect x="82" y="46" width="16" height="16" rx="5" transform="rotate(-45 90 54)" fill="#E89A54" stroke="${INK}" stroke-width="2.8"/>
-                <rect x="78" y="76" width="16" height="16" rx="5" transform="rotate(-45 86 84)" fill="#C95E42" stroke="${INK}" stroke-width="2.8"/>
-                <rect x="96" y="58" width="16" height="16" rx="5" transform="rotate(-45 104 66)" fill="#F2B863" stroke="${INK}" stroke-width="2.8"/>
-                <circle cx="56" cy="54" r="3" fill="#F2B863"/><circle cx="114" cy="96" r="3" fill="#E89A54"/>`
+                <line x1="42" y1="112" x2="108" y2="46" stroke="#9C714B" stroke-width="2.2" stroke-linecap="round"/>
+                <line x1="56" y1="118" x2="120" y2="56" stroke="#9C714B" stroke-width="2.2" stroke-linecap="round"/>
+                <rect x="64" y="64" width="16" height="16" rx="4.5" transform="rotate(-45 72 72)" fill="#D67146" opacity=".84" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="82" y="46" width="16" height="16" rx="4.5" transform="rotate(-45 90 54)" fill="#E59652" opacity=".84" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="78" y="76" width="16" height="16" rx="4.5" transform="rotate(-45 86 84)" fill="#C75C40" opacity=".84" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="96" y="58" width="16" height="16" rx="4.5" transform="rotate(-45 104 66)" fill="#F0B55E" opacity=".84" stroke="${INK}" stroke-width="1.6"/>`
+        },
+        braised: {
+            wash: '#F1D9CA', dots: ['#B85938', '#D97B48', '#78B26B'],
+            body: `
+                <ellipse cx="80" cy="116" rx="44" ry="12" fill="#8C5942" opacity=".8" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M40 82 L120 82 C118 106, 102 115, 80 115 C58 115, 42 106, 40 82 Z" fill="#9E654C" opacity=".86" stroke="${INK}" stroke-width="1.7"/>
+                <ellipse cx="80" cy="82" rx="40" ry="11" fill="#C46A42" opacity=".82" stroke="${INK}" stroke-width="1.6"/>
+                <rect x="52" y="72" width="16" height="12" rx="4" fill="#A84A2D" opacity=".9" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="72" y="70" width="17" height="13" rx="4" fill="#B85334" opacity=".9" stroke="${INK}" stroke-width="1.4"/>
+                <rect x="91" y="73" width="15" height="11" rx="4" fill="#9E4227" opacity=".9" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="70" cy="67" r="4" fill="#77B46A" stroke="${INK}" stroke-width="1.2"/>
+                <circle cx="88" cy="66" r="3.5" fill="#77B46A" stroke="${INK}" stroke-width="1.2"/>`
+        },
+        seafood: {
+            wash: '#FBE0D4', dots: ['#EC7A5C', '#F2AE64', '#79B370'],
+            body: `
+                <ellipse cx="80" cy="112" rx="48" ry="16" fill="#FBF8F2" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M48 86 C48 64, 72 58, 86 68 C94 74, 90 88, 76 88 C68 88, 66 80, 72 76" fill="#F28564" opacity=".82" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M74 96 C78 76, 102 70, 114 82 C120 88, 114 102, 100 100 C92 98, 92 90, 98 88" fill="#ED7455" opacity=".82" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="58" cy="96" r="7" fill="#F6D162" opacity=".85" stroke="${INK}" stroke-width="1.4"/>
+                <path d="M88 64 L96 58 M92 68 L100 64" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>`
+        },
+        fish: {
+            wash: '#F8DFCE', dots: ['#E36C4B', '#F4B85B', '#73B16E'],
+            body: `
+                <ellipse cx="80" cy="110" rx="52" ry="17" fill="#FBF8F2" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M40 86 C54 64, 92 64, 110 86 C92 104, 54 104, 40 86 Z" fill="#E9915A" opacity=".82" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M108 86 L124 73 L121 98 Z" fill="#E9915A" opacity=".8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M62 76 L72 94 M74 74 L84 94 M86 76 L94 92" stroke="#C9593B" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="52" cy="83" r="2.2" fill="${INK}"/>
+                <circle cx="76" cy="98" r="4" fill="#77B56C" stroke="${INK}" stroke-width="1.2"/>`
+        },
+        sweetSoup: {
+            wash: '#F7E5EC', dots: ['#F2B6C6', '#F4CA68', '#89B4D4'],
+            body: `
+                <path d="M40 76 L120 76 C118 105, 102 117, 80 117 C58 117, 42 105, 40 76 Z" fill="#FAF7F1" stroke="${INK}" stroke-width="1.7"/>
+                <ellipse cx="80" cy="76" rx="40" ry="10" fill="#F7EBD8" opacity=".9" stroke="${INK}" stroke-width="1.5"/>
+                <circle cx="65" cy="76" r="7" fill="#FFFFFF" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="80" cy="74" r="7.5" fill="#FCE0E6" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="95" cy="77" r="6.8" fill="#FFFFFF" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="73" cy="82" r="2" fill="#E5A93B"/><circle cx="88" cy="81" r="2" fill="#E5A93B"/>
+                <path d="M104 68 L118 52" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`
+        },
+        dumpling: {
+            wash: '#F5EAD8', dots: ['#D9A672', '#82B474', '#E58E6B'],
+            body: `
+                <ellipse cx="80" cy="108" rx="46" ry="15" fill="#DFBA8D" opacity=".82" stroke="${INK}" stroke-width="1.7"/>
+                <ellipse cx="80" cy="105" rx="40" ry="12" fill="#F6E9D4" stroke="${INK}" stroke-width="1.4"/>
+                <path d="M48 94 C48 76, 74 74, 76 94 C68 98, 56 98, 48 94 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M84 94 C84 76, 110 74, 112 94 C104 98, 92 98, 84 94 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M64 86 C64 66, 94 66, 96 86 C86 90, 74 90, 64 86 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="1.6"/>
+                <path d="M76 70 L80 76 M84 70 L80 76" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>`
+        },
+        salad: {
+            wash: '#E2EFE1', dots: ['#78B56E', '#EC6D62', '#F3C75E'],
+            body: `
+                <path d="M38 78 L122 78 C119 107, 102 118, 80 118 C58 118, 41 107, 38 78 Z" fill="#FAF7F0" stroke="${INK}" stroke-width="1.7"/>
+                <path d="M46 78 C50 60, 70 58, 78 72 C86 58, 108 60, 114 78 Z" fill="#82BC74" opacity=".8" stroke="${INK}" stroke-width="1.6"/>
+                <circle cx="64" cy="70" r="6" fill="#EB6960" opacity=".85" stroke="${INK}" stroke-width="1.4"/>
+                <circle cx="94" cy="69" r="6.5" fill="#F4CC5E" opacity=".85" stroke="${INK}" stroke-width="1.4"/>
+                <ellipse cx="80" cy="74" rx="10" ry="6" fill="#C4E096" stroke="${INK}" stroke-width="1.4"/>`
         }
     };
 
@@ -226,18 +281,21 @@
         const w = wide ? 360 : 160;
         const h = wide ? 170 : 160;
         const inner = wide
-            ? `<circle cx="252" cy="86" r="68" fill="${t.blob}" opacity=".68"/>
-               <circle cx="96" cy="138" r="46" fill="${t.blob}" opacity=".42"/>
-               <circle cx="164" cy="40" r="4.5" fill="#FFFFFF" opacity=".85"/>
-               <circle cx="324" cy="44" r="3.5" fill="#FFFFFF" opacity=".85"/>
-               <g transform="translate(172,6)">${t.body}</g>`
-            : `<circle cx="80" cy="82" r="58" fill="${t.blob}" opacity=".68"/>
-               <circle cx="28" cy="30" r="3.5" fill="#FFFFFF" opacity=".85"/>
-               <circle cx="132" cy="36" r="3" fill="#FFFFFF" opacity=".85"/>
+            ? `<circle cx="256" cy="88" r="62" fill="${t.wash}" opacity=".55"/>
+               <circle cx="292" cy="54" r="32" fill="${t.wash}" opacity=".42"/>
+               <circle cx="192" cy="46" r="4" fill="${t.dots[0]}" opacity=".6"/>
+               <circle cx="322" cy="126" r="3" fill="${t.dots[1]}" opacity=".65"/>
+               <circle cx="206" cy="130" r="2.5" fill="${t.dots[2]}" opacity=".5"/>
+               <g transform="translate(174,6)">${t.body}</g>`
+            : `<circle cx="80" cy="82" r="52" fill="${t.wash}" opacity=".55"/>
+               <circle cx="102" cy="60" r="28" fill="${t.wash}" opacity=".38"/>
+               <circle cx="28" cy="34" r="3.5" fill="${t.dots[0]}" opacity=".6"/>
+               <circle cx="130" cy="40" r="2.8" fill="${t.dots[1]}" opacity=".65"/>
+               <circle cx="126" cy="126" r="2.5" fill="${t.dots[2]}" opacity=".5"/>
                ${t.body}`;
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">
-            <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${t.bg1}"/><stop offset="100%" stop-color="${t.bg2}"/></linearGradient></defs>
-            <rect width="${w}" height="${h}" fill="url(#g)"/>${inner}</svg>`;
+            <defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FCF9F2"/><stop offset="100%" stop-color="#F4ECE0"/></linearGradient></defs>
+            <rect width="${w}" height="${h}" fill="url(#p)"/>${inner}</svg>`;
         const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/\s+/g, ' ').trim());
         artCache[ck] = uri;
         return uri;
@@ -245,26 +303,56 @@
 
     function pickArtKey(name, cat) {
         const n = String(name || '');
-        if (/奶茶|波霸|珍珠|牛乳|乌龙|拿铁|黑糖|芝士奶盖/.test(n)) return 'boba';
-        if (/果茶|柠檬|杨枝甘露|草莓|葡萄|芒|百香果|西柚|气泡/.test(n)) return 'fruitTea';
-        if (/可颂|牛角|咖啡|美式|拿铁|贝果|法棍|碱水/.test(n)) return 'croissant';
-        if (/吐司|三明治|煎蛋|豆浆|油条|包子|粥|小笼|蛋饼/.test(n)) return 'toast';
-        if (/蛋糕|慕斯|巴斯克|提拉米苏|泡芙|千层|塔|布蕾/.test(n)) return 'cake';
-        if (/松饼|舒芙蕾|华夫|冰|雪冰|布丁|双皮奶|大福/.test(n)) return 'pancake';
-        if (/寿司|刺身|三文鱼|手卷|鳗鱼|海胆|鹅肝/.test(n)) return 'sushi';
-        if (/拉面|乌冬|米线|拌面|牛肉面|小面|汤面|螺蛳粉|河粉/.test(n)) return 'ramen';
-        if (/年糕|部队锅|豆腐汤|泡菜|石锅|参鸡汤/.test(n)) return 'tteok';
-        if (/炸鸡|鸡排|鸡翅|薯条|小酥肉|甜不辣|章鱼/.test(n)) return 'chicken';
-        if (/牛排|羊排|鹅肝|烤肉|猪肋排/.test(n)) return 'steak';
-        if (/意面|披萨|焗饭|千层面|沙拉/.test(n)) return 'pasta';
-        if (/汉堡|热狗|卷饼|塔可/.test(n)) return 'burger';
-        if (/烤串|烧烤|小龙虾|烤鱼|卤味|毛豆|烤冷面|炒粉/.test(n)) return 'skewer';
+        if (/咖啡|美式|拿铁|摩卡|卡布奇诺/.test(n)) return 'coffee';
+        if (/奶茶|波霸|珍珠|牛乳|乌龙|黑糖|奶盖|豆乳/.test(n)) return 'boba';
+        if (/果茶|柠檬|杨枝甘露|草莓|葡萄|芒|百香果|西柚|气泡|酸梅汤|可尔必思|米露|梨汁/.test(n)) return 'fruitTea';
+        if (/可颂|牛角|贝果|法棍|发糕/.test(n)) return 'croissant';
+        if (/吐司|三明治|煎蛋|豆浆|油条|蛋饼|手抓饼|煎饼/.test(n)) return 'toast';
+        if (/蛋糕|慕斯|巴斯克|提拉米苏|泡芙|千层|布蕾|布朗尼/.test(n)) return 'cake';
+        if (/松饼|舒芙蕾|华夫|雪冰|布丁|大福|菠萝油|蕨饼/.test(n)) return 'pancake';
+        if (/寿司|刺身|三文鱼|手卷|鳗鱼|海胆/.test(n)) return 'sushi';
+        if (/拉面|乌冬|米线|拌面|牛肉面|小面|河粉|焖面|炸酱面|冷面|螺蛳粉/.test(n)) return 'ramen';
+        if (/年糕|部队锅|酸汤|火锅|豆腐汤|参鸡汤/.test(n)) return 'tteok';
+        if (/炸鸡|鸡排|鸡翅|薯条|小酥肉|甜不辣|盐酥鸡|章鱼/.test(n)) return 'chicken';
+        if (/牛排|羊排|猪肋排|鸭腿/.test(n)) return 'steak';
+        if (/意面|披萨|千层面/.test(n)) return 'pasta';
+        if (/汉堡|蛋堡|热狗/.test(n)) return 'burger';
+        if (/烤串|烧烤|串串|烤冷面/.test(n)) return 'skewer';
+        if (/鱼|松鼠桂鱼|酸菜鱼|青口/.test(n)) return 'fish';
+        if (/虾|蟹|小龙虾|生蚝|海鲜/.test(n)) return 'seafood';
+        if (/红烧肉|排骨|煲仔|叉烧|毛血旺|水煮|宫保|葱爆|烤肉/.test(n)) return 'braised';
+        if (/汤|粥|圆子|双皮奶|糖水|冰粉|烧仙草|芋圆|糍粑|奶昔|豆奶/.test(n)) return 'sweetSoup';
+        if (/小笼|汤包|烧卖|抄手|云吞|青团|包饭|饭团|豆腐|玉子烧/.test(n)) return 'dumpling';
+        if (/沙拉|时蔬|四季豆|黄瓜|毛豆|藜麦/.test(n)) return 'salad';
         const fallback = {
-            breakfast: 'croissant', lunch: 'ricebowl', dinner: 'ricebowl',
+            breakfast: 'croissant', lunch: 'ricebowl', dinner: 'braised',
             supper: 'skewer', milktea: 'boba', dessert: 'cake',
             japanese: 'sushi', korean: 'tteok', western: 'steak'
         };
         return fallback[cat] || 'ricebowl';
+    }
+
+    function pickUniqueArtKey(name, cat, used) {
+        const primary = pickArtKey(name, cat);
+        if (!used || !used.has(primary)) {
+            if (used) used.add(primary);
+            return primary;
+        }
+        const poolMap = {
+            breakfast: ['croissant', 'toast', 'coffee', 'dumpling', 'sweetSoup'],
+            lunch: ['ricebowl', 'braised', 'ramen', 'salad', 'fish'],
+            dinner: ['braised', 'seafood', 'fish', 'sweetSoup', 'dumpling'],
+            supper: ['skewer', 'seafood', 'chicken', 'ramen', 'sweetSoup'],
+            milktea: ['boba', 'fruitTea', 'coffee', 'sweetSoup', 'pancake'],
+            dessert: ['cake', 'pancake', 'sweetSoup', 'fruitTea', 'coffee'],
+            japanese: ['sushi', 'ramen', 'ricebowl', 'fish', 'chicken'],
+            korean: ['tteok', 'chicken', 'ricebowl', 'ramen', 'dumpling'],
+            western: ['steak', 'pasta', 'burger', 'salad', 'cake']
+        };
+        const pool = poolMap[cat] || Object.keys(ART_THEMES);
+        const alt = pool.find(k => !used.has(k)) || Object.keys(ART_THEMES).find(k => !used.has(k)) || primary;
+        used.add(alt);
+        return alt;
     }
 
     /* ================= 45 家内置店铺（9 分类 × 5 家） ================= */
@@ -346,10 +434,8 @@
     }
 
     function readJson(key, fallback) {
-        try {
-            const raw = localStorage.getItem(key);
-            return raw ? JSON.parse(raw) : fallback;
-        } catch (e) { return fallback; }
+        try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+        catch (e) { return fallback; }
     }
 
     function writeJson(key, val) {
@@ -401,7 +487,6 @@
         return { off: hit ? hit.off : 0, hit, next, gap: next ? Math.max(0, next.min - subtotal) : 0 };
     }
 
-    /* ================= 每日神券 / 收藏 / 地址 ================= */
     function todayStr() {
         const d = new Date();
         return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
@@ -432,10 +517,7 @@
     function consumeCoupon(couponId) {
         const st = getCouponsState();
         const item = st.list.find(x => x.id === couponId);
-        if (item) {
-            item.used = true;
-            writeJson(K.COUPONS, st);
-        }
+        if (item) { item.used = true; writeJson(K.COUPONS, st); }
     }
 
     function getFavorites() { return readJson(K.FAVS, []); }
@@ -449,14 +531,7 @@
     function getAddresses() { return readJson(K.ADDRS, []); }
     function saveAddress(addr) {
         const list = getAddresses();
-        const item = {
-            id: addr.id || uid('addr'),
-            tag: addr.tag || '常用',
-            name: addr.name || '',
-            phone: addr.phone || '',
-            detail: addr.detail || '',
-            isDefault: list.length === 0 || !!addr.isDefault
-        };
+        const item = { id: addr.id || uid('addr'), tag: addr.tag || '常用', name: addr.name || '', phone: addr.phone || '', detail: addr.detail || '', isDefault: list.length === 0 || !!addr.isDefault };
         const idx = list.findIndex(x => x.id === item.id);
         if (idx >= 0) list[idx] = { ...list[idx], ...item };
         else list.unshift(item);
@@ -468,10 +543,7 @@
         if (list.length && !list.some(x => x.isDefault)) list[0].isDefault = true;
         writeJson(K.ADDRS, list);
     }
-    function setDefaultAddress(id) {
-        const list = getAddresses().map(x => ({ ...x, isDefault: x.id === id }));
-        writeJson(K.ADDRS, list);
-    }
+    function setDefaultAddress(id) { writeJson(K.ADDRS, getAddresses().map(x => ({ ...x, isDefault: x.id === id }))); }
 
     /* ================= 自定义店铺、菜品与封面(PhoneDB) ================= */
     const customCoverCache = {};
@@ -479,41 +551,23 @@
     function saveCustomStore(payload) {
         const list = readJson(K.CUSTOM_STORES, []);
         const st = {
-            id: uid('cst'),
-            isCustom: true,
-            category: payload.category || 'lunch',
-            name: payload.name || '我的小店',
-            rating: '5.0',
-            eta: payload.eta || '25分钟',
-            fee: Number(payload.fee || 0),
-            packFee: 1,
-            promos: [{ min: 30, off: 5 }],
-            monthlySales: 100,
-            items: (payload.items || []).map(it => ({
-                id: it.id || uid('dish'),
-                name: it.name,
-                desc: it.desc || '门店招牌推荐',
-                price: Number(it.price || 25)
-            }))
+            id: uid('cst'), isCustom: true, category: payload.category || 'lunch',
+            name: payload.name || '我的小店', rating: '5.0', eta: payload.eta || '25分钟',
+            fee: Number(payload.fee || 0), packFee: 1, promos: [{ min: 30, off: 5 }], monthlySales: 100,
+            items: (payload.items || []).map(it => ({ id: it.id || uid('dish'), name: it.name, desc: it.desc || '门店招牌推荐', price: Number(it.price || 25) }))
         };
         list.unshift(st);
         writeJson(K.CUSTOM_STORES, list);
         return st;
     }
 
-    function deleteCustomStore(id) {
-        writeJson(K.CUSTOM_STORES, readJson(K.CUSTOM_STORES, []).filter(x => x.id !== id));
-    }
+    function deleteCustomStore(id) { writeJson(K.CUSTOM_STORES, readJson(K.CUSTOM_STORES, []).filter(x => x.id !== id)); }
 
     function addDishToStore(storeId, dish) {
         const d = { id: uid('dish'), name: dish.name, desc: dish.desc || '门店人气推荐', price: Number(dish.price || 20) };
         const customs = readJson(K.CUSTOM_STORES, []);
         const cst = customs.find(x => x.id === storeId);
-        if (cst) {
-            cst.items.unshift(d);
-            writeJson(K.CUSTOM_STORES, customs);
-            return d;
-        }
+        if (cst) { cst.items.unshift(d); writeJson(K.CUSTOM_STORES, customs); return d; }
         const map = readJson(K.EXTRA_DISHES, {});
         map[storeId] = map[storeId] || [];
         map[storeId].unshift(d);
@@ -548,9 +602,7 @@
         customCoverCache[storeId] = dataUrl;
         const ids = readJson(K.COVER_IDS, []);
         if (!ids.includes(storeId)) { ids.push(storeId); writeJson(K.COVER_IDS, ids); }
-        if (window.PhoneDB && typeof window.PhoneDB.set === 'function') {
-            await window.PhoneDB.set(`takeout_cover_${storeId}`, dataUrl);
-        }
+        if (window.PhoneDB && typeof window.PhoneDB.set === 'function') await window.PhoneDB.set(`takeout_cover_${storeId}`, dataUrl);
         return true;
     }
 
@@ -560,9 +612,7 @@
         return makeArt(pickArtKey(firstDish + store.name, store.category), true);
     }
 
-    function getFallbackImage(mealCat) {
-        return makeArt(pickArtKey('', mealCat), false);
-    }
+    function getFallbackImage(mealCat) { return makeArt(pickArtKey('', mealCat), false); }
 
     function loadAssetsOnce(onReady) {
         const ids = readJson(K.COVER_IDS, []);
@@ -570,90 +620,59 @@
             if (typeof onReady === 'function') onReady();
             return;
         }
-        Promise.all(ids.map(id => window.PhoneDB.get(`takeout_cover_${id}`).then(v => {
-            if (v) customCoverCache[id] = v;
-        }))).then(() => { if (typeof onReady === 'function') onReady(); });
+        Promise.all(ids.map(id => window.PhoneDB.get(`takeout_cover_${id}`).then(v => { if (v) customCoverCache[id] = v; })))
+            .then(() => { if (typeof onReady === 'function') onReady(); });
     }
 
-    function ensureMealPhotos(mealCat, onReady) {
-        if (typeof onReady === 'function') onReady();
-    }
+    function ensureMealPhotos(mealCat, onReady) { if (typeof onReady === 'function') onReady(); }
 
     function buildStores() {
         const favs = new Set(getFavorites());
         const extraMap = readJson(K.EXTRA_DISHES, {});
-        const customs = readJson(K.CUSTOM_STORES, []).map(s => ({
-            ...s,
-            mealCat: s.category,
-            isFav: favs.has(s.id),
-            items: (s.items || []).map(it => ({
-                ...it,
-                img: makeArt(pickArtKey(it.name, s.category), false)
-            }))
-        }));
+        const customs = readJson(K.CUSTOM_STORES, []).map(s => {
+            const used = new Set();
+            return {
+                ...s, mealCat: s.category, isFav: favs.has(s.id),
+                items: (s.items || []).map(it => ({ ...it, img: makeArt(pickUniqueArtKey(it.name, s.category, used), false) }))
+            };
+        });
 
         const builtins = [];
         Object.keys(RAW_STORES).forEach(cat => {
             RAW_STORES[cat].forEach((row, idx) => {
                 const id = `st_${cat}_${idx + 1}`;
-                const baseItems = row[5].map((d, di) => ({
-                    id: `${id}_d${di + 1}`,
-                    name: d[0],
-                    desc: d[1],
-                    price: d[2],
-                    sales: 120 + (5 - di) * 37,
-                    img: makeArt(pickArtKey(d[0], cat), false)
-                }));
+                const used = new Set();
                 const extras = (extraMap[id] || []).map(d => ({
-                    ...d,
-                    sales: 30,
-                    img: makeArt(pickArtKey(d.name, cat), false)
+                    ...d, sales: 30, img: makeArt(pickUniqueArtKey(d.name, cat, used), false)
+                }));
+                const baseItems = row[5].map((d, di) => ({
+                    id: `${id}_d${di + 1}`, name: d[0], desc: d[1], price: d[2],
+                    sales: 120 + (5 - di) * 37,
+                    img: makeArt(pickUniqueArtKey(d[0], cat, used), false)
                 }));
                 builtins.push({
-                    id,
-                    isCustom: false,
-                    category: cat,
-                    mealCat: cat,
-                    name: row[0],
-                    rating: row[1],
-                    eta: row[2],
-                    fee: row[3],
-                    packFee: cat === 'milktea' ? 1 : 2,
+                    id, isCustom: false, category: cat, mealCat: cat, name: row[0], rating: row[1],
+                    eta: row[2], fee: row[3], packFee: cat === 'milktea' ? 1 : 2,
                     promos: row[4].map(p => ({ min: p[0], off: p[1] })),
-                    monthlySales: 480 + idx * 173,
-                    isFav: favs.has(id),
+                    monthlySales: 480 + idx * 173, isFav: favs.has(id),
                     items: extras.concat(baseItems)
                 });
             });
         });
-
         return customs.concat(builtins);
     }
 
-    /* ================= 订单存储 ================= */
+    /* ================= 订单存储与角色 AI ================= */
     function getOrders() { return readJson(K.ORDERS, []); }
-    function addOrder(order) {
-        const list = getOrders();
-        list.unshift(order);
-        writeJson(K.ORDERS, list);
-        return order;
-    }
-    function updateOrder(id, patch) {
-        const list = getOrders().map(o => o.id === id ? { ...o, ...patch } : o);
-        writeJson(K.ORDERS, list);
-    }
-    function deleteOrder(id) {
-        writeJson(K.ORDERS, getOrders().filter(o => o.id !== id));
-    }
+    function addOrder(order) { const list = getOrders(); list.unshift(order); writeJson(K.ORDERS, list); return order; }
+    function updateOrder(id, patch) { writeJson(K.ORDERS, getOrders().map(o => o.id === id ? { ...o, ...patch } : o)); }
+    function deleteOrder(id) { writeJson(K.ORDERS, getOrders().filter(o => o.id !== id)); }
     function getStageLabel(stage) {
-        const map = { pending_pay: '待角色代付', placed: '商家已接单', preparing: '备餐制作中', delivering: '骑手配送中', delivered: '已送达' };
-        return map[stage] || '进行中';
+        return ({ pending_pay: '待角色代付', placed: '商家已接单', preparing: '备餐制作中', delivering: '骑手配送中', delivered: '已送达' })[stage] || '进行中';
     }
 
-    /* ================= 角色与 AI 互动 ================= */
     function getChars() {
-        const keys = ['chat_contacts', 'phone_chat_contacts', 'contacts', 'chat_chars'];
-        for (const k of keys) {
+        for (const k of ['chat_contacts', 'phone_chat_contacts', 'contacts', 'chat_chars']) {
             const arr = readJson(k, null);
             if (Array.isArray(arr) && arr.length) {
                 return arr.map((c, i) => ({
@@ -672,17 +691,13 @@
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#ECEEF2"/><circle cx="32" cy="26" r="11" fill="#BFC5D0"/><path d="M14 54 c3 -11 11 -16 18 -16 s15 5 18 16" fill="#BFC5D0"/></svg>`
     );
 
-    function getSyncAvatar(ch) {
-        if (ch && ch.avatar && (/^(data:|https?:|blob:)/.test(ch.avatar))) return ch.avatar;
-        return DEFAULT_AVA;
-    }
+    function getSyncAvatar(ch) { return (ch && ch.avatar && /^(data:|https?:|blob:)/.test(ch.avatar)) ? ch.avatar : DEFAULT_AVA; }
 
     async function resolveAvatar(ch) {
         if (!ch) return DEFAULT_AVA;
         if (ch.avatar && /^(data:|https?:|blob:)/.test(ch.avatar)) return ch.avatar;
         if (window.PhoneDB && typeof window.PhoneDB.get === 'function') {
-            const keys = [ch.avatarKey, `avatar_${ch.id}`, `contact_avatar_${ch.id}`].filter(Boolean);
-            for (const k of keys) {
+            for (const k of [ch.avatarKey, `avatar_${ch.id}`, `contact_avatar_${ch.id}`].filter(Boolean)) {
                 const v = await window.PhoneDB.get(k);
                 if (v) return v;
             }
@@ -706,10 +721,9 @@
     async function askCharPick(charObj, store) {
         const items = store.items || [];
         const picked = items.slice(0, Math.min(2, items.length));
-        const names = items.map(x => x.name).join('、');
         const reply = await callCharAI(
             charObj,
-            `我们在「${store.name}」点外卖，菜单有：${names}。请挑 1-2 道你想吃的，并简短说说理由。`,
+            `我们在「${store.name}」点外卖，菜单有：${items.map(x => x.name).join('、')}。请挑 1-2 道你想吃的，并简短说说理由。`,
             `这家我最想吃${picked.map(x => x.name).join('和')}，看着就很有食欲，就点它们吧！`
         );
         const matched = items.filter(it => reply.includes(it.name)).slice(0, 2);
@@ -741,9 +755,7 @@
             const list = readJson(key, []);
             const dishes = (order.items || []).map(x => `${x.name}×${x.qty}`).join('、');
             list.unshift({
-                id: uid('mem'),
-                time: Date.now(),
-                source: '小团外卖',
+                id: uid('mem'), time: Date.now(), source: '小团外卖',
                 content: `在「${order.storeName}」点了${dishes}（实付 ¥${Number(order.total || 0).toFixed(2)}）${order.giftNote ? `，附言：${order.giftNote}` : ''}`
             });
             writeJson(key, list.slice(0, 80));
