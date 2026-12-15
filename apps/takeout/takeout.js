@@ -1,8 +1,8 @@
 /* =========================================================
-   小团外卖主入口 (apps/takeout.js)
+   小团外卖主入口 (apps/takeout/takeout.js)
+   - 启动时先挂载轻骨架（兼容 app.js children.length > 0 判断）
+   - 仅在点开小团外卖时才渲染店铺与拉取图片，不占桌面首屏带宽
    - 统一 34px 纯白圆润返回键 + 52px 液态玻璃双底栏
-   - 首页搜索/盲盒/神券/地址簿/10宫格/时段问候/筛选排序/新建店铺
-   - 店铺详情：收藏/自定义封面(PhoneDB)/让角色挑菜/新增菜品/多规格购物车
    ========================================================= */
 (function () {
     const D = window._TakeoutData;
@@ -33,7 +33,8 @@
         { id: 'fav', label: '仅看收藏' }
     ];
 
-    let mounted = false;
+    let shellReady = false;
+    let dataActivated = false;
     let root = null;
     let scrollEl = null;
     let titleEl = null;
@@ -70,10 +71,6 @@
 
     function exitApp() {
         const app = document.getElementById('app-takeout');
-        if (typeof window.closeCurrentApp === 'function') {
-            window.closeCurrentApp();
-            return;
-        }
         if (app) app.classList.remove('open');
     }
 
@@ -126,17 +123,17 @@
         el.addEventListener('touchcancel', clear, { passive: true });
     }
 
-    function ensureMounted() {
-        if (mounted) return;
+    function ensureShell() {
+        if (shellReady) return;
         const container = document.getElementById('app-takeout');
         if (!container) return;
-        mounted = true;
+        shellReady = true;
 
         container.innerHTML = `
             <div class="tk-app">
                 <div class="tk-topbar">
                     <div class="tk-topbar-left">
-                        <button type="button" class="tk-back-btn" id="tk-exit-btn" aria-label="返回桌面">${SVG.back}</button>
+                        <button type="button" class="tk-back-btn" id="tk-exit-btn" data-close-app="1" aria-label="返回桌面">${SVG.back}</button>
                         <div class="tk-title" id="tk-top-title">小团外卖</div>
                     </div>
                     <div class="tk-topbar-right" id="tk-top-right"></div>
@@ -248,12 +245,21 @@
         });
 
         bindTouchPress(root);
-        renderTab();
-        D.loadAssetsOnce(() => {
-            if (activeTab === 'home') renderStoreListOnly();
-            if (activeCat) renderCategoryList();
-            if (activeStoreId) renderStoreDetail();
-        });
+    }
+
+    function activateOnOpen() {
+        ensureShell();
+        if (!dataActivated) {
+            dataActivated = true;
+            renderTab();
+            D.loadAssetsOnce(() => {
+                if (activeTab === 'home') renderStoreListOnly();
+                if (activeCat) renderCategoryList();
+                if (activeStoreId) renderStoreDetail();
+            });
+        } else if (activeTab === 'orders') {
+            O.renderOrdersView(scrollEl);
+        }
     }
 
     function openModal(html) {
@@ -952,18 +958,19 @@
         };
     }
 
-    function bootObserver() {
+    function boot() {
         const app = document.getElementById('app-takeout');
         if (!app) return;
+        ensureShell();
         const check = () => {
-            if (app.classList.contains('open')) ensureMounted();
+            if (app.classList.contains('open')) activateOnOpen();
         };
         check();
         new MutationObserver(check).observe(app, { attributes: true, attributeFilter: ['class'] });
     }
 
-    window.openTakeoutApp = ensureMounted;
-    window.initTakeoutApp = ensureMounted;
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootObserver);
-    else bootObserver();
+    window.openTakeoutApp = activateOnOpen;
+    window.initTakeoutApp = boot;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
 })();
