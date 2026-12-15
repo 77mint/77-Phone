@@ -1,1026 +1,1675 @@
 /* =========================================================
-   小团外卖 (apps/takeout.css)
-   纯白卡片 + 浅灰底色 + 对角高光液态玻璃返回键与底栏 + 全局字号联动
+   小团外卖 (apps/takeout.css ?v=2)
+   全站统一灰底白卡 + 完整日夜三态 + 34px 圆形返回键 + 52px 液态玻璃底栏
    ========================================================= */
 
 #app-takeout {
-    background: #f2f2f7;
-    color: #1c1c1e;
-    font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
-    font-size: var(--app-font-size, 15px);
+  --tk-bg: #efefef;
+  --tk-card: #ffffff;
+  --tk-soft: #f2f2f7;
+  --tk-soft-2: #e7e7ee;
+  --tk-text: #1c1c1e;
+  --tk-sub: #6e6e73;
+  --tk-muted: #8e8e93;
+  --tk-line: rgba(0, 0, 0, 0.065);
+  --tk-accent-bg: linear-gradient(180deg, #2b2b30 0%, #19191c 100%);
+  --tk-accent-solid: #222226;
+  --tk-accent-fg: #ffffff;
+  --tk-accent-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  --tk-price: #d94336;
+  --tk-warm: #e67e22;
+  --tk-ok: #2e9e5b;
+  --tk-shadow: 0 3px 14px rgba(0, 0, 0, 0.042);
+  background: var(--tk-bg) !important;
+  color: var(--tk-text) !important;
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif);
+  font-size: var(--app-font-size, 15px);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.tk-app {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    background: #f2f2f7;
+html[data-theme="dark"] #app-takeout {
+  --tk-bg: #000000;
+  --tk-card: #1c1c1e;
+  --tk-soft: #2c2c2e;
+  --tk-soft-2: #3a3a3c;
+  --tk-text: #f5f5f7;
+  --tk-sub: #a1a1a6;
+  --tk-muted: #8e8e93;
+  --tk-line: rgba(255, 255, 255, 0.095);
+  --tk-accent-bg: linear-gradient(180deg, #f5f5f7 0%, #e5e5ea 100%);
+  --tk-accent-solid: #f2f2f5;
+  --tk-accent-fg: #1c1c1e;
+  --tk-accent-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  --tk-price: #ff6256;
+  --tk-warm: #f59c42;
+  --tk-ok: #3fd179;
+  --tk-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
 }
 
-/* 顶部栏 */
-.tk-topbar {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 10px;
-    background: rgba(242, 242, 247, 0.88);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    z-index: 10;
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-takeout {
+    --tk-bg: #000000;
+    --tk-card: #1c1c1e;
+    --tk-soft: #2c2c2e;
+    --tk-soft-2: #3a3a3c;
+    --tk-text: #f5f5f7;
+    --tk-sub: #a1a1a6;
+    --tk-muted: #8e8e93;
+    --tk-line: rgba(255, 255, 255, 0.095);
+    --tk-accent-bg: linear-gradient(180deg, #f5f5f7 0%, #e5e5ea 100%);
+    --tk-accent-solid: #f2f2f5;
+    --tk-accent-fg: #1c1c1e;
+    --tk-accent-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+    --tk-price: #ff6256;
+    --tk-warm: #f59c42;
+    --tk-ok: #3fd179;
+    --tk-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+  }
 }
 
-.tk-topbar-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
+#app-takeout * {
+  box-sizing: border-box;
 }
 
-/* 对角高光液态玻璃返回键 */
-.tk-back-btn {
-    position: relative;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.22) 100%);
-    color: #111111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.12),
-        0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.5),
-        inset 0 -1px 2px rgba(0, 0, 0, 0.05);
-    flex-shrink: 0;
-    transition: transform 0.15s ease;
+@keyframes tkFadeSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.tk-back-btn::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1.3px;
-    border-radius: inherit;
-    background: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.98) 0%,
-        rgba(255, 255, 255, 0.35) 22%,
-        rgba(255, 255, 255, 0) 44%,
-        rgba(255, 255, 255, 0) 56%,
-        rgba(255, 255, 255, 0.35) 78%,
-        rgba(255, 255, 255, 0.92) 100%
-    );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
+@keyframes tkSheetUp {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.tk-back-btn:active {
-    transform: scale(0.92);
+#app-takeout .tk-app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--tk-bg) !important;
 }
 
-.tk-back-btn.is-hidden {
-    display: none;
+/* 顶栏与全站统一 34px 返回键 */
+#app-takeout .tk-topbar,
+#app-takeout .tk-subview-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
+  background: var(--tk-bg);
+  z-index: 10;
 }
 
-.tk-title {
-    font-size: calc(var(--app-font-size, 15px) + 5px);
-    font-weight: 700;
-    letter-spacing: -0.3px;
-    color: #111111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+#app-takeout .tk-topbar-left,
+#app-takeout .tk-subview-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+#app-takeout .tk-back-btn {
+  width: 34px !important;
+  height: 34px !important;
+  flex-shrink: 0;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+  color: #1c1c1e !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+html[data-theme="dark"] #app-takeout .tk-back-btn {
+  background: #1c1c1e !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f5f5f7 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-takeout .tk-back-btn {
+    background: #1c1c1e !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #f5f5f7 !important;
+  }
+}
+
+#app-takeout .tk-back-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+#app-takeout .tk-title,
+#app-takeout .tk-subview-title {
+  font-size: calc(var(--app-font-size, 15px) + 8px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--tk-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-takeout .tk-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-head-pill {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  box-shadow: var(--tk-shadow);
+  color: var(--tk-text) !important;
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-takeout .tk-head-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+#app-takeout .tk-head-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-card) !important;
+  box-shadow: var(--tk-shadow);
+  color: var(--tk-text) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+#app-takeout .tk-head-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* 主滚动区 */
-.tk-scroll {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 4px 16px 110px;
+#app-takeout .tk-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
-.tk-scroll::-webkit-scrollbar {
-    display: none;
+#app-takeout .tk-scroll::-webkit-scrollbar,
+#app-takeout .tk-subview-scroll::-webkit-scrollbar,
+#app-takeout .tk-dish-list::-webkit-scrollbar,
+#app-takeout .tk-sort-row::-webkit-scrollbar,
+#app-takeout .tk-store-preview::-webkit-scrollbar,
+#app-takeout .tk-char-list::-webkit-scrollbar,
+#app-takeout .tk-quick-notes::-webkit-scrollbar {
+  display: none;
+}
+
+/* 搜索框与首页快捷操作条 */
+#app-takeout .tk-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 13px;
+  border-radius: 14px;
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  box-shadow: var(--tk-shadow);
+  margin-bottom: 12px;
+}
+
+#app-takeout .tk-search-box > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--tk-muted);
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none !important;
+  background: transparent !important;
+  color: var(--tk-text) !important;
+  font-family: inherit;
+  font-size: max(16px, var(--app-font-size, 15px));
+  outline: none;
+  padding: 0;
+}
+
+#app-takeout .tk-search-input::placeholder {
+  color: var(--tk-muted);
+}
+
+#app-takeout .tk-search-clear {
+  display: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-sub) !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+#app-takeout .tk-search-clear.show {
+  display: inline-flex;
+}
+
+#app-takeout .tk-search-clear svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 快捷三卡片（帮我选 / 每日神券 / 地址簿） */
+#app-takeout .tk-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#app-takeout .tk-action-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 16px;
+  box-shadow: var(--tk-shadow);
+  padding: 11px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-takeout .tk-action-title {
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
+  font-weight: 700;
+  color: var(--tk-text);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+#app-takeout .tk-action-title svg {
+  width: 14px;
+  height: 14px;
+  color: var(--tk-sub);
+}
+
+#app-takeout .tk-action-sub {
+  font-size: 11px;
+  color: var(--tk-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
 }
 
 /* 10 宫格分类卡片 */
-.tk-cat-card {
-    background: #ffffff;
-    border-radius: 22px;
-    padding: 14px 10px 12px;
-    margin-bottom: 16px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+#app-takeout .tk-cat-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 22px;
+  padding: 14px 10px 12px;
+  margin-bottom: 14px;
+  box-shadow: var(--tk-shadow);
 }
 
-.tk-cat-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px 4px;
+#app-takeout .tk-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 4px;
 }
 
-.tk-cat-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    border: none;
-    background: transparent;
-    padding: 2px 0;
-    cursor: pointer;
-    color: #1c1c1e;
+#app-takeout .tk-cat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: none !important;
+  background: transparent !important;
+  padding: 2px 0;
+  cursor: pointer;
+  color: var(--tk-text);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tk-cat-item:active .tk-cat-icon {
-    transform: scale(0.92);
+#app-takeout .tk-cat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--tk-soft);
+  color: var(--tk-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
-.tk-cat-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: #f2f2f7;
-    color: #1c1c1e;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+#app-takeout .tk-cat-icon svg {
+  width: 19px;
+  height: 19px;
 }
 
-.tk-cat-item.active .tk-cat-icon {
-    background: #1c1c1e;
-    color: #ffffff;
+#app-takeout .tk-cat-item.active .tk-cat-icon {
+  background: var(--tk-accent-bg);
+  color: var(--tk-accent-fg);
+  box-shadow: var(--tk-accent-shadow);
 }
 
-.tk-cat-label {
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    font-weight: 600;
-    color: #3a3a3c;
-    line-height: 1.2;
+#app-takeout .tk-cat-label {
+  font-size: calc(var(--app-font-size, 15px) - 3.5px);
+  font-weight: 500;
+  color: var(--tk-sub);
+  line-height: 1.2;
 }
 
-.tk-cat-item.active .tk-cat-label {
-    color: #111111;
-    font-weight: 700;
+#app-takeout .tk-cat-item.active .tk-cat-label {
+  color: var(--tk-text);
+  font-weight: 700;
 }
 
-/* 区块标题 */
-.tk-sec-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 4px 2px 12px;
+/* 区块标题与排序胶囊 */
+#app-takeout .tk-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 4px 2px 10px;
 }
 
-.tk-sec-title {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 700;
-    color: #111111;
+#app-takeout .tk-sec-title {
+  font-size: calc(var(--app-font-size, 15px) + 1.5px);
+  font-weight: 700;
+  color: var(--tk-text);
 }
 
-.tk-sec-sub {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
+#app-takeout .tk-sec-sub {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--tk-muted);
+}
+
+#app-takeout .tk-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 0 12px;
+  scrollbar-width: none;
+}
+
+#app-takeout .tk-sort-chip {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-card) !important;
+  color: var(--tk-sub) !important;
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease;
+}
+
+#app-takeout .tk-sort-chip.active {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-color: transparent !important;
+  font-weight: 600;
 }
 
 /* 店铺卡片 */
-.tk-store-list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+#app-takeout .tk-store-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
 }
-
-.tk-store-card {
-    background: #ffffff;
-    border-radius: 22px;
-    overflow: hidden;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.045);
-    cursor: pointer;
-    transition: transform 0.14s ease;
-}
-
-.tk-store-card:active {
-    transform: scale(0.985);
+
+#app-takeout .tk-store-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: var(--tk-shadow);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-takeout .tk-store-banner {
+  position: relative;
+  width: 100%;
+  height: 124px;
+  overflow: hidden;
+  background: var(--tk-soft-2);
+}
+
+#app-takeout .tk-store-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-takeout .tk-store-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.3) 100%);
+  pointer-events: none;
+}
+
+#app-takeout .tk-store-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1c1e;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+#app-takeout .tk-store-fav-tag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #d94336;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+#app-takeout .tk-store-fav-tag svg {
+  width: 14px;
+  height: 14px;
+}
+
+#app-takeout .tk-store-body {
+  padding: 12px 14px 14px;
+}
+
+#app-takeout .tk-store-row1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#app-takeout .tk-store-name {
+  font-size: calc(var(--app-font-size, 15px) + 0.5px);
+  font-weight: 700;
+  color: var(--tk-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app-takeout .tk-store-rating {
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  font-weight: 700;
+  color: var(--tk-warm);
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-store-meta {
+  margin-top: 4px;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--tk-muted);
+}
+
+#app-takeout .tk-promo-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#app-takeout .tk-promo-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--tk-soft);
+  color: var(--tk-price);
+}
+
+#app-takeout .tk-store-preview {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+#app-takeout .tk-preview-chip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 10px;
+  background: var(--tk-soft);
+  font-size: calc(var(--app-font-size, 15px) - 3.5px);
+  color: var(--tk-text);
+  font-weight: 500;
+}
+
+#app-takeout .tk-preview-chip img {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  object-fit: cover;
+  background: var(--tk-soft-2);
+}
+
+/* 底部全站统一 52px 液态玻璃导航栏（保留 .lg-bottom-bar 原生玻璃） */
+#app-takeout .lg-bottom-bar.tk-bottom-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
+  width: min(210px, calc(100% - 48px));
+  height: 52px;
+  padding: 5px;
+  border-radius: 999px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: center;
+  z-index: 20;
+}
+
+#app-takeout .tk-dock-indicator {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] #app-takeout .tk-dock-indicator {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-takeout .tk-dock-indicator {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+#app-takeout .tk-bottom-bar[data-active="1"] .tk-dock-indicator {
+  transform: translateX(100%);
 }
-
-.tk-store-banner {
-    position: relative;
-    width: 100%;
-    height: 126px;
-    overflow: hidden;
-    background: #d8dce3;
-}
-
-.tk-store-banner-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: opacity 0.25s ease;
-}
-
-.tk-store-banner-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.28) 100%);
-    pointer-events: none;
-}
-
-.tk-store-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    color: #1c1c1e;
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    font-weight: 600;
-}
-
-.tk-store-body {
-    padding: 12px 14px 14px;
-}
-
-.tk-store-row1 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.tk-store-name {
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    font-weight: 700;
-    color: #111111;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tk-store-rating {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 700;
-    color: #ff7a00;
-    flex-shrink: 0;
-}
-
-.tk-store-meta {
-    margin-top: 4px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
-}
-
-.tk-store-preview {
-    margin-top: 10px;
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-}
-
-.tk-store-preview::-webkit-scrollbar {
-    display: none;
-}
-
-.tk-preview-chip {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px 4px 4px;
-    border-radius: 10px;
-    background: #f2f2f7;
-    font-size: calc(var(--app-font-size, 15px) - 4px);
-    color: #3a3a3c;
-    font-weight: 500;
-}
-
-.tk-preview-chip img {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    object-fit: cover;
-    background: #e5e5ea;
-}
-
-/* 底部对角高光液态玻璃导航栏 */
-.tk-bottom-bar {
-    position: absolute;
-    left: 50%;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    width: 196px;
-    display: flex;
-    align-items: center;
-    padding: 4px;
-    border-radius: 999px;
-    border: none;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.18) 100%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.12),
-        0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 1px rgba(255, 255, 255, 0.5),
-        inset 0 -1px 2px rgba(0, 0, 0, 0.05);
-    z-index: 20;
-}
-
-.tk-bottom-bar::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1.3px;
-    border-radius: inherit;
-    background: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.98) 0%,
-        rgba(255, 255, 255, 0.35) 22%,
-        rgba(255, 255, 255, 0) 44%,
-        rgba(255, 255, 255, 0) 56%,
-        rgba(255, 255, 255, 0.35) 78%,
-        rgba(255, 255, 255, 0.92) 100%
-    );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-}
-
-.tk-tab-btn {
-    position: relative;
-    z-index: 1;
-    flex: 1;
-    border: none;
-    background: transparent;
-    padding: 9px 0;
-    border-radius: 999px;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: 500;
-    color: #666666;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-}
-
-.tk-tab-btn:active {
-    transform: scale(0.94);
-}
-
-.tk-tab-btn.active {
-    background: rgba(0, 0, 0, 0.055);
-    box-shadow:
-        inset 0 1px 1px rgba(255, 255, 255, 0.75),
-        0 1px 3px rgba(0, 0, 0, 0.04);
-    color: #111111;
-    font-weight: 600;
-}
-
-/* 分类全屏页 */
-.tk-subview {
-    position: absolute;
-    inset: 0;
-    background: #f2f2f7;
-    z-index: 28;
-    display: none;
-    flex-direction: column;
-}
-
-.tk-subview.open {
-    display: flex;
-}
-
-.tk-subview-head {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
-    background: rgba(242, 242, 247, 0.92);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-}
-
-.tk-subview-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.tk-subview-title {
-    font-size: calc(var(--app-font-size, 15px) + 4px);
-    font-weight: 700;
-    color: #111111;
-}
-
-.tk-subview-count {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
-    font-weight: 500;
-}
-
-.tk-subview-scroll {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 4px 16px 40px;
-}
-
-.tk-subview-scroll::-webkit-scrollbar {
-    display: none;
-}
-
-/* 店铺详情全屏页 */
-.tk-store-view {
-    position: absolute;
-    inset: 0;
-    background: #f2f2f7;
-    z-index: 35;
-    display: none;
-    flex-direction: column;
-}
-
-.tk-store-view.open {
-    display: flex;
-}
-
-.tk-store-header {
-    position: relative;
-    height: calc(env(safe-area-inset-top, 0px) + 148px);
-    flex-shrink: 0;
-    overflow: hidden;
-    background: #2c2c2e;
-}
-
-.tk-store-header-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.tk-store-header-scrim {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.65) 100%);
-    pointer-events: none;
-}
-
-.tk-store-header-actions {
-    position: absolute;
-    top: calc(env(safe-area-inset-top, 0px) + 12px);
-    left: 16px;
-    right: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    z-index: 2;
-}
-
-.tk-circle-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: none;
-    background: rgba(255, 255, 255, 0.9);
-    color: #1c1c1e;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
-}
-
-.tk-circle-btn:active {
-    transform: scale(0.92);
-}
-
-.tk-store-header-info {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 14px;
-    color: #ffffff;
-    z-index: 2;
-}
-
-.tk-store-header-name {
-    font-size: calc(var(--app-font-size, 15px) + 5px);
-    font-weight: 700;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-}
-
-.tk-store-header-sub {
-    margin-top: 3px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    opacity: 0.94;
-}
-
-.tk-dish-list {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 14px 16px 110px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.tk-dish-list::-webkit-scrollbar {
-    display: none;
-}
-
-.tk-dish-card {
-    background: #ffffff;
-    border-radius: 20px;
-    padding: 10px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.035);
-}
-
-.tk-dish-img {
-    width: 82px;
-    height: 82px;
-    border-radius: 14px;
-    object-fit: cover;
-    background: #e5e5ea;
-    flex-shrink: 0;
-}
-
-.tk-dish-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.tk-dish-name {
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    color: #111111;
-    margin-bottom: 3px;
-}
-
-.tk-dish-desc {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
-    margin-bottom: 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tk-dish-bottom {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.tk-dish-price {
-    font-size: calc(var(--app-font-size, 15px) + 1px);
-    font-weight: 700;
-    color: #ff3b30;
-}
-
-.tk-qty-ctrl {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.tk-qty-btn {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.tk-qty-btn.minus {
-    background: #f2f2f7;
-    color: #1c1c1e;
-}
-
-.tk-qty-btn.plus {
-    background: #1c1c1e;
-    color: #ffffff;
-}
-
-.tk-qty-num {
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    font-weight: 700;
-    min-width: 14px;
-    text-align: center;
-}
-
-/* 可展开购物车抽屉 */
-.tk-cart-drawer-mask {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.36);
-    z-index: 38;
-    display: none;
-}
-
-.tk-cart-drawer-mask.open {
-    display: block;
-}
-
-.tk-cart-drawer {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
-    background: #ffffff;
-    border-radius: 24px;
-    padding: 14px 16px 12px;
-    max-height: 55%;
-    display: none;
-    flex-direction: column;
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2);
-    z-index: 39;
-}
-
-.tk-cart-drawer.open {
-    display: flex;
-}
-
-.tk-cart-drawer-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #f2f2f7;
-    flex-shrink: 0;
-}
-
-.tk-cart-drawer-title {
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    color: #111111;
-}
-
-.tk-cart-clear-btn {
-    border: none;
-    background: transparent;
-    color: #8e8e93;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    cursor: pointer;
-    padding: 4px 6px;
-}
-
-.tk-cart-drawer-list {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 10px 0 4px;
-}
-
-.tk-cart-drawer-list::-webkit-scrollbar {
-    display: none;
-}
-
-.tk-cart-drawer-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.tk-cart-drawer-thumb {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    object-fit: cover;
-    background: #e5e5ea;
-    flex-shrink: 0;
-}
-
-.tk-cart-drawer-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.tk-cart-drawer-name {
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    font-weight: 600;
-    color: #111111;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.tk-cart-drawer-sub {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #ff3b30;
-    font-weight: 700;
-    margin-top: 2px;
-}
-
-.tk-cart-drawer-foot {
-    padding-top: 8px;
-    border-top: 1px solid #f2f2f7;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
-    display: flex;
-    justify-content: space-between;
-    flex-shrink: 0;
+
+#app-takeout .tk-tab-btn {
+  position: relative;
+  z-index: 1;
+  height: 42px;
+  border: none !important;
+  background: transparent !important;
+  color: var(--tk-sub) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  padding: 0;
+  cursor: pointer;
+  transition: color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-tab-btn svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
+#app-takeout .tk-tab-btn span {
+  font-size: 10px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+#app-takeout .tk-tab-btn.active {
+  color: var(--tk-text) !important;
+}
+
+#app-takeout .tk-tab-btn.active span {
+  font-weight: 600;
+}
+
+/* 子页：分类全屏页 / 店铺详情页 / 订单详情页 */
+#app-takeout .tk-subview,
+#app-takeout .tk-store-view,
+#app-takeout .tk-order-detail {
+  position: absolute;
+  inset: 0;
+  background: var(--tk-bg) !important;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#app-takeout .tk-subview { z-index: 28; }
+#app-takeout .tk-store-view { z-index: 35; }
+#app-takeout .tk-order-detail { z-index: 36; }
+
+#app-takeout .tk-subview.open,
+#app-takeout .tk-store-view.open,
+#app-takeout .tk-order-detail.open {
+  display: flex;
+  animation: tkFadeSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-subview-count {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--tk-muted);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-subview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(36px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 店铺详情头部 */
+#app-takeout .tk-store-header {
+  position: relative;
+  height: calc(env(safe-area-inset-top, 0px) + 154px);
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #2c2c2e;
+}
+
+#app-takeout .tk-store-header-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-takeout .tk-store-header-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.68) 100%);
+  pointer-events: none;
+}
+
+#app-takeout .tk-store-header-actions {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+}
+
+#app-takeout .tk-store-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#app-takeout .tk-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #1c1c1e !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-takeout .tk-circle-btn.is-fav {
+  color: #d94336 !important;
+}
+
+#app-takeout .tk-circle-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+#app-takeout .tk-store-header-info {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 14px;
+  color: #ffffff;
+  z-index: 2;
+}
+
+#app-takeout .tk-store-header-name {
+  font-size: calc(var(--app-font-size, 15px) + 5px);
+  font-weight: 700;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+#app-takeout .tk-store-header-sub {
+  margin-top: 3px;
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  opacity: 0.94;
+}
+
+/* 店铺内操作条（角色拼单挑菜 / 新增菜品） */
+#app-takeout .tk-store-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 4px;
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-tool-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-card) !important;
+  color: var(--tk-text) !important;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: var(--tk-shadow);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-tool-btn.is-danger {
+  color: var(--tk-price) !important;
+}
+
+/* 菜品卡片 */
+#app-takeout .tk-dish-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 16px calc(116px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+#app-takeout .tk-dish-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 20px;
+  padding: 10px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  box-shadow: var(--tk-shadow);
+}
+
+#app-takeout .tk-dish-img {
+  width: 82px;
+  height: 82px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: var(--tk-soft);
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-dish-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#app-takeout .tk-dish-name {
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  color: var(--tk-text);
+  margin-bottom: 3px;
+}
+
+#app-takeout .tk-dish-desc {
+  font-size: calc(var(--app-font-size, 15px) - 3px);
+  color: var(--tk-muted);
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-takeout .tk-dish-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#app-takeout .tk-dish-price {
+  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 700;
+  color: var(--tk-price);
+}
+
+#app-takeout .tk-spec-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none !important;
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--tk-accent-shadow);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-qty-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#app-takeout .tk-qty-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-qty-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+#app-takeout .tk-qty-btn.minus {
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+}
+
+#app-takeout .tk-qty-btn.plus {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+}
+
+#app-takeout .tk-qty-num {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 700;
+  min-width: 14px;
+  text-align: center;
+  color: var(--tk-text);
+}
+
+/* 购物车满减条与抽屉 */
+#app-takeout .tk-cart-drawer-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 38;
+  display: none;
+}
+
+#app-takeout .tk-cart-drawer-mask.open {
+  display: block;
+}
+
+#app-takeout .tk-cart-drawer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 24px;
+  padding: 14px 16px 12px;
+  max-height: 58%;
+  display: none;
+  flex-direction: column;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.24);
+  z-index: 39;
+}
+
+#app-takeout .tk-cart-drawer.open {
+  display: flex;
+  animation: tkSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-promo-banner {
+  margin-bottom: 10px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--tk-soft);
+  color: var(--tk-price);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+#app-takeout .tk-cart-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid var(--tk-line);
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-cart-drawer-title {
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  color: var(--tk-text);
+}
+
+#app-takeout .tk-cart-clear-btn {
+  border: none !important;
+  background: transparent !important;
+  color: var(--tk-muted) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+#app-takeout .tk-cart-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 10px 0 6px;
+}
+
+#app-takeout .tk-cart-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#app-takeout .tk-cart-drawer-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--tk-soft);
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-cart-drawer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#app-takeout .tk-cart-drawer-name {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  color: var(--tk-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-takeout .tk-cart-drawer-spec {
+  font-size: 11px;
+  color: var(--tk-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-takeout .tk-cart-drawer-sub {
+  font-size: 12.5px;
+  color: var(--tk-price);
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+#app-takeout .tk-cart-drawer-foot {
+  padding-top: 8px;
+  border-top: 0.5px solid var(--tk-line);
+  font-size: 12px;
+  color: var(--tk-sub);
+  display: flex;
+  justify-content: space-between;
+  flex-shrink: 0;
 }
 
 /* 店铺底部购物车条 */
-.tk-cart-bar {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-    background: #1c1c1e;
-    color: #ffffff;
-    border-radius: 999px;
-    padding: 8px 8px 8px 14px;
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
-    z-index: 40;
+#app-takeout .tk-cart-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: var(--tk-accent-bg);
+  color: var(--tk-accent-fg);
+  border-radius: 999px;
+  padding: 7px 7px 7px 14px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  z-index: 40;
 }
 
-.tk-cart-bar.show {
-    display: flex;
+#app-takeout .tk-cart-bar.show {
+  display: flex;
 }
 
-.tk-cart-bar-info {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    min-width: 0;
-    padding: 4px 0;
+#app-takeout .tk-cart-bar-info {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 0;
+  padding: 3px 0;
 }
 
-.tk-cart-icon-wrap {
-    position: relative;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.14);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+#app-takeout .tk-cart-icon-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(128, 128, 136, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.tk-cart-badge {
-    position: absolute;
-    top: -3px;
-    right: -4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: #ff3b30;
-    color: #ffffff;
-    font-size: 10px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+#app-takeout .tk-cart-badge {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #d94336;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.tk-cart-text-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    min-width: 0;
+#app-takeout .tk-cart-text-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.tk-cart-total {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 700;
+#app-takeout .tk-cart-total {
+  font-size: calc(var(--app-font-size, 15px) + 1.5px);
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.tk-cart-count {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: rgba(255, 255, 255, 0.78);
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
+#app-takeout .tk-cart-count {
+  font-size: 11px;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.tk-cart-submit {
-    border: none;
-    background: #ffffff;
-    color: #111111;
-    border-radius: 999px;
-    padding: 9px 18px;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
+#app-takeout .tk-cart-submit {
+  border: none !important;
+  background: var(--tk-accent-fg) !important;
+  color: var(--tk-accent-solid) !important;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 订单列表 */
-.tk-order-card {
-    background: #ffffff;
-    border-radius: 22px;
-    padding: 14px 16px;
-    margin-bottom: 12px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+/* 订单统计卡与订单列表 */
+#app-takeout .tk-stats-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 20px;
+  box-shadow: var(--tk-shadow);
+  padding: 14px 12px;
+  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
 }
 
-.tk-order-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #f2f2f7;
+#app-takeout .tk-stat-num {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  color: var(--tk-text);
 }
 
-.tk-order-store {
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
+#app-takeout .tk-stat-lbl {
+  font-size: 11px;
+  color: var(--tk-muted);
+  margin-top: 2px;
 }
 
-.tk-order-status {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    color: #34c759;
+#app-takeout .tk-order-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 20px;
+  padding: 14px 15px;
+  margin-bottom: 12px;
+  box-shadow: var(--tk-shadow);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tk-order-items {
-    padding: 10px 0;
-    font-size: calc(var(--app-font-size, 15px) - 2px);
-    color: #3a3a3c;
-    line-height: 1.55;
+#app-takeout .tk-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 0.5px solid var(--tk-line);
 }
 
-.tk-order-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    color: #8e8e93;
+#app-takeout .tk-order-store {
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  color: var(--tk-text);
 }
 
-.tk-order-price {
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    color: #111111;
+#app-takeout .tk-order-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tk-ok);
+  flex-shrink: 0;
 }
 
-.tk-empty {
-    text-align: center;
-    padding: 64px 24px;
-    color: #8e8e93;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
+#app-takeout .tk-order-status.is-warn {
+  color: var(--tk-warm);
 }
 
-/* 弹窗 */
-.tk-modal-mask {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.36);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    z-index: 60;
-    display: none;
-    align-items: flex-end;
-    justify-content: center;
+#app-takeout .tk-order-items {
+  padding: 10px 0;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--tk-sub);
+  line-height: 1.55;
 }
 
-.tk-modal-mask.open {
-    display: flex;
+#app-takeout .tk-order-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--tk-muted);
 }
 
-.tk-modal {
-    width: 100%;
-    background: #ffffff;
-    border-radius: 26px 26px 0 0;
-    padding: 18px 18px calc(env(safe-area-inset-bottom, 0px) + 28px);
-    max-height: 82%;
-    overflow-y: auto;
-    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.14);
+#app-takeout .tk-order-price {
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  color: var(--tk-text);
 }
 
-.tk-modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
+#app-takeout .tk-order-ops {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--tk-line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.tk-modal-title {
-    font-size: calc(var(--app-font-size, 15px) + 2px);
-    font-weight: 700;
+#app-takeout .tk-mini-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tk-modal-close {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    border: none;
-    background: #f2f2f7;
-    color: #1c1c1e;
-    font-size: 16px;
-    cursor: pointer;
+#app-takeout .tk-mini-btn.primary {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-color: transparent !important;
 }
 
-.tk-field-label {
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    color: #6c6c70;
-    margin: 12px 0 6px;
+#app-takeout .tk-mini-btn.danger {
+  color: var(--tk-price) !important;
 }
 
-.tk-input {
-    width: 100%;
-    box-sizing: border-box;
-    border: none;
-    background: #f2f2f7;
-    border-radius: 14px;
-    padding: 11px 12px;
-    font-size: calc(var(--app-font-size, 15px) - 1px);
-    color: #111111;
-    outline: none;
-    font-family: inherit;
+/* 订单详情时间线与卡片 */
+#app-takeout .tk-detail-card {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 20px;
+  padding: 15px;
+  margin-bottom: 12px;
+  box-shadow: var(--tk-shadow);
 }
 
-.tk-mode-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 6px;
+#app-takeout .tk-timeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.tk-mode-btn {
-    border: 1.5px solid #e5e5ea;
-    background: #ffffff;
-    color: #3a3a3c;
-    border-radius: 14px;
-    padding: 9px 6px;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    cursor: pointer;
+#app-takeout .tk-tl-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--tk-muted);
 }
 
-.tk-mode-btn.active {
-    border-color: #1c1c1e;
-    background: #1c1c1e;
-    color: #ffffff;
+#app-takeout .tk-tl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tk-soft-2);
 }
 
-.tk-char-list {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding: 4px 0;
+#app-takeout .tk-tl-step.done {
+  color: var(--tk-text);
+  font-weight: 600;
 }
 
-.tk-char-chip {
-    flex-shrink: 0;
-    padding: 7px 12px;
-    border-radius: 999px;
-    border: 1.5px solid #e5e5ea;
-    background: #ffffff;
-    font-size: calc(var(--app-font-size, 15px) - 3px);
-    font-weight: 600;
-    cursor: pointer;
+#app-takeout .tk-tl-step.done .tk-tl-dot {
+  background: var(--tk-ok);
+  box-shadow: 0 0 0 3px rgba(46, 158, 91, 0.18);
 }
 
-.tk-char-chip.active {
-    border-color: #1c1c1e;
-    background: #1c1c1e;
-    color: #ffffff;
+#app-takeout .tk-quote-box {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--tk-soft);
+  color: var(--tk-text);
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
+  line-height: 1.5;
 }
 
-.tk-primary-btn {
-    width: 100%;
-    margin-top: 16px;
-    border: none;
-    background: #1c1c1e;
-    color: #ffffff;
-    border-radius: 16px;
-    padding: 13px;
-    font-size: var(--app-font-size, 15px);
-    font-weight: 700;
-    cursor: pointer;
+#app-takeout .tk-bill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--tk-sub);
+}
+
+#app-takeout .tk-bill-row.total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--tk-line);
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  color: var(--tk-text);
+}
+
+#app-takeout .tk-empty {
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 20px;
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--tk-muted);
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  line-height: 1.55;
+}
+
+/* 弹窗（无多余 backdrop-filter，关闭态严格 display:none） */
+#app-takeout .tk-modal-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.44);
+  z-index: 60;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px;
+}
+
+#app-takeout .tk-modal-mask.open {
+  display: flex;
+}
+
+#app-takeout .tk-modal {
+  width: 100%;
+  background: var(--tk-card) !important;
+  border: 0.5px solid var(--tk-line) !important;
+  border-radius: 26px;
+  padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+  max-height: 85%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+  animation: tkSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#app-takeout .tk-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+#app-takeout .tk-modal-title {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  color: var(--tk-text);
+}
+
+#app-takeout .tk-modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-sub) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+#app-takeout .tk-modal-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+#app-takeout .tk-field-label {
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  font-weight: 600;
+  color: var(--tk-sub);
+  margin: 12px 0 6px;
+}
+
+#app-takeout .tk-input,
+#app-takeout .tk-select,
+#app-takeout .tk-textarea {
+  width: 100%;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-soft) !important;
+  border-radius: 13px;
+  padding: 10px 12px;
+  font-size: max(16px, var(--app-font-size, 15px));
+  color: var(--tk-text) !important;
+  outline: none;
+  font-family: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+#app-takeout .tk-textarea {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+#app-takeout .tk-mode-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#app-takeout .tk-mode-btn {
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+  border-radius: 14px;
+  padding: 10px 8px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+
+#app-takeout .tk-mode-btn.active {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-color: transparent !important;
+}
+
+#app-takeout .tk-char-list,
+#app-takeout .tk-quick-notes {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+#app-takeout .tk-char-chip {
+  flex-shrink: 0;
+  padding: 5px 11px 5px 6px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+#app-takeout .tk-char-chip.active {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-color: transparent !important;
+}
+
+#app-takeout .tk-char-ava {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tk-soft-2);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+#app-takeout .tk-char-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-takeout .tk-spec-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#app-takeout .tk-spec-opt {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 0.5px solid var(--tk-line) !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#app-takeout .tk-spec-opt.active {
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-color: transparent !important;
+  font-weight: 600;
+}
+
+#app-takeout .tk-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--tk-soft);
+  margin-bottom: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+#app-takeout .tk-list-row.active {
+  border-color: var(--tk-accent-solid);
+}
+
+#app-takeout .tk-primary-btn {
+  width: 100%;
+  margin-top: 14px;
+  border: none !important;
+  background: var(--tk-accent-bg) !important;
+  color: var(--tk-accent-fg) !important;
+  border-radius: 16px;
+  padding: 13px;
+  font-size: var(--app-font-size, 15px);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--tk-accent-shadow);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#app-takeout .tk-soft-btn {
+  width: 100%;
+  margin-top: 8px;
+  border: none !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-text) !important;
+  border-radius: 16px;
+  padding: 12px;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#app-takeout .tk-star-row {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+#app-takeout .tk-star-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none !important;
+  background: var(--tk-soft) !important;
+  color: var(--tk-muted) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#app-takeout .tk-star-btn.active {
+  color: var(--tk-warm) !important;
+}
+
+/* 轻提示 */
+#app-takeout .tk-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  transform: translateX(-50%);
+  display: none;
+  max-width: calc(100% - 40px);
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--tk-accent-solid);
+  color: var(--tk-accent-fg);
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  z-index: 90;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-takeout .tk-toast.show {
+  display: block;
+}
+
+/* 柔和弹性按压反馈 */
+#app-takeout .is-pressed {
+  transform: scale(0.95);
+  opacity: 0.86;
 }
