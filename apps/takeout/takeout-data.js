@@ -1,802 +1,767 @@
 /* =========================================================
-   小团外卖 · 数据与业务引擎 (apps/takeout-data.js ?v=1)
-   - 内置 45 家店铺 + 自建店铺/菜品 + 收藏 + 地址簿 + 每日神券
-   - 多规格加料计价 + 阶梯满减 + 双路防破图 + PhoneDB 压缩封面
-   - 订单动态配送时间线 + AI 角色拼单/代付/吃后感 + 记忆联动
+   小团外卖 - 数据、日系奶油手绘插画、存储与角色互动 (apps/takeout/takeout-data.js)
    ========================================================= */
 (function () {
-  const K_ORDERS = 'takeout_orders_v2';
-  const K_ORDERS_OLD = 'takeout_orders_v1';
-  const K_COVERS_OLD = 'takeout_store_covers_v1';
-  const K_PHOTOS = 'takeout_meal_photo_cache_v2';
-  const K_AMBIENT = 'takeout_openverse_thumb_v2';
-  const K_CUSTOM_STORES = 'takeout_custom_stores_v1';
-  const K_CUSTOM_DISHES = 'takeout_custom_dishes_v1';
-  const K_FAVS = 'takeout_fav_stores_v1';
-  const K_ADDRS = 'takeout_addresses_v1';
-  const K_COUPONS = 'takeout_daily_coupons_v1';
-  const K_API = 'phone_api_config_v2';
+    const K = {
+        ORDERS: 'takeout_orders_v2',
+        FAVS: 'takeout_favs_v1',
+        ADDRS: 'takeout_addrs_v1',
+        COUPONS: 'takeout_coupons_v1',
+        CUSTOM_STORES: 'takeout_custom_stores_v1',
+        EXTRA_DISHES: 'takeout_extra_dishes_v1',
+        COVER_IDS: 'takeout_cover_ids_v1'
+    };
 
-  const CATEGORIES = [
-    { id: 'all', name: '全部', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>' },
-    { id: 'breakfast', name: '早餐', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>' },
-    { id: 'lunch', name: '午餐', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M4 12a8 8 0 0 0 16 0"/><path d="M9 20h6"/></svg>' },
-    { id: 'dinner', name: '晚餐', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.8"/></svg>' },
-    { id: 'supper', name: '夜宵', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3 4 4.5 4 8a4 4 0 1 1-8 0c0-2 1.5-3.5 2-5 .5 1.5 1.5 2 2 2 0-2 0-3.5 0-5z"/></svg>' },
-    { id: 'milktea', name: '奶茶', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l-1 13H8L7 8z"/><path d="M5 8h14"/><path d="M12 8l2-5"/></svg>' },
-    { id: 'dessert', name: '甜点', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13h12a2 2 0 0 1 2 2v5H4v-5a2 2 0 0 1 2-2z"/><path d="M8 13v-2a4 4 0 0 1 8 0v2"/><circle cx="12" cy="5" r="1.4"/></svg>' },
-    { id: 'japanese', name: '日料', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><circle cx="12" cy="12" r="2"/></svg>' },
-    { id: 'korean', name: '韩料', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M8 19h8"/><path d="M6 7h12"/></svg>' },
-    { id: 'western', name: '西餐', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7a2 2 0 0 0 2 2v9"/><path d="M9 3v7a2 2 0 0 1-2 2"/><path d="M7 3v4"/><path d="M16 3v18"/><path d="M16 3c2.5 0 3.5 2 3.5 5s-1 5-3.5 5"/></svg>' }
-  ];
-
-  const BANNER_GRADIENTS = {
-    breakfast: 'linear-gradient(135deg, #efe4d2 0%, #d8c0a0 100%)',
-    lunch: 'linear-gradient(135deg, #dae1e8 0%, #b4c0ce 100%)',
-    dinner: 'linear-gradient(135deg, #d8d3cd 0%, #9f9890 100%)',
-    supper: 'linear-gradient(135deg, #3c4250 0%, #22262f 100%)',
-    milktea: 'linear-gradient(135deg, #e7ded7 0%, #c8b8ac 100%)',
-    dessert: 'linear-gradient(135deg, #f0e0e2 0%, #d9bbc0 100%)',
-    japanese: 'linear-gradient(135deg, #dce3de 0%, #b3c1b7 100%)',
-    korean: 'linear-gradient(135deg, #e6ddda 0%, #c6b6b1 100%)',
-    western: 'linear-gradient(135deg, #dbd5cb 0%, #aba296 100%)'
-  };
-
-  const STORE_BLUEPRINTS = [
-    { id: 'bf-1', category: 'breakfast', name: '晨光豆浆手作铺', rating: 4.9, eta: 20, fee: 0, mealCat: 'Breakfast', dishes: ['现磨热豆浆', '流心蛋煎饼', '黄金酥脆油条', '鲜肉小笼包', '黑芝麻糊'] },
-    { id: 'bf-2', category: 'breakfast', name: '早安可颂烘焙坊', rating: 4.8, eta: 22, fee: 3, mealCat: 'Breakfast', dishes: ['黄油牛角可颂', '培根芝士贝果', '海盐卷面包', '燕麦拿铁', '法式蛋挞'] },
-    { id: 'bf-3', category: 'breakfast', name: '老街热粥铺', rating: 4.7, eta: 25, fee: 0, mealCat: 'Breakfast', dishes: ['皮蛋瘦肉粥', '瑶柱鲜虾粥', '酱香肉末肠粉', '蒸玉米饺', '茶叶蛋两枚'] },
-    { id: 'bf-4', category: 'breakfast', name: '三明治研究所', rating: 4.8, eta: 18, fee: 2, mealCat: 'Breakfast', dishes: ['滑蛋厚吐司', '牛油果鸡胸三明治', '金枪鱼全麦帕尼尼', '美式冰咖啡', '蓝莓酸奶杯'] },
-    { id: 'bf-5', category: 'breakfast', name: '阿婆饭团专卖', rating: 4.9, eta: 20, fee: 0, mealCat: 'Breakfast', dishes: ['咸蛋黄肉松饭团', '黑米脆油条饭团', '紫菜包饭卷', '热红豆薏米水', '卤香豆腐干'] },
-    { id: 'ln-1', category: 'lunch', name: '一碗热饭 · 简餐', rating: 4.9, eta: 25, fee: 3, mealCat: 'Beef', dishes: ['黑椒牛肉饭', '照烧鸡腿饭', '番茄滑蛋盖饭', '卤肉溏心蛋饭', '酸辣土豆丝配饭'] },
-    { id: 'ln-2', category: 'lunch', name: '慢炖红烧牛肉面', rating: 4.8, eta: 24, fee: 2, mealCat: 'Beef', dishes: ['招牌牛腩宽面', '酸菜肥牛米线', '红油抄手', '卤牛腱拼盘', '冰镇酸梅汤'] },
-    { id: 'ln-3', category: 'lunch', name: '轻食能量碗实验室', rating: 4.8, eta: 22, fee: 4, mealCat: 'Chicken', dishes: ['烤鸡胸藜麦碗', '烟熏三文鱼波奇饭', '牛油果温泉蛋沙拉', '黑椒牛肉荞麦面', '羽衣甘蓝果蔬汁'] },
-    { id: 'ln-4', category: 'lunch', name: '川味小炒快线', rating: 4.7, eta: 28, fee: 3, mealCat: 'Pork', dishes: ['鱼香肉丝盖饭', '宫保鸡丁套餐', '麻婆豆腐拌饭', '回锅肉小炒', '冰粉一碗'] },
-    { id: 'ln-5', category: 'lunch', name: '港式烧腊茶餐厅', rating: 4.9, eta: 26, fee: 4, mealCat: 'Pork', dishes: ['蜜汁叉烧双拼饭', '脆皮烧鸭饭', '干炒牛河', 'XO酱海鲜炒饭', '港式冻柠茶'] },
-    { id: 'dn-1', category: 'dinner', name: '烟火家常菜馆', rating: 4.9, eta: 30, fee: 4, mealCat: 'Seafood', dishes: ['糖醋排骨', '清蒸鲈鱼', '蒜蓉西兰花', '番茄牛腩煲', '老鸭粉丝汤'] },
-    { id: 'dn-2', category: 'dinner', name: '老北京铜锅小份菜', rating: 4.8, eta: 32, fee: 5, mealCat: 'Lamb', dishes: ['麻酱肥牛锅', '手切鲜羊肉单人锅', '脆炸响铃卷', '老北京糖蒜', '桂花酸梅饮'] },
-    { id: 'dn-3', category: 'dinner', name: '云贵酸汤鱼锅', rating: 4.8, eta: 29, fee: 4, mealCat: 'Seafood', dishes: ['红酸汤乌鱼片', '香茅烤罗非鱼', '折耳根拌脆笋', '菠萝紫米饭', '玫瑰冰凉糕'] },
-    { id: 'dn-4', category: 'dinner', name: '江南小馆 · 本帮菜', rating: 4.9, eta: 30, fee: 5, mealCat: 'Pork', dishes: ['外婆红烧肉', '响油鳝丝', '蟹粉豆腐煲', '清炒虾仁', '桂花糖藕'] },
-    { id: 'dn-5', category: 'dinner', name: '椰子鸡原味炖锅', rating: 4.7, eta: 28, fee: 4, mealCat: 'Chicken', dishes: ['原味椰青鸡锅', '竹荪鲜鸡单人煲', '腊味煲仔饭', '手打马蹄丸', '鲜榨椰汁'] },
-    { id: 'sp-1', category: 'supper', name: '深夜碳水烤串铺', rating: 4.9, eta: 28, fee: 4, mealCat: 'Lamb', dishes: ['炭烤羊肉串 6 串', '蜜汁烤鸡翅', '蒜蓉烤生蚝 4 只', '锡纸酸辣金针菇', '烤面筋 3 串'] },
-    { id: 'sp-2', category: 'supper', name: '十三香小龙虾专门店', rating: 4.8, eta: 32, fee: 5, mealCat: 'Seafood', dishes: ['蒜蓉小龙虾', '麻辣小龙虾尾', '冰镇毛豆', '葱油拌面', '柠檬气泡水'] },
-    { id: 'sp-3', category: 'supper', name: '夜猫子炸鸡屋', rating: 4.8, eta: 24, fee: 3, mealCat: 'Chicken', dishes: ['脆皮整只炸鸡', '蜂蜜芥末无骨鸡块', '芝士年糕球', '黄金粗薯条', '冰可乐'] },
-    { id: 'sp-4', category: 'supper', name: '巷口麻辣烫砂锅', rating: 4.7, eta: 25, fee: 2, mealCat: 'Miscellaneous', dishes: ['牛骨浓汤麻辣烫', '麻酱干拌麻辣拌', '鲜鸭血宽粉', '炸响铃配肥牛', '冰红茶'] },
-    { id: 'sp-5', category: 'supper', name: '潮汕砂锅粥夜档', rating: 4.9, eta: 30, fee: 3, mealCat: 'Seafood', dishes: ['干贝鲜虾砂锅粥', '膏蟹海鲜粥', '普宁炸豆腐', '卤水鹅肉拼盘', '橄榄菜四季豆'] },
-    { id: 'mt-1', category: 'milktea', name: '云朵茶事局', rating: 4.9, eta: 18, fee: 0, mealCat: 'Dessert', dishes: ['白桃乌龙鲜奶茶', '黑糖波波厚乳', '芝士茉莉奶绿', '杨枝甘露', '芋泥麻薯波波'] },
-    { id: 'mt-2', category: 'milktea', name: '山野冷泡茶铺', rating: 4.8, eta: 20, fee: 2, mealCat: 'Dessert', dishes: ['鸭屎香手打柠檬茶', '桂花龙井轻乳茶', '青提冻冻茶', '多肉葡萄冰沙', '栀子绿茶冰萃'] },
-    { id: 'mt-3', category: 'milktea', name: '京都宇治抹茶社', rating: 4.9, eta: 22, fee: 3, mealCat: 'Dessert', dishes: ['浓醇宇治抹茶拿铁', '海盐芝士焙茶', '黑糖豆乳抹茶', '红豆白玉抹茶冰', '玄米鲜奶茶'] },
-    { id: 'mt-4', category: 'milktea', name: '鲜果茶水铺', rating: 4.7, eta: 19, fee: 1, mealCat: 'Dessert', dishes: ['满杯百香果双响炮', '西瓜椰椰冻', '超厚芒芒甘露', '草莓芝士奶盖', '金桔柠檬水'] },
-    { id: 'mt-5', category: 'milktea', name: '手炒黑糖牛乳社', rating: 4.8, eta: 20, fee: 2, mealCat: 'Dessert', dishes: ['招牌黑糖珍珠牛乳', '奥利奥奶盖可可', '焦糖布丁烤奶', '双拼芋圆奶茶', '厚芋泥鲜奶'] },
-    { id: 'ds-1', category: 'dessert', name: '糖霜兔子蛋糕房', rating: 4.9, eta: 25, fee: 4, mealCat: 'Dessert', dishes: ['草莓奶油切件', '海盐巴斯克芝士', '焦糖布丁', '法式千层酥', '开心果泡芙'] },
-    { id: 'ds-2', category: 'dessert', name: 'Gelato 意式冰淇淋', rating: 4.9, eta: 22, fee: 3, mealCat: 'Dessert', dishes: ['开心果海盐双球', '黑巧榛子意式雪糕', '白桃雪芭', '提拉米苏杯', '华夫脆筒'] },
-    { id: 'ds-3', category: 'dessert', name: '舒芙蕾松饼小屋', rating: 4.8, eta: 26, fee: 4, mealCat: 'Dessert', dishes: ['经典枫糖舒芙蕾', '草莓卡仕达松饼', '抹茶红豆舒芙蕾', '焦糖香蕉华夫', '香草冰拿铁'] },
-    { id: 'ds-4', category: 'dessert', name: '港式糖水铺', rating: 4.8, eta: 24, fee: 2, mealCat: 'Dessert', dishes: ['姜撞奶热碗', '芒果白雪黑糯米', '双皮奶红豆', '芝麻核桃糊', '椰汁芋头西米露'] },
-    { id: 'ds-5', category: 'dessert', name: '法式可丽露烘焙', rating: 4.7, eta: 25, fee: 3, mealCat: 'Dessert', dishes: ['香草朗姆可丽露', '柠檬蛋白霜塔', '树莓马卡龙礼盒', '榛子巧克力慕斯', '伯爵红茶玛德琳'] },
-    { id: 'jp-1', category: 'japanese', name: '月见拉面屋', rating: 4.9, eta: 27, fee: 4, mealCat: 'Seafood', dishes: ['豚骨叉烧拉面', '炙烤三文鱼丼', '炸猪排滑蛋饭', '日式煎饺 6 只', '玉子烧'] },
-    { id: 'jp-2', category: 'japanese', name: '筑地刺身手握馆', rating: 4.9, eta: 30, fee: 5, mealCat: 'Seafood', dishes: ['厚切三文鱼刺身', '炙烤鹅肝手握', '鳗鱼牛油果卷', '北极贝甜虾拼盘', '味增海鲜汤'] },
-    { id: 'jp-3', category: 'japanese', name: '咖喱与炸物食堂', rating: 4.8, eta: 24, fee: 3, mealCat: 'Chicken', dishes: ['黄金猪排咖喱饭', '唐扬炸鸡块', '滑蛋牛肉乌冬面', '章鱼小丸子', '可尔必思'] },
-    { id: 'jp-4', category: 'japanese', name: '寿喜烧一人食', rating: 4.8, eta: 28, fee: 4, mealCat: 'Beef', dishes: ['和牛寿喜烧单人锅', '照烧肥牛饭', '无菌蛋蘸料套组', '蟹籽土豆沙拉', '抹茶大福'] },
-    { id: 'jp-5', category: 'japanese', name: '炭火烧鸟小酒馆', rating: 4.7, eta: 29, fee: 4, mealCat: 'Chicken', dishes: ['京葱鸡腿肉串', '明太子鸡翅', '盐烤青花鱼', '烤饭团茶泡饭', '梅子苏打'] },
-    { id: 'kr-1', category: 'korean', name: '首尔路口小食堂', rating: 4.8, eta: 26, fee: 3, mealCat: 'Pork', dishes: ['泡菜五花肉锅', '芝士火鸡面', '甜辣脆皮炸鸡', '金枪鱼海苔拌饭', '芝士玉米粒'] },
-    { id: 'kr-2', category: 'korean', name: '釜山部队火锅', rating: 4.9, eta: 29, fee: 4, mealCat: 'Beef', dishes: ['经典芝士部队锅', '肥牛辣白菜汤饭', '韩式大酱汤套餐', '泡菜海鲜饼', '米酒气泡饮'] },
-    { id: 'kr-3', category: 'korean', name: '梨泰院烤肉拌饭', rating: 4.8, eta: 25, fee: 3, mealCat: 'Beef', dishes: ['石锅黑椒牛肉拌饭', '炭烤猪五花盖饭', '蜂蜜蒜香炸鸡', '辣炒年糕鱼饼', '冷面'] },
-    { id: 'kr-4', category: 'korean', name: '明洞紫菜包饭屋', rating: 4.7, eta: 22, fee: 2, mealCat: 'Miscellaneous', dishes: ['芝士猪排紫菜卷', '辛拉面加溏心蛋', '甜辣鱼饼串', '炸酱面', '水蜜桃汁'] },
-    { id: 'kr-5', category: 'korean', name: '弘大参鸡汤专门店', rating: 4.9, eta: 30, fee: 4, mealCat: 'Chicken', dishes: ['原味人参童子鸡汤', '黑蒜养生鸡煲', '韩式烤鸡爪', '萝卜泡菜拼盘', '柚子蜂蜜茶'] },
-    { id: 'ws-1', category: 'western', name: '小巷牛排馆 · Bistro', rating: 4.9, eta: 28, fee: 0, mealCat: 'Beef', dishes: ['炭烤澳洲西冷牛排', '黑松露菌菇意面', '慢炖红酒牛腩', '法式洋葱浓汤', '烤蒜香黄油法棍'] },
-    { id: 'ws-2', category: 'western', name: '圣马可手工意面屋', rating: 4.8, eta: 24, fee: 4, mealCat: 'Pasta', dishes: ['经典肉酱千层面', '培根蛋奶宽意面', '海鲜墨鱼汁意面', '玛格丽特窑烤披萨', '凯撒鸡胸沙拉'] },
-    { id: 'ws-3', category: 'western', name: '橡木桶汉堡实验室', rating: 4.8, eta: 22, fee: 3, mealCat: 'Beef', dishes: ['双层安格斯芝士堡', '焦糖洋葱和牛堡', '酥脆酪乳炸鸡堡', '黑松露帕玛森薯条', '奶油玉米浓汤'] },
-    { id: 'ws-4', category: 'western', name: '海岸线海鲜餐吧', rating: 4.9, eta: 30, fee: 5, mealCat: 'Seafood', dishes: ['黄油蒜香烤大虾', '英式炸鱼薯条', '白酒煮青口贝', '香烤海鲈鱼排', '龙虾浓汤配面包'] },
-    { id: 'ws-5', category: 'western', name: '日曜早午餐 · Brunch', rating: 4.7, eta: 20, fee: 0, mealCat: 'Breakfast', dishes: ['经典班尼迪克蛋', '牛油果水波蛋酸面包', '烟熏三文鱼贝果', '烤鸡肉凯撒能量碗', '番茄罗勒意面'] }
-  ];
-
-  const MEAL_CAT_MAP = {
-    breakfast: 'Breakfast', lunch: 'Beef', dinner: 'Seafood', supper: 'Lamb',
-    milktea: 'Dessert', dessert: 'Dessert', japanese: 'Seafood', korean: 'Pork', western: 'Pasta'
-  };
-
-  const RIDERS = ['陈师傅', '林师傅', '周师傅', '许师傅', '赵师傅'];
-  const REVIEW_TAGS = ['味道出众', '包装严实', '分量充足', '配送迅速', '温度适宜', '甜度适中'];
-
-  let mealPhotoCache = readJSON(K_PHOTOS, {});
-  let ambientUrls = readJSON(K_AMBIENT, []);
-  const customCoverMem = Object.create(null);
-  const avatarCache = Object.create(null);
-  const pendingMealFetch = Object.create(null);
-  let pendingAmbient = null;
-  let assetsLoaded = false;
-
-  function readJSON(key, fb) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fb;
-    } catch (e) {
-      return fb;
-    }
-  }
-
-  function writeJSON(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function uid(prefix) {
-    return (prefix || 'tk') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-  }
-
-  function todayStr() {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  function esc(str) {
-    return String(str == null ? '' : str).replace(/[&<>"']/g, ch => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[ch]));
-  }
-
-  function getCatName(catId) {
-    const f = CATEGORIES.find(c => c.id === catId);
-    return f ? f.name : '美食';
-  }
-
-  function getTimeSlot() {
-    const h = new Date().getHours();
-    if (h >= 5 && h < 10) return { label: '早安时段 · 精选早餐', cats: ['breakfast', 'milktea'] };
-    if (h >= 10 && h < 14) return { label: '午间食光 · 热食简餐', cats: ['lunch', 'japanese', 'western'] };
-    if (h >= 14 && h < 17) return { label: '午后茶歇 · 奶茶甜点', cats: ['milktea', 'dessert'] };
-    if (h >= 17 && h < 21) return { label: '晚间烟火 · 暖心正餐', cats: ['dinner', 'korean', 'western'] };
-    return { label: '深夜食堂 · 温暖夜宵', cats: ['supper', 'milktea', 'korean'] };
-  }
-
-  /* 规格模板（支持加料真实加价） */
-  function getSpecGroups(catId) {
-    if (catId === 'milktea') {
-      return [
-        { key: 'ice', label: '冰度', multi: false, options: [{ name: '标准冰', add: 0 }, { name: '少冰', add: 0 }, { name: '去冰', add: 0 }, { name: '热饮', add: 0 }] },
-        { key: 'sugar', label: '甜度', multi: false, options: [{ name: '七分糖', add: 0 }, { name: '五分糖', add: 0 }, { name: '三分糖', add: 0 }, { name: '不另外加糖', add: 0 }] },
-        { key: 'addon', label: '加料（可多选）', multi: true, options: [{ name: '黑糖珍珠', add: 2 }, { name: '厚芋泥', add: 3 }, { name: '芝士奶盖', add: 4 }, { name: '脆波波', add: 2 }] }
-      ];
-    }
-    if (catId === 'dessert') {
-      return [
-        { key: 'sugar', label: '甜度', multi: false, options: [{ name: '标准甜度', add: 0 }, { name: '微甜减糖', add: 0 }] },
-        { key: 'addon', label: '加料（可多选）', multi: true, options: [{ name: '动物奶油加量', add: 3 }, { name: '新鲜草莓粒', add: 5 }, { name: '保温冰袋', add: 1 }] }
-      ];
-    }
-    return [
-      { key: 'spicy', label: '口味', multi: false, options: [{ name: '原味不辣', add: 0 }, { name: '微辣', add: 0 }, { name: '中辣', add: 0 }, { name: '特辣', add: 0 }] },
-      { key: 'size', label: '分量', multi: false, options: [{ name: '标准份', add: 0 }, { name: '大份加量', add: 5 }] },
-      { key: 'addon', label: '加料（可多选）', multi: true, options: [{ name: '溏心蛋', add: 3 }, { name: '加肉一份', add: 6 }, { name: '配米饭/主食', add: 3 }] }
+    const CATEGORIES = [
+        { id: 'all', name: '全部', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' },
+        { id: 'breakfast', name: '早餐', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>' },
+        { id: 'lunch', name: '午餐', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M4 12a8 8 0 0 0 16 0"/><path d="M9 20h6"/></svg>' },
+        { id: 'dinner', name: '晚餐', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>' },
+        { id: 'supper', name: '夜宵', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 3 4 4.5 4 8a4 4 0 1 1-8 0c0-2 1.5-3.5 2-5 .5 1.5 1.5 2 2 2 0-2 0-3.5 0-5z"/></svg>' },
+        { id: 'milktea', name: '奶茶', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10l-1 13H8L7 8z"/><path d="M5 8h14"/><path d="M12 8l2-5"/></svg>' },
+        { id: 'dessert', name: '甜点', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13h12a2 2 0 0 1 2 2v5H4v-5a2 2 0 0 1 2-2z"/><path d="M8 13v-2a4 4 0 0 1 8 0v2"/><circle cx="12" cy="5" r="1.5"/></svg>' },
+        { id: 'japanese', name: '日料', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="5.5"/><circle cx="12" cy="12" r="2"/></svg>' },
+        { id: 'korean', name: '韩料', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16a8 8 0 0 1-16 0Z"/><path d="M8 19h8"/><path d="M6 7h12"/></svg>' },
+        { id: 'western', name: '西餐', icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7a2 2 0 0 0 2 2v9"/><path d="M9 3v7a2 2 0 0 1-2 2"/><path d="M7 3v4"/><path d="M16 3v18"/><path d="M16 3c2.5 0 3.5 2 3.5 5s-1 5-3.5 5"/></svg>' }
     ];
-  }
 
-  function getStorePromos(seed) {
-    const base = seed % 3;
-    if (base === 0) return [{ min: 25, off: 3 }, { min: 45, off: 7 }, { min: 70, off: 12 }];
-    if (base === 1) return [{ min: 30, off: 5 }, { min: 55, off: 9 }, { min: 80, off: 14 }];
-    return [{ min: 20, off: 2 }, { min: 40, off: 6 }, { min: 65, off: 11 }];
-  }
+    const BANNER_GRADIENTS = {
+        breakfast: 'linear-gradient(135deg,#FFF5E6,#FDE4C8)',
+        lunch: 'linear-gradient(135deg,#FDF3E7,#F6DEC4)',
+        dinner: 'linear-gradient(135deg,#F9EFEA,#EED9CE)',
+        supper: 'linear-gradient(135deg,#F4ECE6,#E5D4C6)',
+        milktea: 'linear-gradient(135deg,#FDF2E9,#F2DCCB)',
+        dessert: 'linear-gradient(135deg,#FFF0F3,#FBDCE4)',
+        japanese: 'linear-gradient(135deg,#F1F6F2,#DCEAE0)',
+        korean: 'linear-gradient(135deg,#FFF1EB,#FAD9CC)',
+        western: 'linear-gradient(135deg,#F7F2EA,#E9DEC9)'
+    };
 
-  function calcPromo(promos, subtotal) {
-    const list = Array.isArray(promos) ? promos : [];
-    let best = null;
-    let next = null;
-    for (let i = 0; i < list.length; i++) {
-      if (subtotal >= list[i].min) best = list[i];
-      else if (!next) next = list[i];
+    const REVIEW_TAGS = ['口味很赞', '分量充足', '包装精致', '配送准时', '食材新鲜', '还会再点'];
+
+    /* ================= 日系奶油手绘插画库 ================= */
+    const INK = '#4A3B32';
+    const ART_THEMES = {
+        croissant: {
+            bg1: '#FFF8EE', bg2: '#FDE8CC', blob: '#FFFDF8',
+            body: `
+                <ellipse cx="80" cy="118" rx="46" ry="10" fill="#E6C9A8" opacity=".45"/>
+                <path d="M36 96 C38 72, 62 56, 82 58 C104 60, 122 76, 124 96 C125 106, 114 112, 102 108 C94 105, 92 98, 80 98 C68 98, 66 105, 58 108 C46 112, 35 106, 36 96 Z" fill="#F2B872" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M58 63 C55 77, 56 91, 61 103 M81 58 C78 73, 78 86, 80 98 M103 65 C104 78, 102 92, 97 104" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M52 75 C60 69, 70 66, 78 66" fill="none" stroke="#FFF4DF" stroke-width="3.2" stroke-linecap="round"/>
+                <g transform="translate(88,24) scale(.62)">
+                    <path d="M22 36 h44 v26 a18 18 0 0 1 -18 18 h-8 a18 18 0 0 1 -18 -18 z" fill="#FFFFFF" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M66 44 h8 a9 9 0 0 1 0 18 h-8" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+                    <ellipse cx="44" cy="36" rx="22" ry="6" fill="#C98A5B" stroke="${INK}" stroke-width="3.6"/>
+                    <path d="M35 18 c-2 -7 4 -10 2 -16 M48 16 c-2 -7 4 -10 2 -16" fill="none" stroke="#C59B78" stroke-width="3.2" stroke-linecap="round"/>
+                </g>`
+        },
+        toast: {
+            bg1: '#FFF9EC', bg2: '#FAE7C6', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#E3C7A1" opacity=".45"/>
+                <path d="M40 62 C36 46, 52 38, 80 38 C108 38, 124 46, 120 62 L117 112 C117 118, 112 121, 106 121 L54 121 C48 121, 43 118, 43 112 Z" fill="#E4A86B" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M47 64 C44 52, 56 46, 80 46 C104 46, 116 52, 113 64 L110 112 L50 112 Z" fill="#FFF3DC"/>
+                <path d="M54 84 C52 72, 66 64, 80 68 C94 64, 108 74, 104 88 C106 100, 92 108, 78 104 C62 107, 50 97, 54 84 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
+                <circle cx="80" cy="85" r="12" fill="#FFB830" stroke="${INK}" stroke-width="2.6"/>
+                <circle cx="76" cy="81" r="3" fill="#FFF5D6"/>
+                <circle cx="103" cy="63" r="5" fill="#77B872" stroke="${INK}" stroke-width="2.2"/>`
+        },
+        boba: {
+            bg1: '#FDF5EC', bg2: '#F3DFCD', blob: '#FFFDFB',
+            body: `
+                <ellipse cx="80" cy="130" rx="34" ry="8" fill="#D4B59A" opacity=".45"/>
+                <path d="M77 20 L86 20 L82 118 L73 118 Z" fill="#F29B7B" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/>
+                <path d="M50 52 L110 52 L101 122 C100 127, 96 129, 91 129 L69 129 C64 129, 60 127, 59 122 Z" fill="#E8C29E" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M52 52 L108 52 L106 69 C96 75, 86 66, 78 72 C68 78, 60 67, 53 71 Z" fill="#FFFDF9"/>
+                <path d="M46 52 C46 38, 114 38, 114 52 Z" fill="#FFFFFF" fill-opacity=".72" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="67" cy="116" r="4.5" fill="${INK}"/><circle cx="79" cy="119" r="4.5" fill="${INK}"/><circle cx="91" cy="115" r="4.5" fill="${INK}"/><circle cx="74" cy="107" r="4" fill="${INK}"/><circle cx="87" cy="105" r="4" fill="${INK}"/>
+                <path d="M60 76 L64 106" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>`
+        },
+        fruitTea: {
+            bg1: '#FFF5EC', bg2: '#FDE0D2', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="130" rx="34" ry="8" fill="#E0B7A5" opacity=".45"/>
+                <path d="M84 22 L92 24 L80 116 L72 114 Z" fill="#8CC48A" stroke="${INK}" stroke-width="2.6"/>
+                <path d="M50 52 L110 52 L101 122 C100 127, 96 129, 91 129 L69 129 C64 129, 60 127, 59 122 Z" fill="#FFD199" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M52 52 L108 52 L106 67 C96 71, 86 63, 76 68 C67 72, 58 64, 53 67 Z" fill="#FFFDF9"/>
+                <circle cx="72" cy="94" r="12" fill="#FF8E53" stroke="${INK}" stroke-width="2.4"/>
+                <circle cx="72" cy="94" r="7" fill="#FFD8A8"/>
+                <circle cx="92" cy="106" r="8" fill="#F26B7A" stroke="${INK}" stroke-width="2.4"/>
+                <rect x="84" y="74" width="12" height="12" rx="3" transform="rotate(14 90 80)" fill="#FFFFFF" fill-opacity=".75" stroke="${INK}" stroke-width="2"/>
+                <path d="M46 52 L114 52" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>`
+        },
+        cake: {
+            bg1: '#FFF3F6', bg2: '#FCE0E8', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="48" ry="11" fill="#E8C5CF" opacity=".5"/>
+                <ellipse cx="80" cy="116" rx="45" ry="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
+                <path d="M44 74 L112 64 L112 108 L44 108 Z" fill="#FFF5DF" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M44 88 L112 84 L112 94 L44 97 Z" fill="#F9B4C4"/>
+                <path d="M42 74 C52 56, 74 52, 114 64 L112 72 C102 79, 92 70, 82 77 C72 82, 60 72, 44 79 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+                <path d="M74 56 C70 42, 82 32, 92 42 C98 48, 92 60, 82 60 C77 60, 75 58, 74 56 Z" fill="#F25C6E" stroke="${INK}" stroke-width="2.8"/>
+                <path d="M80 39 L86 35 L88 41" fill="none" stroke="#6EB46C" stroke-width="2.6" stroke-linecap="round"/>`
+        },
+        pancake: {
+            bg1: '#FFF8EC', bg2: '#F9E4C4', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="48" ry="10" fill="#DFC3A0" opacity=".48"/>
+                <ellipse cx="80" cy="114" rx="44" ry="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
+                <ellipse cx="80" cy="100" rx="34" ry="13" fill="#F3BA78" stroke="${INK}" stroke-width="3"/>
+                <ellipse cx="80" cy="84" rx="32" ry="12" fill="#F7C78B" stroke="${INK}" stroke-width="3"/>
+                <ellipse cx="80" cy="69" rx="29" ry="11" fill="#FBD6A2" stroke="${INK}" stroke-width="3"/>
+                <path d="M62 67 C68 62, 92 62, 98 67 C94 74, 93 84, 88 84 C83 84, 82 75, 76 76 C70 77, 68 85, 64 81 Z" fill="#D57A3D" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+                <rect x="72" y="54" width="16" height="10" rx="3" fill="#FFE787" stroke="${INK}" stroke-width="2.4"/>`
+        },
+        sushi: {
+            bg1: '#F3F8F4', bg2: '#DCEBE0', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="120" rx="48" ry="9" fill="#BBD0C1" opacity=".45"/>
+                <rect x="34" y="96" width="92" height="16" rx="5" fill="#D9B084" stroke="${INK}" stroke-width="3"/>
+                <rect x="44" y="112" width="12" height="7" rx="2" fill="#C49669" stroke="${INK}" stroke-width="2.6"/>
+                <rect x="104" y="112" width="12" height="7" rx="2" fill="#C49669" stroke="${INK}" stroke-width="2.6"/>
+                <rect x="42" y="74" width="34" height="22" rx="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
+                <path d="M39 78 C43 60, 74 60, 79 78 C72 82, 46 82, 39 78 Z" fill="#FF8C6B" stroke="${INK}" stroke-width="2.8"/>
+                <path d="M49 69 L55 77 M59 67 L65 77 M69 69 L73 75" stroke="#FFD7C7" stroke-width="2.2" stroke-linecap="round"/>
+                <rect x="84" y="74" width="34" height="22" rx="9" fill="#FFFFFF" stroke="${INK}" stroke-width="2.8"/>
+                <rect x="82" y="65" width="38" height="15" rx="6" fill="#FFD966" stroke="${INK}" stroke-width="2.8"/>
+                <rect x="97" y="64" width="8" height="32" rx="2" fill="#3D4A42" stroke="${INK}" stroke-width="2.2"/>`
+        },
+        ramen: {
+            bg1: '#FBF5EC', bg2: '#F2E0C9', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="124" rx="40" ry="8" fill="#D8BEA0" opacity=".45"/>
+                <path d="M36 74 L124 74 C122 106, 106 118, 80 118 C54 118, 38 106, 36 74 Z" fill="#F2EDE6" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M58 117 L102 117 L98 124 L62 124 Z" fill="#E3D7C8" stroke="${INK}" stroke-width="2.6"/>
+                <ellipse cx="80" cy="74" rx="44" ry="12" fill="#F4C782" stroke="${INK}" stroke-width="3"/>
+                <path d="M52 74 C60 69, 68 78, 76 73 C84 68, 94 78, 104 73" fill="none" stroke="#FFF4D4" stroke-width="3.2" stroke-linecap="round"/>
+                <circle cx="62" cy="69" r="11" fill="#FFFFFF" stroke="${INK}" stroke-width="2.6"/>
+                <circle cx="62" cy="69" r="5" fill="#FFB238"/>
+                <circle cx="96" cy="68" r="10" fill="#FFF8F0" stroke="${INK}" stroke-width="2.6"/>
+                <path d="M92 68 c2 -4 7 -3 6 1 c-1 3 -5 3 -6 0" fill="none" stroke="#F08A9B" stroke-width="2.4" stroke-linecap="round"/>
+                <line x1="76" y1="44" x2="122" y2="34" stroke="#8C5D3C" stroke-width="3.2" stroke-linecap="round"/>
+                <line x1="78" y1="50" x2="124" y2="44" stroke="#8C5D3C" stroke-width="3.2" stroke-linecap="round"/>`
+        },
+        tteok: {
+            bg1: '#FFF3EE', bg2: '#FAD8CC', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#E2B9AA" opacity=".48"/>
+                <path d="M38 74 L122 74 C120 105, 105 117, 80 117 C55 117, 40 105, 38 74 Z" fill="#4E4A4A" stroke="${INK}" stroke-width="3.2"/>
+                <path d="M29 74 H40 M120 74 H131" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/>
+                <ellipse cx="80" cy="74" rx="42" ry="11" fill="#EC6B56" stroke="${INK}" stroke-width="3"/>
+                <rect x="52" y="65" width="18" height="8" rx="4" transform="rotate(-14 61 69)" fill="#FFF5E6" stroke="${INK}" stroke-width="2.4"/>
+                <rect x="74" y="67" width="19" height="8" rx="4" transform="rotate(12 83 71)" fill="#FFF5E6" stroke="${INK}" stroke-width="2.4"/>
+                <rect x="92" y="64" width="17" height="8" rx="4" transform="rotate(-8 100 68)" fill="#FFE082" stroke="${INK}" stroke-width="2.4"/>
+                <path d="M64 46 c-2 -6 4 -9 2 -14 M82 44 c-2 -6 4 -9 2 -14 M98 47 c-2 -6 4 -9 2 -14" fill="none" stroke="#E5988B" stroke-width="2.8" stroke-linecap="round"/>`
+        },
+        chicken: {
+            bg1: '#FFF7EC', bg2: '#FBE1BE', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="42" ry="9" fill="#DFBE97" opacity=".48"/>
+                <path d="M46 72 L114 72 L106 118 L54 118 Z" fill="#FFFDF9" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M51 90 L109 90 M53 102 L107 102" stroke="#F08B6E" stroke-width="4"/>
+                <path d="M52 72 C46 56, 62 46, 74 56 C80 44, 98 46, 102 58 C114 58, 114 72, 104 74 Z" fill="#E89A48" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+                <circle cx="66" cy="62" r="3" fill="#FFF1CF"/><circle cx="86" cy="58" r="3.5" fill="#FFF1CF"/><circle cx="99" cy="65" r="2.8" fill="#FFF1CF"/>`
+        },
+        steak: {
+            bg1: '#F9F3EC', bg2: '#EADBC8', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="116" rx="50" ry="16" fill="#FFFFFF" stroke="${INK}" stroke-width="3"/>
+                <path d="M46 82 C44 64, 68 56, 92 60 C112 63, 120 78, 112 94 C104 106, 74 108, 56 102 C46 98, 46 90, 46 82 Z" fill="#A85D43" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <path d="M58 70 L78 96 M74 66 L96 94 M90 66 L106 86" stroke="#6E3928" stroke-width="3" stroke-linecap="round"/>
+                <path d="M72 78 C78 72, 88 74, 92 78" fill="none" stroke="#7EB874" stroke-width="3.4" stroke-linecap="round"/>
+                <circle cx="54" cy="99" r="6" fill="#F05D5E" stroke="${INK}" stroke-width="2.4"/>
+                <circle cx="65" cy="104" r="5.5" fill="#F6C85F" stroke="${INK}" stroke-width="2.4"/>`
+        },
+        pasta: {
+            bg1: '#FFF6ED', bg2: '#FBE0C8', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="114" rx="48" ry="15" fill="#FFFFFF" stroke="${INK}" stroke-width="3"/>
+                <path d="M44 96 C46 68, 66 58, 82 60 C102 62, 114 74, 116 96 C102 106, 58 106, 44 96 Z" fill="#F8D27A" stroke="${INK}" stroke-width="3"/>
+                <path d="M52 84 C64 74, 94 74, 108 86 M56 93 C70 84, 90 84, 104 94" fill="none" stroke="#D9A441" stroke-width="2.8" stroke-linecap="round"/>
+                <path d="M62 76 C68 62, 92 62, 98 76 C92 84, 68 84, 62 76 Z" fill="#E65C4F" stroke="${INK}" stroke-width="2.6"/>
+                <path d="M78 60 C72 52, 80 46, 84 54 C88 48, 95 53, 88 61 Z" fill="#6BB56B" stroke="${INK}" stroke-width="2.2"/>`
+        },
+        burger: {
+            bg1: '#FFF8EC', bg2: '#FCE4C0', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="122" rx="44" ry="9" fill="#DFBE97" opacity=".48"/>
+                <path d="M44 102 L116 102 C116 112, 108 117, 98 117 L62 117 C52 117, 44 112, 44 102 Z" fill="#EBB06A" stroke="${INK}" stroke-width="3"/>
+                <rect x="42" y="90" width="76" height="13" rx="6" fill="#8C4E38" stroke="${INK}" stroke-width="3"/>
+                <path d="M43 90 L117 90 L104 98 L90 90 L76 99 L62 90 Z" fill="#FFD35C" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M42 82 C48 76, 56 86, 64 80 C72 74, 80 86, 88 80 C96 74, 106 86, 118 82" fill="none" stroke="#76BA6B" stroke-width="5.5" stroke-linecap="round"/>
+                <path d="M44 80 C44 54, 116 54, 116 80 Z" fill="#F0B56E" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+                <circle cx="66" cy="65" r="2.2" fill="#FFF7DF"/><circle cx="80" cy="61" r="2.2" fill="#FFF7DF"/><circle cx="94" cy="66" r="2.2" fill="#FFF7DF"/>`
+        },
+        ricebowl: {
+            bg1: '#FDF6EC', bg2: '#F4E0C8', blob: '#FFFFFF',
+            body: `
+                <ellipse cx="80" cy="123" rx="40" ry="8" fill="#D5BC9F" opacity=".48"/>
+                <path d="M38 78 L122 78 C120 107, 104 118, 80 118 C56 118, 40 107, 38 78 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="3.2"/>
+                <path d="M46 92 C64 98, 96 98, 114 92" fill="none" stroke="#8FB6D9" stroke-width="3" stroke-linecap="round"/>
+                <path d="M44 78 C46 56, 114 56, 116 78 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="3"/>
+                <path d="M52 76 C56 62, 82 60, 92 76 Z" fill="#C9794A" stroke="${INK}" stroke-width="2.6"/>
+                <circle cx="96" cy="68" r="9" fill="#FFE066" stroke="${INK}" stroke-width="2.4"/>
+                <circle cx="72" cy="66" r="3" fill="#6BB56B"/><circle cx="82" cy="64" r="2.8" fill="#6BB56B"/>`
+        },
+        skewer: {
+            bg1: '#F7EFEA', bg2: '#EBD9CE', blob: '#FFFDFB',
+            body: `
+                <ellipse cx="80" cy="124" rx="44" ry="8" fill="#CBB4A5" opacity=".48"/>
+                <line x1="42" y1="112" x2="108" y2="46" stroke="#A67A53" stroke-width="3.4" stroke-linecap="round"/>
+                <line x1="56" y1="118" x2="120" y2="56" stroke="#A67A53" stroke-width="3.4" stroke-linecap="round"/>
+                <rect x="64" y="64" width="16" height="16" rx="5" transform="rotate(-45 72 72)" fill="#D97448" stroke="${INK}" stroke-width="2.8"/>
+                <rect x="82" y="46" width="16" height="16" rx="5" transform="rotate(-45 90 54)" fill="#E89A54" stroke="${INK}" stroke-width="2.8"/>
+                <rect x="78" y="76" width="16" height="16" rx="5" transform="rotate(-45 86 84)" fill="#C95E42" stroke="${INK}" stroke-width="2.8"/>
+                <rect x="96" y="58" width="16" height="16" rx="5" transform="rotate(-45 104 66)" fill="#F2B863" stroke="${INK}" stroke-width="2.8"/>
+                <circle cx="56" cy="54" r="3" fill="#F2B863"/><circle cx="114" cy="96" r="3" fill="#E89A54"/>`
+        }
+    };
+
+    const artCache = {};
+    function makeArt(key, wide) {
+        const ck = `${key}_${wide ? 'w' : 's'}`;
+        if (artCache[ck]) return artCache[ck];
+        const t = ART_THEMES[key] || ART_THEMES.ricebowl;
+        const w = wide ? 360 : 160;
+        const h = wide ? 170 : 160;
+        const inner = wide
+            ? `<circle cx="252" cy="86" r="68" fill="${t.blob}" opacity=".68"/>
+               <circle cx="96" cy="138" r="46" fill="${t.blob}" opacity=".42"/>
+               <circle cx="164" cy="40" r="4.5" fill="#FFFFFF" opacity=".85"/>
+               <circle cx="324" cy="44" r="3.5" fill="#FFFFFF" opacity=".85"/>
+               <g transform="translate(172,6)">${t.body}</g>`
+            : `<circle cx="80" cy="82" r="58" fill="${t.blob}" opacity=".68"/>
+               <circle cx="28" cy="30" r="3.5" fill="#FFFFFF" opacity=".85"/>
+               <circle cx="132" cy="36" r="3" fill="#FFFFFF" opacity=".85"/>
+               ${t.body}`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">
+            <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${t.bg1}"/><stop offset="100%" stop-color="${t.bg2}"/></linearGradient></defs>
+            <rect width="${w}" height="${h}" fill="url(#g)"/>${inner}</svg>`;
+        const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/\s+/g, ' ').trim());
+        artCache[ck] = uri;
+        return uri;
     }
-    return {
-      off: best ? best.off : 0,
-      hit: best,
-      next: next,
-      gap: next ? Math.max(0, next.min - subtotal) : 0
-    };
-  }
 
-  /* 每日神券 */
-  function getCouponsState() {
-    const today = todayStr();
-    const saved = readJSON(K_COUPONS, null);
-    if (saved && saved.date === today && Array.isArray(saved.list)) return saved;
-    return { date: today, claimed: false, list: [] };
-  }
-
-  function claimDailyCoupons() {
-    const cur = getCouponsState();
-    if (cur.claimed) return { ok: false, list: cur.list };
-    const next = {
-      date: todayStr(),
-      claimed: true,
-      list: [
-        { id: 'cp_20_4', title: '小团满减神券', min: 20, off: 4, type: 'discount', used: false },
-        { id: 'cp_40_9', title: '大额满减神券', min: 40, off: 9, type: 'discount', used: false },
-        { id: 'cp_free', title: '免配送费券', min: 0, off: 0, type: 'freeFee', used: false }
-      ]
-    };
-    writeJSON(K_COUPONS, next);
-    return { ok: true, list: next.list };
-  }
-
-  function consumeCoupon(couponId) {
-    if (!couponId) return;
-    const cur = getCouponsState();
-    cur.list = cur.list.map(c => (c.id === couponId ? Object.assign({}, c, { used: true }) : c));
-    writeJSON(K_COUPONS, cur);
-  }
-
-  /* 收藏与地址簿（新列表默认空数组） */
-  function getFavorites() {
-    const arr = readJSON(K_FAVS, []);
-    return Array.isArray(arr) ? arr : [];
-  }
-
-  function toggleFavorite(storeId) {
-    const favs = getFavorites();
-    const idx = favs.indexOf(storeId);
-    if (idx >= 0) favs.splice(idx, 1);
-    else favs.unshift(storeId);
-    writeJSON(K_FAVS, favs);
-    return idx < 0;
-  }
-
-  function getAddresses() {
-    const arr = readJSON(K_ADDRS, []);
-    return Array.isArray(arr) ? arr : [];
-  }
-
-  function saveAddress(addr) {
-    const list = getAddresses();
-    const item = {
-      id: addr.id || uid('addr'),
-      tag: String(addr.tag || '家').trim(),
-      detail: String(addr.detail || '').trim(),
-      contact: String(addr.contact || '').trim(),
-      phone: String(addr.phone || '').trim(),
-      isDefault: !!addr.isDefault || list.length === 0
-    };
-    if (!item.detail) return null;
-    if (item.isDefault) list.forEach(a => { a.isDefault = false; });
-    const idx = list.findIndex(a => a.id === item.id);
-    if (idx >= 0) list[idx] = item;
-    else list.unshift(item);
-    writeJSON(K_ADDRS, list);
-    return item;
-  }
-
-  function deleteAddress(id) {
-    const list = getAddresses().filter(a => a.id !== id);
-    if (list.length && !list.some(a => a.isDefault)) list[0].isDefault = true;
-    writeJSON(K_ADDRS, list);
-  }
-
-  function setDefaultAddress(id) {
-    const list = getAddresses().map(a => Object.assign({}, a, { isDefault: a.id === id }));
-    writeJSON(K_ADDRS, list);
-  }
-
-  /* 自建店铺与自建菜品 */
-  function getCustomStores() {
-    const arr = readJSON(K_CUSTOM_STORES, []);
-    return Array.isArray(arr) ? arr : [];
-  }
-
-  function saveCustomStore(payload) {
-    const list = getCustomStores();
-    const cat = CATEGORIES.some(c => c.id === payload.category && c.id !== 'all') ? payload.category : 'lunch';
-    const dishes = Array.isArray(payload.dishes) && payload.dishes.length
-      ? payload.dishes
-      : [{ name: '招牌推荐', price: 22, desc: '门店招牌 · 现点现做' }];
-    const item = {
-      id: payload.id || uid('cs'),
-      isCustom: true,
-      category: cat,
-      name: String(payload.name || '').trim(),
-      rating: Number(payload.rating) || 4.9,
-      eta: Math.max(10, Math.min(90, Number(payload.eta) || 25)),
-      fee: Math.max(0, Number(payload.fee) || 0),
-      mealCat: MEAL_CAT_MAP[cat] || 'Beef',
-      customDishes: dishes
-    };
-    if (!item.name) return null;
-    const idx = list.findIndex(s => s.id === item.id);
-    if (idx >= 0) list[idx] = item;
-    else list.unshift(item);
-    writeJSON(K_CUSTOM_STORES, list);
-    return item;
-  }
-
-  function deleteCustomStore(id) {
-    writeJSON(K_CUSTOM_STORES, getCustomStores().filter(s => s.id !== id));
-    const map = readJSON(K_CUSTOM_DISHES, {});
-    if (map[id]) {
-      delete map[id];
-      writeJSON(K_CUSTOM_DISHES, map);
-    }
-  }
-
-  function addDishToStore(storeId, dish) {
-    const name = String(dish && dish.name || '').trim();
-    const price = Math.max(1, Number(dish && dish.price) || 18);
-    if (!name) return null;
-    const entry = { id: uid('cd'), name, price, desc: String(dish.desc || '自定义菜品 · 新鲜现做').trim() };
-    const map = readJSON(K_CUSTOM_DISHES, {});
-    const arr = Array.isArray(map[storeId]) ? map[storeId] : [];
-    arr.unshift(entry);
-    map[storeId] = arr;
-    writeJSON(K_CUSTOM_DISHES, map);
-    return entry;
-  }
-
-  /* 封面压缩存 PhoneDB（兼容旧 localStorage 封面） */
-  function compressImageFile(file, maxW, quality) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = reject;
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => resolve(reader.result);
-        img.onload = () => {
-          const scale = Math.min(1, (maxW || 720) / Math.max(img.width, img.height, 1));
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const cv = document.createElement('canvas');
-          cv.width = w;
-          cv.height = h;
-          const ctx = cv.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          try {
-            resolve(cv.toDataURL('image/jpeg', quality || 0.78));
-          } catch (e) {
-            resolve(reader.result);
-          }
+    function pickArtKey(name, cat) {
+        const n = String(name || '');
+        if (/奶茶|波霸|珍珠|牛乳|乌龙|拿铁|黑糖|芝士奶盖/.test(n)) return 'boba';
+        if (/果茶|柠檬|杨枝甘露|草莓|葡萄|芒|百香果|西柚|气泡/.test(n)) return 'fruitTea';
+        if (/可颂|牛角|咖啡|美式|拿铁|贝果|法棍|碱水/.test(n)) return 'croissant';
+        if (/吐司|三明治|煎蛋|豆浆|油条|包子|粥|小笼|蛋饼/.test(n)) return 'toast';
+        if (/蛋糕|慕斯|巴斯克|提拉米苏|泡芙|千层|塔|布蕾/.test(n)) return 'cake';
+        if (/松饼|舒芙蕾|华夫|冰|雪冰|布丁|双皮奶|大福/.test(n)) return 'pancake';
+        if (/寿司|刺身|三文鱼|手卷|鳗鱼|海胆|鹅肝/.test(n)) return 'sushi';
+        if (/拉面|乌冬|米线|拌面|牛肉面|小面|汤面|螺蛳粉|河粉/.test(n)) return 'ramen';
+        if (/年糕|部队锅|豆腐汤|泡菜|石锅|参鸡汤/.test(n)) return 'tteok';
+        if (/炸鸡|鸡排|鸡翅|薯条|小酥肉|甜不辣|章鱼/.test(n)) return 'chicken';
+        if (/牛排|羊排|鹅肝|烤肉|猪肋排/.test(n)) return 'steak';
+        if (/意面|披萨|焗饭|千层面|沙拉/.test(n)) return 'pasta';
+        if (/汉堡|热狗|卷饼|塔可/.test(n)) return 'burger';
+        if (/烤串|烧烤|小龙虾|烤鱼|卤味|毛豆|烤冷面|炒粉/.test(n)) return 'skewer';
+        const fallback = {
+            breakfast: 'croissant', lunch: 'ricebowl', dinner: 'ricebowl',
+            supper: 'skewer', milktea: 'boba', dessert: 'cake',
+            japanese: 'sushi', korean: 'tteok', western: 'steak'
         };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function saveStoreCover(storeId, file) {
-    const dataUrl = await compressImageFile(file, 720, 0.78);
-    customCoverMem[storeId] = dataUrl;
-    if (window.PhoneDB && typeof window.PhoneDB.set === 'function') {
-      try {
-        await window.PhoneDB.set('takeout_cover_' + storeId, dataUrl);
-        return dataUrl;
-      } catch (e) {}
+        return fallback[cat] || 'ricebowl';
     }
-    const old = readJSON(K_COVERS_OLD, {});
-    old[storeId] = dataUrl;
-    writeJSON(K_COVERS_OLD, old);
-    return dataUrl;
-  }
 
-  async function hydrateCustomCovers(storeIds, onUpdate) {
-    if (!window.PhoneDB || typeof window.PhoneDB.get !== 'function') return;
-    let changed = false;
-    for (let i = 0; i < storeIds.length; i++) {
-      const id = storeIds[i];
-      if (customCoverMem[id]) continue;
-      try {
-        const val = await window.PhoneDB.get('takeout_cover_' + id);
-        if (typeof val === 'string' && val) {
-          customCoverMem[id] = val;
-          changed = true;
+    /* ================= 45 家内置店铺（9 分类 × 5 家） ================= */
+    const RAW_STORES = {
+        breakfast: [
+            ['晨光手作烘焙坊', '4.9', '22分钟', 0, [[25, 4], [45, 9]], [['黄油可颂', '法国发酵黄油酥脆起层', 16], ['海盐焦糖拿铁', '绵密奶泡配现磨豆香', 22], ['培根滑蛋贝果', '现烤杂粮贝果夹滑蛋', 24], ['草莓奶油三明治', '手打淡奶油配鲜草莓', 19], ['法式枫糖吐司', '外酥里嫩蛋奶香十足', 21]]],
+            ['阿婆现磨豆浆铺', '4.8', '18分钟', 1, [[20, 3], [35, 7]], [['现磨原味热豆浆', '非转基因黄豆每日现磨', 7], ['酥脆安心大油条', '现炸蓬松无矾好油', 6], ['鲜肉爆汁小笼包', '一笼八只汤汁鲜甜', 16], ['溏心蛋肉松饭团', '紫米软糯配脆油条碎', 14], ['皮蛋瘦肉绵密粥', '小火慢熬暖胃鲜香', 13]]],
+            ['暖阳元气早午餐', '4.9', '26分钟', 2, [[35, 6], [60, 12]], [['班尼迪克溏心蛋', '英式松饼配荷兰酱', 34], ['牛油果滑蛋吐司', '熟度刚好撒海盐黑椒', 29], ['烟熏三文鱼贝果', '奶油奶酪配酸豆风味', 36], ['燕麦拿铁', '丝滑燕麦奶配中烘浓缩', 24], ['蓝莓酸奶奇亚籽碗', '希腊酸奶配脆谷物', 26]]],
+            ['江南鲜肉包点局', '4.7', '20分钟', 0, [[20, 4], [38, 8]], [['蟹粉鲜肉汤包', '皮薄透亮鲜香浓郁', 24], ['黑松露香菇烧卖', '软糯糯米配黑松露香', 15], ['葱油拌面', '焦香小葱熬制经典老味', 16], ['红糖发糕', '松软清甜带红枣颗粒', 10], ['咸蛋黄肉松青团', '软糯艾草皮流沙咸蛋黄', 12]]],
+            ['街角蛋饼研究所', '4.8', '19分钟', 1, [[22, 4], [40, 8]], [['双蛋芝士培根手抓饼', '层层酥脆拉丝芝士', 16], ['里脊火腿杂粮煎饼', '现摊脆薄脆配秘制甜面酱', 15], ['黑椒嫩牛蛋堡', '现煎牛肉饼流心荷包蛋', 18], ['冰镇桂花乌龙豆乳', '清甜茶香解腻爽口', 11], ['流心麻薯华夫饼', '外脆内软拉丝麻薯', 15]]]
+        ],
+        lunch: [
+            ['禾丰现炒盖饭社', '4.9', '25分钟', 0, [[30, 5], [50, 10]], [['辣椒炒肉盖码饭', '鲜辣入味现点现炒', 28], ['滑蛋虾仁盖饭', '嫩滑鸡蛋配弹牙大虾仁', 32], ['黑椒杏鲍菇牛肉饭', '嫩滑牛肉粒黑椒浓香', 35], ['番茄牛腩烩饭', '慢炖牛腩酸甜开胃', 34], ['老坛酸菜鱼片饭', '无骨黑鱼片酸爽下饭', 33]]],
+            ['广记明炉煲仔饭', '4.8', '30分钟', 2, [[32, 5], [55, 11]], [['广式腊味双拼煲仔', '腊肠腊肉配金黄锅巴', 32], ['豉汁排骨煲仔饭', '豆豉蒜香排骨软烂脱骨', 34], ['窝蛋牛肉煲仔饭', '嫩滑牛肉拌流心窝蛋', 35], ['北菇滑鸡煲仔饭', '鲜嫩鸡腿肉配花菇香', 31], ['白灼时蔬配蚝油', '清爽解腻每日鲜菜', 14]]],
+            ['山城小面与抄手', '4.8', '22分钟', 1, [[25, 4], [45, 9]], [['招牌豌杂干拌面', '绵密豌豆配浓香肉酱', 22], ['红油鲜肉老麻抄手', '皮薄馅大麻香过瘾', 24], ['番茄肥牛米线', '浓郁鲜番茄汤配嫩肥牛', 28], ['酸辣红薯粉', '筋道爽滑配酥脆花生', 19], ['冰粉红糖糍粑', '解辣神器清甜爽口', 12]]],
+            ['轻食能量沙拉碗', '4.9', '24分钟', 0, [[35, 6], [60, 12]], [['炙烤鸡胸藜麦碗', '低脂高蛋白配焙煎芝麻酱', 32], ['照烧三文鱼波奇饭', '鲜嫩三文鱼配牛油果', 42], ['黑椒嫩牛荞麦面', '低卡荞麦配低温慢煮牛肉', 36], ['凯撒烤鸡沙拉', '脆培根帕玛森芝士碎', 29], ['羽衣甘蓝牛油果昔', '清爽顺滑每日鲜打', 22]]],
+            ['金汤肥牛酸菜鱼', '4.8', '28分钟', 2, [[38, 6], [68, 13]], [['金汤酸菜嫩鱼饭', '酸爽金汤无刺黑鱼片', 38], ['藤椒肥牛米饭套餐', '鲜麻藤椒香气扑鼻', 36], ['毛血旺一人食小锅', '鸭血毛肚午餐肉超满足', 42], ['红糖爆浆糍粑', '外酥里糯配黄豆粉', 14], ['鲜榨冰爽金桔柠檬', '解辣解腻清爽一夏', 12]]]
+        ],
+        dinner: [
+            ['江南私房小厨', '4.9', '32分钟', 2, [[45, 7], [80, 15]], [['外婆红烧肉配米饭', '肥而不腻入口即化', 46], ['清炒河虾仁', '鲜甜弹牙配镇江香醋', 52], ['松鼠桂鱼单人份', '外酥里嫩酸甜茄汁', 58], ['蟹粉嫩豆腐煲', '金黄蟹粉拌饭一绝', 42], ['酒酿圆子小甜汤', '桂花清香软糯微甜', 16]]],
+            ['川味沸腾江湖菜', '4.8', '30分钟', 1, [[40, 6], [75, 14]], [['水煮嫩牛肉', '麻辣鲜香大片嫩牛肉', 48], ['宫保鸡丁配米饭', '荔枝口酸甜微辣经典菜', 34], ['蒜蓉粉丝开背虾', '蒜香浓郁粉丝吸满汁', 54], ['干煸四季豆', '焦香下饭配脆肉末', 26], ['鲜榨西瓜冰沙', '清甜冰爽解辣搭档', 15]]],
+            ['粤味烧腊茶餐厅', '4.9', '27分钟', 0, [[38, 6], [68, 12]], [['蜜汁叉烧双拼饭', '半肥瘦焦糖边配烧鸭', 38], ['干炒牛河', '镬气十足牛肉嫩滑', 34], ['冰火菠萝油', '现烤酥皮夹冰黄油', 16], ['丝袜港式冻奶茶', '茶味醇厚丝滑回甘', 18], ['鲜虾云吞捞面', '颗颗整只大虾仁', 32]]],
+            ['老北京铜锅焖面', '4.7', '29分钟', 1, [[35, 5], [60, 11]], [['排骨豆角铁锅焖面', '根根裹满浓香肉汁', 34], ['老北京炸酱面', '五花肉丁手工干黄酱', 26], ['葱爆嫩羊肉盖饭', '大葱焦香羊肉鲜嫩', 38], ['蒜泥拍黄瓜', '爽脆开胃经典凉菜', 14], ['老北京桂花酸梅汤', '古法熬制冰爽解腻', 12]]],
+            ['云贵酸汤小火锅', '4.9', '34分钟', 2, [[50, 8], [90, 16]], [['贵州红酸汤肥牛锅', '木姜子风味酸辣开胃', 54], ['云南野生菌菇鸡汤', '鲜掉眉毛清甜滋补', 58], ['包浆豆腐配折耳根', '外焦里嫩爆浆口感', 24], ['鲜切吊龙涮肉拼盘', '现切鲜牛肉嫩滑多汁', 48], ['玫瑰冰粉', '云南鲜花酱清甜爽口', 14]]]
+        ],
+        supper: [
+            ['深夜炭火烧烤局', '4.9', '30分钟', 2, [[45, 7], [80, 15]], [['呼伦贝尔羊肉串6串', '炭火现烤肥瘦相间', 36], ['蒜蓉烤大生蚝4只', '肥美鲜嫩满满金银蒜', 38], ['蜜汁烤鸡翅2串', '外皮微焦鲜嫩多汁', 22], ['炭烤锡纸金针菇', '蒜香微辣爽脆入味', 18], ['东北烤冷面加肠蛋', '酸甜微辣夜宵灵魂', 16]]],
+            ['十三香龙虾馆', '4.8', '35分钟', 3, [[68, 10], [120, 22]], [['招牌十三香小龙虾', '个大肉紧回味悠长', 78], ['金蒜蓉小龙虾', '满满蒜蓉拌面绝配', 78], ['蒜蓉小龙虾拌面', '劲道碱水面裹满虾汁', 24], ['秘制卤毛豆花生', '冰镇入味下酒绝配', 18], ['冰镇青柠气泡饮', '清爽解腻透心凉', 14]]],
+            ['潮汕深夜砂锅粥', '4.9', '28分钟', 0, [[38, 6], [68, 12]], [['鲜虾蟹黄砂锅粥', '生米现熬鲜甜暖胃', 48], ['干贝鲜虾滑鸡粥', '清润滋补深夜慰藉', 42], ['普宁酥炸嫩豆腐', '外酥里嫩配韭菜盐水', 20], ['潮汕手打牛肉丸汤', '弹牙爆汁配芹菜粒', 26], ['卤水拼盘小份', '鹅翅卤蛋豆腐干', 32]]],
+            ['川渝冷锅串串香', '4.8', '26分钟', 1, [[35, 5], [60, 11]], [['荤素精选串串30串', '牛油红汤麻香醇厚', 39], ['鲜嫩麻辣鸭血', '滑嫩入味吸满红油', 14], ['爆浆兔腰牛肉卷', '嫩滑爽脆特色必点', 24], ['红糖手搓冰粉', '山楂碎葡萄干料超足', 12], ['唯怡冰镇豆奶', '川渝夜宵经典搭档', 10]]],
+            ['台式盐酥鸡夜宵档', '4.8', '24分钟', 0, [[30, 5], [50, 9]], [['九层塔现炸盐酥鸡', '外酥里嫩九层塔香气', 24], ['甘梅脆炸地瓜条', '香甜软糯撒台湾梅粉', 16], ['爆浆芝士嫩鸡排', '大块现炸拉丝芝士', 22], ['蒜香甜不辣鱼豆腐', 'Q弹微脆夜宵必点', 18], ['古早味冬瓜柠檬茶', '清甜解腻冰爽回甘', 14]]]
+        ],
+        milktea: [
+            ['云朵鲜奶茶研究所', '4.9', '20分钟', 0, [[25, 4], [45, 9]], [['白桃乌龙鲜奶茶', '轻乳茶底清甜不腻', 18], ['黑糖波霸厚牛乳', '手工熬制黑糖软糯珍珠', 21], ['桂花酒酿米麻薯', '绵密米麻薯配桂花香', 22], ['抹茶芝士奶盖', '宇治抹茶配咸香芝士', 23], ['生椰丝绒拿铁', '清甜生椰配浓郁咖啡', 20]]],
+            ['鲜果茶室·四季集', '4.9', '22分钟', 0, [[28, 4], [50, 10]], [['满杯多肉葡萄', '手剥鲜葡萄配脆波波', 22], ['杨枝甘露冰爽杯', '厚切鲜芒果配西柚粒', 23], ['手打香水柠檬茶', '暴打青柠香气清冽', 17], ['芝士莓莓鲜果茶', '现榨草莓沙冰配奶盖', 24], ['百香果双响炮', '酸甜爽口椰果珍珠', 18]]],
+            ['茶颜东方轻乳茶', '4.9', '24分钟', 1, [[30, 5], [55, 11]], [['幽兰碧根果拿铁', '动物奶油顶撒碎碧根果', 21], ['声声乌龙轻乳茶', '清雅白桃乌龙茶香', 19], ['栀子花开鲜奶绿', '淡雅花香清润回甘', 19], ['桂子飘香燕麦乳', '秋日桂花配丝滑燕麦', 20], ['青提茉莉冰茶', '脆爽青提配七窨茉莉', 21]]],
+            ['手作芋泥波波社', '4.8', '25分钟', 1, [[26, 4], [48, 9]], [['厚芋泥波波鲜奶', '荔浦芋头每日现蒸捣泥', 22], ['芋泥麻薯布丁奶茶', '三重绵密口感超满足', 24], ['草莓酸奶麻薯杯', '浓稠酸奶配鲜草莓丁', 23], ['豆乳玉麒麟', '浓郁黄豆粉配奶盖', 21], ['烤布蕾黑糖奶茶', '现烤焦糖脆壳配热奶茶', 23]]],
+            ['海盐手冲咖啡馆', '4.9', '21分钟', 0, [[30, 5], [55, 11]], [['海盐焦糖冰拿铁', '咸甜平衡顺滑浓郁', 24], ['柑橘冷萃美式', '清爽果酸唤醒午后', 22], ['开心果巴斯克拿铁', '坚果香气绵密丝滑', 26], ['桂花酒酿冰美式', '中式桂花配清冽浓缩', 23], ['玫瑰荔枝气泡咖啡', '清甜果香轻盈冒泡', 25]]]
+        ],
+        dessert: [
+            ['白日梦法式甜品屋', '4.9', '26分钟', 2, [[45, 7], [80, 15]], [['草莓奶油切件蛋糕', '动物淡奶油配鲜甜草莓', 36], ['半熟流心巴斯克', '焦香外皮绵密流心芝士', 34], ['法式香草焦糖布蕾', '现烤脆焦糖配香草籽', 28], ['开心果覆盆子慕斯', '酸甜平衡坚果醇香', 38], ['经典提拉米苏', '马斯卡彭配意式浓缩', 35]]],
+            ['云端舒芙蕾松饼社', '4.9', '28分钟', 1, [[38, 6], [68, 12]], [['原味海盐奶盖舒芙蕾', '空气感蓬松入口即化', 36], ['黑糖珍珠爆浆松饼', '温热珍珠淋面超治愈', 39], ['宇治抹茶红豆舒芙蕾', '微苦抹茶配绵密蜜豆', 38], ['焦糖香蕉华夫饼', '酥脆格纹配香草冰球', 32], ['焦糖布丁杯', '丝滑蛋奶香微苦焦糖', 18]]],
+            ['京味糖水与双皮奶', '4.8', '22分钟', 0, [[25, 4], [45, 8]], [['招牌姜撞双皮奶', '浓郁水牛奶滑嫩清甜', 18], ['芒果白雪黑糯米', '鲜甜芒果配温润黑米', 24], ['桂花红豆芋圆烧仙草', '手工芋圆弹牙料超足', 21], ['杨枝甘露糖水碗', '浓厚芒果汁配西米露', 25], ['核桃芝麻糊双拼', '现磨浓香丝滑暖胃', 19]]],
+            ['雪国手作千层工坊', '4.9', '27分钟', 2, [[42, 6], [78, 14]], [['榴莲爆浆千层切件', '金枕榴莲果肉层层厚铺', 42], ['海盐奥利奥千层', '咸甜微苦奶油不腻', 34], ['白桃乌龙千层蛋糕', '清雅茶香夹蜜桃果粒', 36], ['冰皮草莓雪媚娘2枚', '软糯冰皮整颗鲜草莓', 22], ['生巧脆皮泡芙3枚', '现挤丝滑生巧卡仕达', 24]]],
+            ['和风大福与刨冰社', '4.8', '25分钟', 1, [[32, 5], [58, 11]], [['草莓红豆和风大福', '软糯外皮包裹整颗草莓', 18], ['宇治金时抹茶雪冰', '绵密奶冰配抹茶白玉', 34], ['黄豆粉黑糖蕨饼', 'Q弹清凉入口绵软', 22], ['海盐芝士冰淇淋泡芙', '冰凉丝滑酥脆泡芙壳', 20], ['蜜桃乌龙冻布丁', '清甜果冻配绵密奶冻', 19]]]
+        ],
+        japanese: [
+            ['筑地鲜切寿司屋', '4.9', '28分钟', 2, [[48, 8], [88, 16]], [['厚切三文鱼握寿司', '挪威鲜切油脂丰腴', 38], ['炙烤鹅肝芒果寿司', '入口即化酸甜解腻', 42], ['鳗鱼玉子双拼手卷', '现烤海苔脆香满足', 32], ['综合刺身拼盘单人', '三文鱼北极贝甜虾', 68], ['味增海带嫩豆腐汤', '日式鲜甜暖胃配汤', 12]]],
+            ['博多浓汤拉面馆', '4.9', '25分钟', 0, [[36, 5], [65, 12]], [['招牌豚骨叉烧拉面', '熬煮12小时醇厚骨汤', 38], ['黑蒜油溏心蛋拉面', '焦香黑蒜风味浓郁', 40], ['地狱辛辣豚骨拉面', '微辣开胃配厚切叉烧', 39], ['日式唐扬脆炸鸡块', '外脆里嫩配美乃滋', 22], ['照烧章鱼小丸子6颗', '柴鱼片跳舞大颗章鱼', 19]]],
+            ['京都炭烤鳗鱼饭', '4.9', '30分钟', 2, [[50, 8], [95, 18]], [['炭烤活鳗鱼玉子饭', '秘制蒲烧酱汁香甜入味', 62], ['日式寿喜烧肥牛饭', '甜口寿喜汁配温泉蛋', 38], ['厚切猪排滑蛋丼', '酥脆猪排裹嫩滑蛋液', 36], ['明太子烤土豆泥', '咸香微辣绵密拉丝', 24], ['冰镇白桃可尔必思', '酸甜清爽日式特饮', 14]]],
+            ['大阪铁板烧与乌冬', '4.8', '26分钟', 1, [[35, 5], [62, 11]], [['咖喱厚猪排乌冬面', '浓稠日式甜咖喱弹滑面', 36], ['温泉蛋寿喜牛肉乌冬', '清甜昆布汤配鲜嫩肥牛', 35], ['海鲜什锦大阪烧', '卷心菜虾仁配木鱼花', 32], ['铁板黑椒嫩牛粒', '外焦里嫩蒜片增香', 42], ['日式毛豆与中华海草', '经典清爽小菜拼盘', 15]]],
+            ['深夜居酒屋小食局', '4.8', '29分钟', 1, [[40, 6], [75, 14]], [['明太子烤鸡翅2串', '饱满鱼籽鲜香爆珠', 26], ['盐烤京葱鸡腿肉串', '炭火焦香原汁原味', 22], ['日式芝士玉子烧', '层层嫩滑拉丝芝士', 24], ['芥末章鱼脆海苔', '微冲爽脆下酒小菜', 22], ['柚子蜂蜜气泡水', '清香解腻爽口特饮', 14]]]
+        ],
+        korean: [
+            ['首尔芝士炸鸡屋', '4.9', '26分钟', 1, [[38, 6], [68, 13]], [['蜂蜜芥末半半炸鸡', '原味酥脆配甜咸酱料', 46], ['甜辣蒜香无骨炸鸡', '裹满韩式秘制甜辣酱', 44], ['芝士粉摇摇薯条', '咸香芝士粉脆爽满口', 18], ['韩式芝士玉米粒', '铁板甜玉米拉丝芝士', 22], ['冰镇白葡萄果粒饮', '清爽解腻韩剧同款', 12]]],
+            ['明洞芝士年糕锅', '4.8', '29分钟', 2, [[45, 7], [80, 15]], [['芝士瀑布辣炒年糕锅', '软糯年糕鱼饼拉面', 48], ['韩式经典部队火锅', '午餐肉肥牛辛拉面芝士', 58], ['金枪鱼手抓紫菜饭团', '海苔碎沙拉酱超香', 20], ['韩式海鲜泡菜煎饼', '外脆内软配秘制蘸汁', 28], ['冰爽米露甜饮', '清甜米香解辣神器', 13]]],
+            ['全州石锅拌饭馆', '4.8', '24分钟', 0, [[32, 5], [58, 11]], [['招牌烤牛肉石锅拌饭', '溏心蛋时蔬配韩式辣酱', 34], ['五花肉泡菜石锅拌饭', '酸辣泡菜脆焦五花肉', 33], ['海鲜嫩豆腐大酱汤', '鲜辣暖胃配白米饭', 32], ['韩式紫菜包饭卷', '牛肉火腿胡萝卜黄瓜', 24], ['辣白菜与爽口萝卜', '正宗发酵开胃小菜', 10]]],
+            ['釜山炭火烤肉便当', '4.9', '28分钟', 2, [[42, 7], [75, 14]], [['厚切炭烤五花肉便当', '配生菜蒜片包饭酱', 42], ['秘制果味牛五花便当', '微甜果香嫩滑多汁', 46], ['韩式冷面冰汤碗', '荞麦面酸甜冰沙汤底', 28], ['芝士爆浆鸡蛋卷', '嫩滑蛋卷满满拉丝芝士', 26], ['梨汁苏打冰饮', '清甜梨香爽口解腻', 13]]],
+            ['弘大参鸡汤与冷面', '4.8', '31分钟', 2, [[48, 8], [88, 16]], [['滋补糯米嫩参鸡汤', '童子鸡慢炖软烂鲜美', 58], ['辣拌海鲜荞麦冷面', '酸甜爽辣劲道解暑', 32], ['韩式辣炖牛排骨小份', '软烂脱骨微甜微辣', 56], ['酥炸紫菜粉丝卷', '韩式街头脆香小吃', 20], ['柚子蜂蜜热茶', '温润清香润喉解腻', 14]]]
+        ],
+        western: [
+            ['炉火熟成牛排馆', '4.9', '32分钟', 3, [[60, 9], [110, 20]], [['澳洲谷饲眼肉牛排', '七分熟配黑椒红酒汁', 78], ['黑松露奶油蘑菇汤', '浓稠顺滑配烤蒜香法棍', 28], ['迷迭香烤小羊排', '鲜嫩无膻香草气息', 82], ['凯撒烟熏鸡肉沙拉', '清爽罗马生菜帕玛森', 32], ['焦糖海盐布朗尼', '浓郁微苦巧克力蛋糕', 26]]],
+            ['罗马手工意面坊', '4.9', '27分钟', 1, [[40, 6], [75, 14]], [['意式肉酱番茄意面', '慢炖牛肉酱配罗勒叶', 38], ['黑松露培根奶油意面', '浓香白酱撒芝士碎', 42], ['蒜香橄榄油海鲜意面', '大虾蛤蜊清爽鲜美', 46], ['玛格丽特窑烤披萨', '手工薄底水牛芝士番茄', 48], ['青柠薄荷莫吉托无醇', '清凉气泡爽口解腻', 18]]],
+            ['布鲁克林手打汉堡', '4.9', '24分钟', 0, [[38, 6], [68, 13]], [['双层安格斯芝士堡', '手打鲜牛肉饼爆汁拉丝', 42], ['黑松露蘑菇和牛堡', '焦糖洋葱配黑松露酱', 48], ['香脆酪乳炸鸡腿堡', '酥脆多汁配酸黄瓜酱', 34], ['黑松露帕玛森脆薯', '粗切带皮现炸香脆', 20], ['香草奥利奥奶昔', '浓醇丝滑美式经典', 22]]],
+            ['托斯卡纳窑烤披萨', '4.8', '30分钟', 2, [[48, 8], [88, 16]], [['帕尔马火腿芝麻菜披萨', '意式薄脆咸香高级', 58], ['榴莲芝士爆浆披萨', '拉丝马苏里拉厚果肉', 56], ['美式辣肉肠经典披萨', '微辣焦香芝士浓郁', 48], ['奥尔良蜜汁烤鸡翅4只', '鲜嫩多汁香甜入味', 26], ['冰镇西柚气泡特饮', '酸甜微苦清爽解腻', 16]]],
+            ['巴黎左岸轻法餐', '4.9', '31分钟', 2, [[55, 8], [100, 18]], [['法式油封鸭腿配土豆泥', '外皮酥脆肉质软嫩', 68], ['白葡萄酒奶油煮青口', '鲜甜嫩滑配烤面包', 56], ['法式洋葱芝士焗汤', '焦糖洋葱拉丝法棍顶', 30], ['无花果布拉塔沙拉', '清甜果香配黑醋汁', 44], ['树莓玫瑰气泡饮', '清雅果香浪漫微甜', 20]]]
+        ]
+    };
+
+    /* ================= 通用工具与本地存储 ================= */
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function uid(prefix) {
+        return `${prefix || 'tk'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function readJson(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+    }
+
+    function writeJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    function getCatName(catId) {
+        const c = CATEGORIES.find(x => x.id === catId);
+        return c ? c.name : '精选';
+    }
+
+    function getTimeSlot() {
+        const h = new Date().getHours();
+        if (h >= 5 && h < 10) return { label: '早安 · 活力早餐推荐', cats: ['breakfast', 'milktea'] };
+        if (h >= 10 && h < 14) return { label: '午间 · 人气快餐优选', cats: ['lunch', 'japanese', 'korean'] };
+        if (h >= 14 && h < 17) return { label: '午后 · 奶茶甜点时光', cats: ['milktea', 'dessert'] };
+        if (h >= 17 && h < 21) return { label: '晚间 · 丰盛正餐精选', cats: ['dinner', 'western', 'japanese'] };
+        return { label: '深夜 · 治愈夜宵食堂', cats: ['supper', 'korean', 'milktea'] };
+    }
+
+    function getSpecGroups(catId) {
+        if (catId === 'milktea') {
+            return [
+                { key: 'ice', label: '温度', multi: false, options: [{ name: '少冰', add: 0 }, { name: '去冰', add: 0 }, { name: '正常冰', add: 0 }, { name: '热饮', add: 0 }] },
+                { key: 'sugar', label: '甜度', multi: false, options: [{ name: '五分糖', add: 0 }, { name: '三分糖', add: 0 }, { name: '标准糖', add: 0 }, { name: '不另外加糖', add: 0 }] },
+                { key: 'top', label: '加料', multi: true, options: [{ name: '波霸珍珠', add: 3 }, { name: '芝士奶盖', add: 5 }, { name: '米麻薯', add: 4 }, { name: '脆波波', add: 3 }] }
+            ];
         }
-      } catch (e) {}
-    }
-    if (changed && typeof onUpdate === 'function') onUpdate();
-  }
-
-  /* 双路防破图引擎：优先缩略图 + TheMealDB 高清美食图兜底 */
-  function getAllCachedMealPhotos() {
-    const out = [];
-    Object.keys(mealPhotoCache).forEach(k => {
-      if (Array.isArray(mealPhotoCache[k])) {
-        mealPhotoCache[k].forEach(u => { if (u) out.push(u); });
-      }
-    });
-    return out;
-  }
-
-  function getFallbackImage(mealCat, excludeUrl) {
-    const catList = Array.isArray(mealPhotoCache[mealCat]) ? mealPhotoCache[mealCat] : [];
-    const hit = catList.find(u => u && u !== excludeUrl);
-    if (hit) return hit;
-    const all = getAllCachedMealPhotos();
-    return all.find(u => u && u !== excludeUrl) || '';
-  }
-
-  function getStoreCoverUrl(store) {
-    if (customCoverMem[store.id]) return customCoverMem[store.id];
-    const old = readJSON(K_COVERS_OLD, {});
-    if (old[store.id]) {
-      customCoverMem[store.id] = old[store.id];
-      return old[store.id];
-    }
-    const mealPhotos = mealPhotoCache[store.mealCat] || [];
-    const seed = store.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
-    if (Array.isArray(ambientUrls) && ambientUrls.length > 0 && seed % 2 === 0) {
-      return ambientUrls[seed % ambientUrls.length];
-    }
-    if (mealPhotos.length > 0) return mealPhotos[seed % mealPhotos.length];
-    if (Array.isArray(ambientUrls) && ambientUrls.length > 0) return ambientUrls[seed % ambientUrls.length];
-    return '';
-  }
-
-  async function ensureMealPhotos(mealCat, onReady) {
-    if (mealPhotoCache[mealCat] && mealPhotoCache[mealCat].length > 0) return;
-    if (pendingMealFetch[mealCat]) return pendingMealFetch[mealCat];
-    pendingMealFetch[mealCat] = (async () => {
-      try {
-        const res = await fetch('https://www.themealdb.com/api/json/v1/1/filter.php?c=' + encodeURIComponent(mealCat));
-        if (!res.ok) return;
-        const data = await res.json();
-        const urls = (Array.isArray(data.meals) ? data.meals : []).map(m => m.strMealThumb).filter(Boolean).slice(0, 24);
-        if (urls.length) {
-          mealPhotoCache[mealCat] = urls;
-          writeJSON(K_PHOTOS, mealPhotoCache);
-          if (typeof onReady === 'function') onReady();
+        if (catId === 'dessert') {
+            return [
+                { key: 'size', label: '规格', multi: false, options: [{ name: '标准份', add: 0 }, { name: '双人分享装', add: 14 }] },
+                { key: 'add', label: '搭配', multi: true, options: [{ name: '附赠冰袋', add: 1 }, { name: '加鲜果粒', add: 5 }, { name: '淋焦糖酱', add: 3 }] }
+            ];
         }
-      } catch (e) {}
-    })();
-    return pendingMealFetch[mealCat];
-  }
+        return [
+            { key: 'taste', label: '口味', multi: false, options: [{ name: '招牌原味', add: 0 }, { name: '微辣', add: 0 }, { name: '中辣', add: 0 }, { name: '清淡少油', add: 0 }] },
+            { key: 'size', label: '分量', multi: false, options: [{ name: '标准份', add: 0 }, { name: '加量大份', add: 6 }] },
+            { key: 'extra', label: '加料', multi: true, options: [{ name: '溏心荷包蛋', add: 3 }, { name: '加一份主食', add: 3 }, { name: '加芝士片', add: 4 }] }
+        ];
+    }
 
-  async function ensureAmbientList(onReady) {
-    if (Array.isArray(ambientUrls) && ambientUrls.length >= 16) return;
-    if (pendingAmbient) return pendingAmbient;
-    pendingAmbient = (async () => {
-      try {
-        const res = await fetch('https://api.openverse.org/v1/images/?q=restaurant+food+cafe&page_size=40&mature=false&filter_dead=true');
-        if (!res.ok) return;
-        const data = await res.json();
-        const urls = (Array.isArray(data.results) ? data.results : [])
-          .map(r => r && (r.thumbnail || r.url))
-          .filter(Boolean)
-          .slice(0, 40);
-        if (urls.length) {
-          ambientUrls = urls;
-          writeJSON(K_AMBIENT, ambientUrls);
-          if (typeof onReady === 'function') onReady();
+    function calcPromo(promos, subtotal) {
+        const list = (promos || []).slice().sort((a, b) => a.min - b.min);
+        let hit = null, next = null;
+        for (const p of list) {
+            if (subtotal >= p.min) hit = p;
+            else if (!next) next = p;
         }
-      } catch (e) {}
-    })();
-    return pendingAmbient;
-  }
-
-  function loadAssetsOnce(onReady) {
-    const allIds = STORE_BLUEPRINTS.concat(getCustomStores()).map(s => s.id);
-    hydrateCustomCovers(allIds, onReady);
-    if (assetsLoaded) return;
-    assetsLoaded = true;
-    ensureAmbientList(onReady);
-    const cats = Array.from(new Set(STORE_BLUEPRINTS.map(b => b.mealCat)));
-    cats.forEach(c => ensureMealPhotos(c, onReady));
-  }
-
-  function buildStores() {
-    const extraDishMap = readJSON(K_CUSTOM_DISHES, {});
-    const favSet = new Set(getFavorites());
-    const allBlueprints = getCustomStores().concat(STORE_BLUEPRINTS);
-
-    return allBlueprints.map(bp => {
-      const photos = mealPhotoCache[bp.mealCat] || [];
-      const seed = bp.id.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-      const baseDishes = bp.isCustom
-        ? (bp.customDishes || []).map((d, idx) => ({
-            id: d.id || (bp.id + '-cd' + idx),
-            name: d.name,
-            desc: d.desc || '自建招牌 · 新鲜现做',
-            price: Number(d.price) || 20,
-            sales: 120 + ((seed + idx * 31) % 480),
-            img: photos.length ? photos[(seed + idx) % photos.length] : ''
-          }))
-        : (bp.dishes || []).map((name, idx) => ({
-            id: bp.id + '-d' + idx,
-            name,
-            desc: '门店招牌 · 现点现做',
-            price: 15 + ((seed + idx * 7) % 28),
-            sales: 160 + ((seed + idx * 53) % 720),
-            img: photos.length ? photos[(seed + idx) % photos.length] : ''
-          }));
-
-      const appended = (Array.isArray(extraDishMap[bp.id]) ? extraDishMap[bp.id] : []).map((d, idx) => ({
-        id: d.id,
-        name: d.name,
-        desc: d.desc || '自定义菜品',
-        price: Number(d.price) || 18,
-        sales: 90 + idx * 17,
-        img: photos.length ? photos[(seed + idx + 5) % photos.length] : ''
-      }));
-
-      return {
-        id: bp.id,
-        isCustom: !!bp.isCustom,
-        category: bp.category,
-        name: bp.name,
-        rating: bp.rating,
-        eta: bp.eta,
-        fee: bp.fee,
-        packFee: bp.fee === 0 ? 1 : 2,
-        mealCat: bp.mealCat,
-        promos: getStorePromos(seed),
-        monthlySales: 380 + (seed % 1600),
-        isFav: favSet.has(bp.id),
-        items: appended.concat(baseDishes)
-      };
-    });
-  }
-
-  /* 订单存储与动态进度推进 */
-  function getOrders() {
-    let list = readJSON(K_ORDERS, null);
-    if (!Array.isArray(list)) {
-      const legacy = readJSON(K_ORDERS_OLD, []);
-      list = Array.isArray(legacy) ? legacy.map(o => Object.assign({
-        createdAt: Date.now() - 1800000,
-        stage: 'delivered',
-        rider: RIDERS[0],
-        mode: 'self'
-      }, o)) : [];
-      if (list.length) writeJSON(K_ORDERS, list);
+        return { off: hit ? hit.off : 0, hit, next, gap: next ? Math.max(0, next.min - subtotal) : 0 };
     }
-    let changed = false;
-    const now = Date.now();
-    list.forEach(o => {
-      if (o.stage === 'pending_pay' || o.stage === 'delivered') return;
-      const mins = (now - (Number(o.createdAt) || now)) / 60000;
-      const nextStage = mins >= 12 ? 'delivered' : (mins >= 3 ? 'delivering' : (mins >= 0.8 ? 'preparing' : 'placed'));
-      if (nextStage !== o.stage) {
-        o.stage = nextStage;
-        changed = true;
-      }
-    });
-    if (changed) writeJSON(K_ORDERS, list);
-    return list;
-  }
 
-  function saveOrders(list) {
-    writeJSON(K_ORDERS, Array.isArray(list) ? list : []);
-  }
-
-  function addOrder(order) {
-    const list = getOrders();
-    const full = Object.assign({
-      id: uid('ord'),
-      createdAt: Date.now(),
-      time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-      rider: RIDERS[Math.floor(Math.random() * RIDERS.length)],
-      urged: false,
-      review: null,
-      charReply: '',
-      charFeedback: '',
-      syncedMemory: false
-    }, order);
-    list.unshift(full);
-    saveOrders(list);
-    return full;
-  }
-
-  function updateOrder(id, patch) {
-    const list = getOrders();
-    const idx = list.findIndex(o => o.id === id);
-    if (idx < 0) return null;
-    list[idx] = Object.assign({}, list[idx], patch || {});
-    saveOrders(list);
-    return list[idx];
-  }
-
-  function deleteOrder(id) {
-    saveOrders(getOrders().filter(o => o.id !== id));
-  }
-
-  function getStageLabel(stage) {
-    const map = { pending_pay: '待角色代付', placed: '等待商家接单', preparing: '商家备餐中', delivering: '骑手配送中', delivered: '已送达' };
-    return map[stage] || '配送中';
-  }
-
-  /* 角色列表与多源头像解析 */
-  function getChars() {
-    try {
-      if (window.PhoneArchive && typeof window.PhoneArchive.getChars === 'function') {
-        const arr = window.PhoneArchive.getChars();
-        if (Array.isArray(arr)) return arr;
-      }
-    } catch (e) {}
-    const raw = readJSON('phone_archive_chars', []);
-    return Array.isArray(raw) ? raw : [];
-  }
-
-  function isImgUrl(v) {
-    return typeof v === 'string' && /^(data:image\/|https?:\/\/|blob:|\/|\.\/)/i.test(v.trim());
-  }
-
-  function getSyncAvatar(ch) {
-    if (!ch) return '';
-    if (ch.id && avatarCache[ch.id]) return avatarCache[ch.id];
-    const fields = [ch.avatar, ch.avatarUrl, ch.img, ch.photo];
-    for (let i = 0; i < fields.length; i++) {
-      if (isImgUrl(fields[i])) {
-        if (ch.id) avatarCache[ch.id] = fields[i].trim();
-        return fields[i].trim();
-      }
+    /* ================= 每日神券 / 收藏 / 地址 ================= */
+    function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     }
-    return '';
-  }
 
-  async function resolveAvatar(ch) {
-    const sync = getSyncAvatar(ch);
-    if (sync) return sync;
-    if (!ch || !ch.id || !window.PhoneDB || typeof window.PhoneDB.get !== 'function') return '';
-    const keys = ['archive_avatar_' + ch.id, 'char_avatar_' + ch.id, 'avatar_' + ch.id];
-    for (let i = 0; i < keys.length; i++) {
-      try {
-        const val = await window.PhoneDB.get(keys[i]);
-        if (isImgUrl(val)) {
-          avatarCache[ch.id] = val.trim();
-          return val.trim();
+    function getCouponsState() {
+        const cur = readJson(K.COUPONS, null);
+        const t = todayStr();
+        if (cur && cur.date === t) return cur;
+        return { date: t, claimed: false, list: [] };
+    }
+
+    function claimDailyCoupons() {
+        const t = todayStr();
+        const st = {
+            date: t,
+            claimed: true,
+            list: [
+                { id: uid('cp'), title: '满 25 减 5 元通用券', min: 25, off: 5, type: 'discount', used: false },
+                { id: uid('cp'), title: '满 50 减 12 元大额券', min: 50, off: 12, type: 'discount', used: false },
+                { id: uid('cp'), title: '无门槛免配送费券', min: 0, off: 0, type: 'freeFee', used: false }
+            ]
+        };
+        writeJson(K.COUPONS, st);
+        return { ok: true, list: st.list };
+    }
+
+    function consumeCoupon(couponId) {
+        const st = getCouponsState();
+        const item = st.list.find(x => x.id === couponId);
+        if (item) {
+            item.used = true;
+            writeJson(K.COUPONS, st);
         }
-      } catch (e) {}
     }
-    return '';
-  }
 
-  /* 复用 API 模型完成角色拼单挑菜 / 代付回复 / 吃后感 */
-  function resolveLlm() {
-    let llm = null;
-    if (window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function') {
-      llm = window.PhoneAPI.getConfig('llm');
+    function getFavorites() { return readJson(K.FAVS, []); }
+    function toggleFavorite(storeId) {
+        const list = getFavorites();
+        const i = list.indexOf(storeId);
+        if (i >= 0) { list.splice(i, 1); writeJson(K.FAVS, list); return false; }
+        list.push(storeId); writeJson(K.FAVS, list); return true;
     }
-    if (!llm) llm = (readJSON(K_API, {}) || {}).llm || {};
-    const useSub = llm.useSub && llm.subUrl && llm.subKey && llm.subModel;
-    const url = String(useSub ? llm.subUrl : (llm.url || '')).trim().replace(/\/+$/, '');
-    const key = String(useSub ? llm.subKey : (llm.key || '')).trim();
-    const model = String(useSub ? llm.subModel : (llm.model || '')).trim();
-    const provider = useSub ? (llm.subProvider || 'openai') : (llm.provider || 'openai');
-    if (!url || !key || !model) return null;
-    return { url: /^https?:\/\//i.test(url) ? url : ('https://' + url), key, model, provider };
-  }
 
-  async function callCharLLM(systemPrompt, userPrompt) {
-    const ep = resolveLlm();
-    if (!ep) return '';
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 16000);
-    try {
-      if (ep.provider === 'anthropic') {
-        const res = await fetch(/\/messages$/i.test(ep.url) ? ep.url : (ep.url + '/messages'), {
-          method: 'POST', signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/json', 'x-api-key': ep.key, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model: ep.model, max_tokens: 180, system: systemPrompt, messages: [{ role: 'user', content: userPrompt }] })
+    function getAddresses() { return readJson(K.ADDRS, []); }
+    function saveAddress(addr) {
+        const list = getAddresses();
+        const item = {
+            id: addr.id || uid('addr'),
+            tag: addr.tag || '常用',
+            name: addr.name || '',
+            phone: addr.phone || '',
+            detail: addr.detail || '',
+            isDefault: list.length === 0 || !!addr.isDefault
+        };
+        const idx = list.findIndex(x => x.id === item.id);
+        if (idx >= 0) list[idx] = { ...list[idx], ...item };
+        else list.unshift(item);
+        writeJson(K.ADDRS, list);
+        return item;
+    }
+    function deleteAddress(id) {
+        const list = getAddresses().filter(x => x.id !== id);
+        if (list.length && !list.some(x => x.isDefault)) list[0].isDefault = true;
+        writeJson(K.ADDRS, list);
+    }
+    function setDefaultAddress(id) {
+        const list = getAddresses().map(x => ({ ...x, isDefault: x.id === id }));
+        writeJson(K.ADDRS, list);
+    }
+
+    /* ================= 自定义店铺、菜品与封面(PhoneDB) ================= */
+    const customCoverCache = {};
+
+    function saveCustomStore(payload) {
+        const list = readJson(K.CUSTOM_STORES, []);
+        const st = {
+            id: uid('cst'),
+            isCustom: true,
+            category: payload.category || 'lunch',
+            name: payload.name || '我的小店',
+            rating: '5.0',
+            eta: payload.eta || '25分钟',
+            fee: Number(payload.fee || 0),
+            packFee: 1,
+            promos: [{ min: 30, off: 5 }],
+            monthlySales: 100,
+            items: (payload.items || []).map(it => ({
+                id: it.id || uid('dish'),
+                name: it.name,
+                desc: it.desc || '门店招牌推荐',
+                price: Number(it.price || 25)
+            }))
+        };
+        list.unshift(st);
+        writeJson(K.CUSTOM_STORES, list);
+        return st;
+    }
+
+    function deleteCustomStore(id) {
+        writeJson(K.CUSTOM_STORES, readJson(K.CUSTOM_STORES, []).filter(x => x.id !== id));
+    }
+
+    function addDishToStore(storeId, dish) {
+        const d = { id: uid('dish'), name: dish.name, desc: dish.desc || '门店人气推荐', price: Number(dish.price || 20) };
+        const customs = readJson(K.CUSTOM_STORES, []);
+        const cst = customs.find(x => x.id === storeId);
+        if (cst) {
+            cst.items.unshift(d);
+            writeJson(K.CUSTOM_STORES, customs);
+            return d;
+        }
+        const map = readJson(K.EXTRA_DISHES, {});
+        map[storeId] = map[storeId] || [];
+        map[storeId].unshift(d);
+        writeJson(K.EXTRA_DISHES, map);
+        return d;
+    }
+
+    function compressImage(file, maxW) {
+        return new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, (maxW || 720) / Math.max(img.width, 1));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(img.width * scale);
+                    c.height = Math.round(img.height * scale);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', 0.82));
+                };
+                img.onerror = () => resolve('');
+                img.src = reader.result;
+            };
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
         });
-        if (!res.ok) return '';
-        const d = await res.json();
-        return String((d && d.content && d.content[0] && d.content[0].text) || '').trim();
-      }
-      const res = await fetch(/\/chat\/completions$/i.test(ep.url) ? ep.url : (ep.url + '/chat/completions'), {
-        method: 'POST', signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + ep.key },
-        body: JSON.stringify({
-          model: ep.model, temperature: 0.7, max_tokens: 180,
-          messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }]
-        })
-      });
-      if (!res.ok) return '';
-      const d = await res.json();
-      return String((d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '').trim();
-    } catch (e) {
-      return '';
-    } finally {
-      clearTimeout(t);
     }
-  }
 
-  async function askCharPick(charObj, store) {
-    const names = store.items.map(i => i.name).join('、');
-    const persona = String((charObj && (charObj.persona || charObj.desc || charObj.bio)) || '').slice(0, 180);
-    const reply = await callCharLLM(
-      '你是角色「' + (charObj ? charObj.name : '搭档') + '」。' + (persona ? ('人设：' + persona + '。') : '') + '请从给定菜单中挑选 1 到 2 道菜拼单，第一行只写菜名（用顿号分隔），第二行用一句符合人设的话说明理由。',
-      '店铺：' + store.name + '\n菜单：' + names
+    async function saveStoreCover(storeId, file) {
+        const dataUrl = await compressImage(file, 720);
+        if (!dataUrl) return false;
+        customCoverCache[storeId] = dataUrl;
+        const ids = readJson(K.COVER_IDS, []);
+        if (!ids.includes(storeId)) { ids.push(storeId); writeJson(K.COVER_IDS, ids); }
+        if (window.PhoneDB && typeof window.PhoneDB.set === 'function') {
+            await window.PhoneDB.set(`takeout_cover_${storeId}`, dataUrl);
+        }
+        return true;
+    }
+
+    function getStoreCoverUrl(store) {
+        if (customCoverCache[store.id]) return customCoverCache[store.id];
+        const firstDish = store.items && store.items[0] ? store.items[0].name : store.name;
+        return makeArt(pickArtKey(firstDish + store.name, store.category), true);
+    }
+
+    function getFallbackImage(mealCat) {
+        return makeArt(pickArtKey('', mealCat), false);
+    }
+
+    function loadAssetsOnce(onReady) {
+        const ids = readJson(K.COVER_IDS, []);
+        if (!ids.length || !window.PhoneDB || typeof window.PhoneDB.get !== 'function') {
+            if (typeof onReady === 'function') onReady();
+            return;
+        }
+        Promise.all(ids.map(id => window.PhoneDB.get(`takeout_cover_${id}`).then(v => {
+            if (v) customCoverCache[id] = v;
+        }))).then(() => { if (typeof onReady === 'function') onReady(); });
+    }
+
+    function ensureMealPhotos(mealCat, onReady) {
+        if (typeof onReady === 'function') onReady();
+    }
+
+    function buildStores() {
+        const favs = new Set(getFavorites());
+        const extraMap = readJson(K.EXTRA_DISHES, {});
+        const customs = readJson(K.CUSTOM_STORES, []).map(s => ({
+            ...s,
+            mealCat: s.category,
+            isFav: favs.has(s.id),
+            items: (s.items || []).map(it => ({
+                ...it,
+                img: makeArt(pickArtKey(it.name, s.category), false)
+            }))
+        }));
+
+        const builtins = [];
+        Object.keys(RAW_STORES).forEach(cat => {
+            RAW_STORES[cat].forEach((row, idx) => {
+                const id = `st_${cat}_${idx + 1}`;
+                const baseItems = row[5].map((d, di) => ({
+                    id: `${id}_d${di + 1}`,
+                    name: d[0],
+                    desc: d[1],
+                    price: d[2],
+                    sales: 120 + (5 - di) * 37,
+                    img: makeArt(pickArtKey(d[0], cat), false)
+                }));
+                const extras = (extraMap[id] || []).map(d => ({
+                    ...d,
+                    sales: 30,
+                    img: makeArt(pickArtKey(d.name, cat), false)
+                }));
+                builtins.push({
+                    id,
+                    isCustom: false,
+                    category: cat,
+                    mealCat: cat,
+                    name: row[0],
+                    rating: row[1],
+                    eta: row[2],
+                    fee: row[3],
+                    packFee: cat === 'milktea' ? 1 : 2,
+                    promos: row[4].map(p => ({ min: p[0], off: p[1] })),
+                    monthlySales: 480 + idx * 173,
+                    isFav: favs.has(id),
+                    items: extras.concat(baseItems)
+                });
+            });
+        });
+
+        return customs.concat(builtins);
+    }
+
+    /* ================= 订单存储 ================= */
+    function getOrders() { return readJson(K.ORDERS, []); }
+    function addOrder(order) {
+        const list = getOrders();
+        list.unshift(order);
+        writeJson(K.ORDERS, list);
+        return order;
+    }
+    function updateOrder(id, patch) {
+        const list = getOrders().map(o => o.id === id ? { ...o, ...patch } : o);
+        writeJson(K.ORDERS, list);
+    }
+    function deleteOrder(id) {
+        writeJson(K.ORDERS, getOrders().filter(o => o.id !== id));
+    }
+    function getStageLabel(stage) {
+        const map = { pending_pay: '待角色代付', placed: '商家已接单', preparing: '备餐制作中', delivering: '骑手配送中', delivered: '已送达' };
+        return map[stage] || '进行中';
+    }
+
+    /* ================= 角色与 AI 互动 ================= */
+    function getChars() {
+        const keys = ['chat_contacts', 'phone_chat_contacts', 'contacts', 'chat_chars'];
+        for (const k of keys) {
+            const arr = readJson(k, null);
+            if (Array.isArray(arr) && arr.length) {
+                return arr.map((c, i) => ({
+                    id: String(c.id || c.charId || `c_${i}`),
+                    name: c.remark || c.name || c.nickname || `角色${i + 1}`,
+                    persona: c.persona || c.setting || c.prompt || '',
+                    avatar: c.avatar || c.avatarUrl || '',
+                    avatarKey: c.avatarKey || ''
+                }));
+            }
+        }
+        return [];
+    }
+
+    const DEFAULT_AVA = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#ECEEF2"/><circle cx="32" cy="26" r="11" fill="#BFC5D0"/><path d="M14 54 c3 -11 11 -16 18 -16 s15 5 18 16" fill="#BFC5D0"/></svg>`
     );
-    let picked = [];
-    let reason = '';
-    if (reply) {
-      const lines = reply.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const first = lines[0] || '';
-      store.items.forEach(it => { if (first.includes(it.name) && picked.length < 2) picked.push(it); });
-      reason = lines.slice(1).join(' ') || reply;
+
+    function getSyncAvatar(ch) {
+        if (ch && ch.avatar && (/^(data:|https?:|blob:)/.test(ch.avatar))) return ch.avatar;
+        return DEFAULT_AVA;
     }
-    if (!picked.length) {
-      picked = store.items.slice(0, Math.min(2, store.items.length));
-      reason = '「' + picked.map(p => p.name).join('」和「') + '」看着不错，一起拼这份吧。';
+
+    async function resolveAvatar(ch) {
+        if (!ch) return DEFAULT_AVA;
+        if (ch.avatar && /^(data:|https?:|blob:)/.test(ch.avatar)) return ch.avatar;
+        if (window.PhoneDB && typeof window.PhoneDB.get === 'function') {
+            const keys = [ch.avatarKey, `avatar_${ch.id}`, `contact_avatar_${ch.id}`].filter(Boolean);
+            for (const k of keys) {
+                const v = await window.PhoneDB.get(k);
+                if (v) return v;
+            }
+        }
+        return DEFAULT_AVA;
     }
-    return { picked, reason };
-  }
 
-  async function askCharPay(charObj, order) {
-    const dishStr = order.items.map(i => i.name + (i.specText ? '(' + i.specText + ')' : '') + '×' + i.qty).join('、');
-    const persona = String((charObj && (charObj.persona || charObj.desc || charObj.bio)) || '').slice(0, 180);
-    const reply = await callCharLLM(
-      '你是角色「' + (charObj ? charObj.name : '搭档') + '」。' + (persona ? ('人设：' + persona + '。') : '') + '对方找你代付一笔外卖，请用 1 至 2 句符合人设的口吻答应买单。',
-      '店铺：' + order.storeName + '，菜品：' + dishStr + '，实付：¥' + order.total + (order.giftNote ? ('，纸条：' + order.giftNote) : '')
-    );
-    return reply || '已代为付款，记得趁热吃，别放凉了。';
-  }
-
-  async function askCharFeedback(charObj, order) {
-    const dishStr = order.items.map(i => i.name).join('、');
-    const persona = String((charObj && (charObj.persona || charObj.desc || charObj.bio)) || '').slice(0, 180);
-    const reply = await callCharLLM(
-      '你是角色「' + (charObj ? charObj.name : '搭档') + '」。' + (persona ? ('人设：' + persona + '。') : '') + '你刚收到对方点的外卖，请用 1 至 2 句符合人设的话反馈收到的感受。',
-      '店铺：' + order.storeName + '，菜品：' + dishStr + (order.giftNote ? ('，附带纸条：' + order.giftNote) : '')
-    );
-    return reply || '外卖收到了，味道很合胃口，谢谢你的投喂。';
-  }
-
-  function syncOrderToMemory(order) {
-    if (!order || !order.charId || !window.PhoneMemory || typeof window.PhoneMemory.addMemory !== 'function') {
-      return false;
+    async function callCharAI(charObj, userPrompt, fallbackText) {
+        try {
+            if (window.ChatAI && typeof window.ChatAI.request === 'function') {
+                const r = await window.ChatAI.request([
+                    { role: 'system', content: `你是${charObj.name}。${charObj.persona || ''} 请用自然简短的一两句话回复，不要带多余格式。` },
+                    { role: 'user', content: userPrompt }
+                ]);
+                if (r && String(r).trim()) return String(r).trim();
+            }
+        } catch (e) {}
+        return fallbackText;
     }
-    const dishes = order.items.map(i => i.name).join('、');
-    const text = '在小团外卖「' + order.storeName + '」为' + (order.charName || '角色') +
-      (order.mode === 'pay' ? '发起了代付' : (order.mode === 'group' ? '一起拼单' : '投喂了外卖')) +
-      '：' + dishes + '（实付 ¥' + order.total + '）' + (order.giftNote ? '，附纸条「' + order.giftNote + '」' : '') + '。';
-    window.PhoneMemory.addMemory({
-      charId: order.charId,
-      layer: 'short',
-      channel: 'online',
-      content: text,
-      keywords: ['外卖', order.storeName].concat(order.items.slice(0, 2).map(i => i.name))
-    });
-    updateOrder(order.id, { syncedMemory: true });
-    return true;
-  }
 
-  window._TakeoutData = {
-    CATEGORIES,
-    BANNER_GRADIENTS,
-    REVIEW_TAGS,
-    esc,
-    uid,
-    getCatName,
-    getTimeSlot,
-    getSpecGroups,
-    calcPromo,
-    getCouponsState,
-    claimDailyCoupons,
-    consumeCoupon,
-    getFavorites,
-    toggleFavorite,
-    getAddresses,
-    saveAddress,
-    deleteAddress,
-    setDefaultAddress,
-    saveCustomStore,
-    deleteCustomStore,
-    addDishToStore,
-    saveStoreCover,
-    getStoreCoverUrl,
-    getFallbackImage,
-    loadAssetsOnce,
-    ensureMealPhotos,
-    buildStores,
-    getOrders,
-    addOrder,
-    updateOrder,
-    deleteOrder,
-    getStageLabel,
-    getChars,
-    getSyncAvatar,
-    resolveAvatar,
-    askCharPick,
-    askCharPay,
-    askCharFeedback,
-    syncOrderToMemory
-  };
+    async function askCharPick(charObj, store) {
+        const items = store.items || [];
+        const picked = items.slice(0, Math.min(2, items.length));
+        const names = items.map(x => x.name).join('、');
+        const reply = await callCharAI(
+            charObj,
+            `我们在「${store.name}」点外卖，菜单有：${names}。请挑 1-2 道你想吃的，并简短说说理由。`,
+            `这家我最想吃${picked.map(x => x.name).join('和')}，看着就很有食欲，就点它们吧！`
+        );
+        const matched = items.filter(it => reply.includes(it.name)).slice(0, 2);
+        return { picked: matched.length ? matched : picked, reason: reply };
+    }
+
+    async function askCharPay(charObj, order) {
+        const dishText = (order.items || []).map(x => x.name).join('、');
+        return callCharAI(
+            charObj,
+            `对方在「${order.storeName}」点了${dishText}，共 ¥${order.total}，发来代付请求${order.giftNote ? `，附言：“${order.giftNote}”` : ''}。请回复并爽快答应代付。`,
+            `好啦，已经帮你付完 ¥${Number(order.total).toFixed(2)} 了，乖乖等着吃热乎的吧。`
+        );
+    }
+
+    async function askCharFeedback(charObj, order) {
+        const dishText = (order.items || []).map(x => x.name).join('、');
+        return callCharAI(
+            charObj,
+            `对方给你/和你一起点了「${order.storeName}」的${dishText}${order.giftNote ? `，留言：“${order.giftNote}”` : ''}。请简短回应收到外卖的开心感受。`,
+            `刚拿到外卖，热乎乎的超香！${dishText}特别合我胃口，谢谢你这么惦记我。`
+        );
+    }
+
+    function syncOrderToMemory(order) {
+        if (!order || !order.charId) return false;
+        try {
+            const key = `memory_short_${order.charId}`;
+            const list = readJson(key, []);
+            const dishes = (order.items || []).map(x => `${x.name}×${x.qty}`).join('、');
+            list.unshift({
+                id: uid('mem'),
+                time: Date.now(),
+                source: '小团外卖',
+                content: `在「${order.storeName}」点了${dishes}（实付 ¥${Number(order.total || 0).toFixed(2)}）${order.giftNote ? `，附言：${order.giftNote}` : ''}`
+            });
+            writeJson(key, list.slice(0, 80));
+            return true;
+        } catch (e) { return false; }
+    }
+
+    window._TakeoutData = {
+        CATEGORIES, BANNER_GRADIENTS, REVIEW_TAGS,
+        esc, uid, getCatName, getTimeSlot, getSpecGroups, calcPromo,
+        getCouponsState, claimDailyCoupons, consumeCoupon,
+        getFavorites, toggleFavorite,
+        getAddresses, saveAddress, deleteAddress, setDefaultAddress,
+        saveCustomStore, deleteCustomStore, addDishToStore,
+        saveStoreCover, getStoreCoverUrl, getFallbackImage,
+        loadAssetsOnce, ensureMealPhotos, buildStores,
+        getOrders, addOrder, updateOrder, deleteOrder, getStageLabel,
+        getChars, getSyncAvatar, resolveAvatar,
+        askCharPick, askCharPay, askCharFeedback, syncOrderToMemory
+    };
 })();
