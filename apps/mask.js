@@ -1,4 +1,4 @@
-/* apps/mask.js ?v=2 - 面具（档案同款 PNG 面具卡导出、实时预览、搜索置顶默认与三态深色适配） */
+/* apps/mask.js ?v=3 - 面具（档案同款 PNG 面具卡导出、实时预览、搜索置顶默认与三态深色适配） */
 (function () {
   'use strict';
 
@@ -217,7 +217,7 @@
     return new Blob([out], { type: 'image/png' });
   }
 
-  // 档案同款 1080×1920 白卡海报绘制
+  // 满铺白卡海报绘制（888×1680，无外圈灰边）
   function roundRectPath(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
@@ -242,16 +242,12 @@
 
   function buildMaskPosterBuffer(bundle, meta) {
     return new Promise(resolve => {
-      const W = 1080, H = 1920, canvas = document.createElement('canvas');
+      const W = 888, H = 1680, canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext('2d'), fs = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif';
       function render(img) {
-        const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, '#f4f4f6'); bg.addColorStop(1, '#eaeaef');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-        const cx = 96, cy = 120, cw = 888, ch = 1680;
-        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.06)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 16;
-        roundRectPath(ctx, cx, cy, cw, ch, 68); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+        const cx = 0, cy = 0, cw = W, ch = H;
         const bx = cx + 64, by = cy + 64, bw = cw - 128, bh = 440;
         ctx.save(); roundRectPath(ctx, bx, by, bw, bh, 38); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
         if (img) {
