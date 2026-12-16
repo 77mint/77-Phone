@@ -1,1183 +1,698 @@
+/* apps/appearance.js ?v=2 - 外观（主题 / 图标 / 组件三栏底栏、Lucide 线性图标、三态深色与弹窗键盘适配） */
 (function () {
+  'use strict';
   var root = document.getElementById('app-appearance');
   if (!root) return;
-
+  var NO_AUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+  var SVG = {
+    back: '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>',
+    chev: '<svg class="ap-chevron" id="fontChevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>',
+    check: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    plusSm: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    close: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    tabTheme: '<svg viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
+    tabIcons: '<svg viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+    tabWidgets: '<svg viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>'
+  };
   var APPS_LIST = [
-    { id: 'appearance', name: '外观', emoji: '🎨', bg: 'bg-3' },
-    { id: 'api', name: 'API', emoji: '🔌', bg: 'bg-3' },
-    { id: 'books', name: '图书', emoji: '📖', bg: 'bg-3' },
-    { id: 'music', name: '音乐', emoji: '🎵', bg: 'bg-3' },
-    { id: 'archive', name: '档案', emoji: '🗂️', bg: 'bg-3' },
-    { id: 'presets', name: '预设', emoji: '📁', bg: 'bg-3' },
-    { id: 'lorebook', name: '世界书', emoji: '📘', bg: 'bg-3' },
-    { id: 'memory', name: '记忆', emoji: '🧠', bg: 'bg-3' },
-    { id: 'takeout', name: '小团外卖', emoji: '🛍️', bg: 'bg-3' },
-    { id: 'converter', name: '转换器', emoji: '🔄', bg: 'bg-3' },
-    { id: 'mask', name: '面具', emoji: '🎭', bg: 'bg-3' },
-    { id: 'offline', name: '线下', emoji: '📍', bg: 'bg-3' },
-    { id: 'beautify', name: '美化', emoji: '✨', bg: 'bg-3' },
-    { id: 'photos', name: '照片', emoji: '🖼️', bg: 'bg-3' },
-    { id: 'settings', name: '设置', emoji: '⚙️', bg: 'bg-3' },
-    { id: 'appstore', name: 'App Store', emoji: '🅰️', bg: 'bg-3' },
-    { id: 'games', name: '游戏', emoji: '🎮', bg: 'bg-3' },
-    { id: 'shopping', name: '购物', emoji: '🛒', bg: 'bg-3' },
-    { id: 'chat', name: 'Chat', emoji: '💬', bg: 'bg-3' },
-    { id: 'netflix', name: 'Netflix', emoji: '🎬', bg: 'bg-3' },
-    { id: 'imessage', name: 'iMessage', emoji: '💭', bg: 'bg-3' }
+    { id: 'appearance', name: '外观', svg: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>' },
+    { id: 'api', name: 'API', svg: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>' },
+    { id: 'books', name: '图书', svg: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
+    { id: 'music', name: '音乐', svg: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
+    { id: 'archive', name: '档案', svg: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>' },
+    { id: 'presets', name: '预设', svg: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>' },
+    { id: 'lorebook', name: '世界书', svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
+    { id: 'memory', name: '记忆', svg: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/>' },
+    { id: 'takeout', name: '小团外卖', svg: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+    { id: 'converter', name: '转换器', svg: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>' },
+    { id: 'mask', name: '面具', svg: '<path d="M4 7c0-1.5 3.6-3 8-3s8 1.5 8 3v4c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V7z"/><path d="M8.5 11.2c.6-.7 1.9-.7 2.5 0"/><path d="M13 11.2c.6-.7 1.9-.7 2.5 0"/><path d="M9.5 15.5c1.5 1 3.5 1 5 0"/>' },
+    { id: 'offline', name: '线下', svg: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>' },
+    { id: 'beautify', name: '美化', svg: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>' },
+    { id: 'photos', name: '照片', svg: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>' },
+    { id: 'settings', name: '设置', svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+    { id: 'appstore', name: 'App Store', svg: '<path d="M12 4 5 18"/><path d="m12 4 7 14"/><path d="M7.5 14h9"/>' },
+    { id: 'games', name: '游戏', svg: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59c-.1.96-.18 1.93-.2 2.91-.02 1.38.07 2.75.29 4.11a3 3 0 0 0 5.39 1.32l1.16-1.55a2 2 0 0 1 1.6-.8h2.12a2 2 0 0 1 1.6.8l1.16 1.55a3 3 0 0 0 5.39-1.32c.22-1.36.31-2.73.29-4.11-.02-.98-.1-1.95-.2-2.91A4 4 0 0 0 17.32 5Z"/>' },
+    { id: 'shopping', name: '购物', svg: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>' },
+    { id: 'chat', name: 'Chat', svg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>' },
+    { id: 'netflix', name: 'Netflix', svg: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>' },
+    { id: 'imessage', name: 'iMessage', svg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' }
   ];
-
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   root.innerHTML =
-    '<div class="app-header">' +
-      '<div class="app-back" data-close-app>' +
-        '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
-      '</div>' +
-    '</div>' +
-    '<div class="app-body">' +
-      '<div class="tab-panel active" id="panel-theme">' +
-        '<div class="lg-card">' +
-          '<div class="lg-row">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">外观模式</div>' +
-              '<div class="lg-sub" id="themeModeSub">跟随系统</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<select id="selectThemeMode" class="lg-select" aria-label="外观模式" style="border:none;background:transparent;color:#8e8e93;font-family:inherit;font-size:var(--app-font-size, 15px);text-align:right;outline:none;padding:4px 2px;">' +
-                '<option value="auto">跟随系统</option>' +
-                '<option value="light">浅色模式</option>' +
-                '<option value="dark">深色模式</option>' +
-              '</select>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="lg-card">' +
-          '<div class="lg-row">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">开屏动画</div>' +
-              '<div class="lg-sub" id="splashStatusSub">已开启</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<div class="mini-btn" id="btnPreviewSplash">预览</div>' +
-              '<div class="lg-switch" id="switchSplash"><div class="lg-switch-thumb"></div></div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="lg-row">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">开启锁屏</div>' +
-              '<div class="lg-sub" id="lockStatusSub">已关闭</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<div class="mini-btn" id="btnPreviewLock" style="display:none;">预览</div>' +
-              '<div class="lg-switch" id="switchLock"><div class="lg-switch-thumb"></div></div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="lg-row hidden" id="rowLockWall">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">锁屏壁纸</div>' +
-              '<div class="lg-sub" id="lockWallSub">默认纯白（点击上传）</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<div class="mini-btn" id="resetLockWall" style="display:none;">恢复默认</div>' +
-              '<div class="wall-thumb" id="thumbLockWall"></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="lg-card">' +
-          '<div class="lg-row" id="rowHomeWall">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">桌面壁纸</div>' +
-              '<div class="lg-sub" id="homeWallSub">默认纯白（点击上传）</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<div class="mini-btn" id="resetHomeWall" style="display:none;">恢复默认</div>' +
-              '<div class="wall-thumb" id="thumbHomeWall"></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="lg-card">' +
-          '<div class="lg-row lg-row-col">' +
-            '<div class="lg-label">字体大小</div>' +
-            '<div class="ios-size-row">' +
-              '<span class="ios-size-a-sm">小</span>' +
-              '<div class="ios-slider-box">' +
-                '<div class="ios-slider-dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>' +
-                '<input type="range" class="ios-range" id="fontSizeRange" min="12" max="18" step="1" value="15">' +
-              '</div>' +
-              '<span class="ios-size-a-lg">大</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="lg-row" id="rowFontToggle">' +
-            '<div class="lg-row-main">' +
-              '<div class="lg-label">字体</div>' +
-              '<div class="lg-sub" id="fontActiveSub">系统默认</div>' +
-            '</div>' +
-            '<div class="lg-row-right">' +
-              '<svg class="chevron" id="fontChevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
-            '</div>' +
-          '</div>' +
-          '<div class="font-accordion" id="fontAccordion"></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="tab-panel" id="panel-icons">' +
-        '<div class="lg-card home-icon-card">' +
-          '<div class="home-icon-head">' +
-            '<div class="home-icon-title">主屏图标</div>' +
-          '</div>' +
-          '<div class="home-icon-desc">更换「添加到主屏幕」时显示的图标。</div>' +
-          '<div class="home-icon-boxes">' +
-            '<div class="home-icon-slot">' +
-              '<div class="icon-upload-box" id="btnUploadHomeIcon">+</div>' +
-              '<div class="home-icon-slot-label">上传</div>' +
-            '</div>' +
-            '<div class="home-icon-slot">' +
-              '<div class="icon-default-box" id="boxDefaultHomeIcon">小手机<span class="icon-reset-badge" id="resetHomeIcon">×</span></div>' +
-              '<div class="home-icon-slot-label" id="labelHomeIcon">默认</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="home-icon-note">换完需要重新「添加到主屏幕」才会在桌面生效。</div>' +
-        '</div>' +
-        '<div class="icon-sec-row">' +
-          '<div class="icon-sec-title" id="iconSecTitle">应用图标</div>' +
-          '<div class="icon-sec-actions">' +
-            '<div class="icon-pack-btn" id="btnImportIconPack">导入 PNG</div>' +
-            '<div class="icon-pack-btn" id="btnExportIconPack">导出 PNG</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="lg-card">' +
-          '<div class="icon-grid" id="iconGrid"></div>' +
-        '</div>' +
-        '<div class="icon-sec-row">' +
-          '<div class="icon-sec-title" id="iconPacksTitle">图标包</div>' +
-          '<div class="icon-sec-actions">' +
-            '<div class="icon-pack-btn" id="btnSaveCurrentPack">保存当前</div>' +
-            '<div class="icon-pack-btn" id="btnAddPackFile">+ 上传</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="lg-card" id="iconPacksCard"></div>' +
-        '<div class="lg-card">' +
-          '<div class="icon-clear-btn" id="btnClearAllIcons">一键清空图标</div>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
-    '<div class="lg-bottom-bar" id="lgBottomBar">' +
-      '<div class="lg-tab-indicator"></div>' +
-      '<div class="lg-tab active" data-tab="theme">主题</div>' +
-      '<div class="lg-tab" data-tab="icons">图标</div>' +
-    '</div>' +
-    '<div class="icon-pack-modal" id="iconPackModal">' +
-      '<div class="icon-pack-sheet">' +
-        '<div class="icon-pack-sheet-title">图标包已生成（PNG）</div>' +
-        '<div class="icon-pack-sheet-tip">全部应用图标已隐藏写入这张图里。长按保存或点「保存 / 分享」发送，发给别人时记得选「原图」哦～</div>' +
-        '<div class="icon-pack-preview-wrap">' +
-          '<img class="icon-pack-preview-img" id="iconPackPreviewImg" alt="图标包">' +
-        '</div>' +
-        '<div id="packMetaEditor" style="display:none;flex-direction:column;gap:8px;margin-bottom:10px;">' +
-          '<input type="text" id="inputPackAuthor" placeholder="作者署名（第 3 行 By 后面）" style="width:100%;box-sizing:border-box;border:none;border-radius:10px;padding:8px 10px;background:rgba(120,120,128,0.12);color:inherit;font-family:inherit;font-size:max(16px, var(--app-font-size, 15px));outline:none;">' +
-          '<div style="display:flex;gap:8px;align-items:center;">' +
-            '<input type="text" id="inputPackNote" placeholder="备注（第 4 行）" style="flex:1;min-width:0;box-sizing:border-box;border:none;border-radius:10px;padding:8px 10px;background:rgba(120,120,128,0.12);color:inherit;font-family:inherit;font-size:max(16px, var(--app-font-size, 15px));outline:none;">' +
-            '<div class="icon-pack-action primary" id="btnApplyPackMeta" style="flex:0 0 auto;padding:8px 14px;">更新</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="icon-pack-sheet-btns">' +
-          '<div class="icon-pack-action" id="btnCloseIconPack">关闭</div>' +
-          '<div class="icon-pack-action" id="btnEditPackMeta">改信息</div>' +
-          '<div class="icon-pack-action primary" id="btnSaveIconPack">保存 / 分享</div>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
-    '<input type="file" id="inputLockWall" accept="image/*" style="display:none;">' +
-    '<input type="file" id="inputHomeWall" accept="image/*" style="display:none;">' +
-    '<input type="file" id="inputFont" accept=".ttf,.otf,.woff,.woff2,font/*" multiple style="display:none;">' +
-    '<input type="file" id="inputHomeScreenIcon" accept="image/*" style="display:none;">' +
-    '<input type="file" id="inputAppIcon" accept="image/*" style="display:none;">' +
-    '<input type="file" id="inputIconPack" accept="image/*" style="display:none;">' +
-    '<input type="file" id="inputAddPackFile" accept="image/*" style="display:none;">';
-
-  var PRESS_SELECTOR = '.app-back, .mini-btn, .lg-switch, .lg-tab, .icon-pack-btn, .icon-upload-box, .icon-grid-box, .icon-pack-thumb, .icon-clear-btn, .icon-pack-action, .font-del, .font-add-btn';
-  var pressedEl = null;
-
-  function clearPressed() {
-    if (pressedEl) {
-      pressedEl.classList.remove('is-pressed');
-      pressedEl = null;
-    }
-  }
-
+    '<div class="ap-shell"><div class="ap-header"><div class="ap-back" data-close-app aria-label="返回">' + SVG.back + '</div>' +
+        '<div class="ap-title">外观</div></div><div class="ap-body" id="apBody">' +
+        '<div class="ap-panel active" id="panel-theme"><div class="ap-card"><div class="ap-row">' +
+              '<div class="ap-row-main"><div class="ap-label">外观模式</div><div class="ap-sub" id="themeModeSub">跟随系统</div></div><div class="ap-row-right"><select id="selectThemeMode" class="ap-select" aria-label="外观模式">' +
+                  '<option value="auto">跟随系统</option><option value="light">浅色模式</option><option value="dark">深色模式</option>' +
+                '</select></div></div>' +
+          '</div><div class="ap-card"><div class="ap-row">' +
+              '<div class="ap-row-main"><div class="ap-label">开屏动画</div><div class="ap-sub" id="splashStatusSub">已开启</div></div><div class="ap-row-right"><div class="ap-mini-btn" id="btnPreviewSplash">预览</div>' +
+                '<div class="ap-switch" id="switchSplash"><div class="ap-switch-thumb"></div></div></div></div>' +
+            '<div class="ap-row"><div class="ap-row-main"><div class="ap-label">开启锁屏</div><div class="ap-sub" id="lockStatusSub">已关闭</div></div><div class="ap-row-right">' +
+                '<div class="ap-mini-btn" id="btnPreviewLock" style="display:none;">预览</div><div class="ap-switch" id="switchLock"><div class="ap-switch-thumb"></div></div></div>' +
+            '</div><div class="ap-row ap-row-tap hidden" id="rowLockWall"><div class="ap-row-main"><div class="ap-label">锁屏壁纸</div><div class="ap-sub" id="lockWallSub">默认纯白（点击上传）</div></div>' +
+              '<div class="ap-row-right"><div class="ap-mini-btn" id="resetLockWall" style="display:none;">恢复默认</div><div class="ap-wall-thumb" id="thumbLockWall"></div>' +
+              '</div></div></div>' +
+          '<div class="ap-card"><div class="ap-row ap-row-tap" id="rowHomeWall"><div class="ap-row-main"><div class="ap-label">桌面壁纸</div><div class="ap-sub" id="homeWallSub">默认纯白（点击上传）</div></div>' +
+              '<div class="ap-row-right"><div class="ap-mini-btn" id="resetHomeWall" style="display:none;">恢复默认</div><div class="ap-wall-thumb" id="thumbHomeWall"></div>' +
+              '</div></div></div>' +
+          '<div class="ap-card"><div class="ap-row ap-row-col"><div class="ap-label">字体大小</div>' +
+              '<div class="ap-size-row"><span class="ap-size-sm">小</span><div class="ap-slider-box">' +
+                  '<div class="ap-slider-dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><input type="range" class="ap-range" id="fontSizeRange" min="12" max="18" step="1" value="15"></div>' +
+                '<span class="ap-size-lg">大</span></div></div>' +
+            '<div class="ap-row ap-row-tap" id="rowFontToggle"><div class="ap-row-main"><div class="ap-label">字体</div><div class="ap-sub" id="fontActiveSub">系统默认</div></div><div class="ap-row-right">' + SVG.chev + '</div>' +
+            '</div><div class="ap-font-accordion" id="fontAccordion"></div></div>' +
+        '</div><div class="ap-panel" id="panel-icons"><div class="ap-card ap-home-icon-card">' +
+            '<div class="ap-home-icon-title">主屏图标</div><div class="ap-home-icon-desc">更换添加到主屏幕时显示的应用图标。</div><div class="ap-home-icon-boxes">' +
+              '<div class="ap-home-icon-slot"><div class="ap-upload-box" id="btnUploadHomeIcon">' + SVG.plus + '</div><div class="ap-slot-label">上传</div>' +
+              '</div><div class="ap-home-icon-slot"><div class="ap-default-box" id="boxDefaultHomeIcon"><span class="ap-default-text">小手机</span><span class="ap-reset-badge" id="resetHomeIcon">' + SVG.close + '</span></div>' +
+                '<div class="ap-slot-label" id="labelHomeIcon">默认</div></div></div>' +
+            '<div class="ap-home-icon-note">更换后需重新添加到主屏幕方可生效。</div></div><div class="ap-sec-row">' +
+            '<div class="ap-sec-title" id="iconSecTitle">应用图标</div><div class="ap-sec-actions"><div class="ap-pack-btn" id="btnImportIconPack">导入 PNG</div>' +
+              '<div class="ap-pack-btn" id="btnExportIconPack">导出 PNG</div></div></div>' +
+          '<div class="ap-card"><div class="ap-icon-grid" id="iconGrid"></div></div><div class="ap-sec-row"><div class="ap-sec-title" id="iconPacksTitle">图标包</div>' +
+            '<div class="ap-sec-actions"><div class="ap-pack-btn" id="btnSaveCurrentPack">保存当前</div><div class="ap-pack-btn" id="btnAddPackFile">上传</div>' +
+            '</div></div><div class="ap-card" id="iconPacksCard"></div>' +
+          '<div class="ap-card"><div class="ap-clear-btn" id="btnClearAllIcons">恢复默认图标</div></div></div><div class="ap-panel" id="panel-widgets">' +
+          '<div class="ap-card ap-widget-empty"><div class="ap-widget-icon">' + SVG.tabWidgets + '</div><div class="ap-widget-title">桌面组件</div>' +
+            '<div class="ap-widget-desc">暂无已配置的桌面组件，后续可在此自定义组件样式与布局。</div></div></div>' +
+      '</div><div class="lg-bottom-bar ap-bottom-bar" id="lgBottomBar"><div class="ap-tab-indicator"></div>' +
+        '<div class="ap-tab active" data-tab="theme">' + SVG.tabTheme + '<span>主题</span></div><div class="ap-tab" data-tab="icons">' + SVG.tabIcons + '<span>图标</span></div><div class="ap-tab" data-tab="widgets">' + SVG.tabWidgets + '<span>组件</span></div>' +
+      '</div><div class="ap-pack-modal" id="iconPackModal"><div class="ap-pack-sheet">' +
+          '<div class="ap-pack-sheet-title">图标包导出（PNG）</div><div class="ap-pack-sheet-tip">全部应用图标已写入图片，长按保存或点击分享发送，传输时请选择原图。</div><div class="ap-pack-preview-wrap"><img class="ap-pack-preview-img" id="iconPackPreviewImg" alt="图标包"></div>' +
+          '<div class="ap-pack-meta-card" id="packMetaEditor"><input type="text" class="ap-pack-input" id="inputPackAuthor" placeholder="作者署名" ' + NO_AUTO + '><div class="ap-pack-meta-row">' +
+              '<input type="text" class="ap-pack-input" id="inputPackNote" placeholder="备注说明" ' + NO_AUTO + '><div class="ap-pack-action primary compact" id="btnApplyPackMeta">更新</div></div>' +
+          '</div><div class="ap-pack-sheet-btns"><div class="ap-pack-action" id="btnCloseIconPack">关闭</div>' +
+            '<div class="ap-pack-action" id="btnEditPackMeta">编辑信息</div><div class="ap-pack-action primary" id="btnSaveIconPack">保存 / 分享</div></div>' +
+        '</div></div><div class="ap-toast" id="apToast"></div>' +
+      '<input type="file" id="inputLockWall" accept="image/*" style="display:none;"><input type="file" id="inputHomeWall" accept="image/*" style="display:none;"><input type="file" id="inputFont" accept=".ttf,.otf,.woff,.woff2,font/*" multiple style="display:none;">' +
+      '<input type="file" id="inputHomeScreenIcon" accept="image/*" style="display:none;"><input type="file" id="inputAppIcon" accept="image/*" style="display:none;"><input type="file" id="inputIconPack" accept="image/*" style="display:none;">' +
+      '<input type="file" id="inputAddPackFile" accept="image/*" style="display:none;"></div>';
+  /* ===== 触控按压态（1-to-1 对齐 CSS） ===== */
+  var PRESS_SEL = '.ap-back, .ap-row-tap, .ap-mini-btn, .ap-switch, .ap-font-item, .ap-font-del, .ap-font-add, .ap-tab, .ap-pack-btn, .ap-upload-box, .ap-icon-box, .ap-reset-badge, .ap-pack-thumb, .ap-pack-del, .ap-clear-btn, .ap-pack-action';
+  var pressedEl = null, pressX = 0, pressY = 0;
+  function clearPressed() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } }
   root.addEventListener('touchstart', function (e) {
-    var el = e.target && e.target.closest ? e.target.closest(PRESS_SELECTOR) : null;
-    if (el) {
-      clearPressed();
-      pressedEl = el;
-      pressedEl.classList.add('is-pressed');
-    }
+    var t = e.touches && e.touches[0];
+    var el = e.target && e.target.closest ? e.target.closest(PRESS_SEL) : null;
+    if (!el || !t) return; clearPressed();
+    pressedEl = el; pressX = t.clientX;
+    pressY = t.clientY; pressedEl.classList.add('is-pressed');
   }, { passive: true });
-  root.addEventListener('touchmove', clearPressed, { passive: true });
-  root.addEventListener('touchend', clearPressed, { passive: true });
+  root.addEventListener('touchmove', function (e) {
+    if (!pressedEl) return;
+    var t = e.touches && e.touches[0];
+    if (t && (Math.abs(t.clientX - pressX) > 10 || Math.abs(t.clientY - pressY) > 10)) clearPressed();
+  }, { passive: true }); root.addEventListener('touchend', function () { setTimeout(clearPressed, 70); }, { passive: true });
   root.addEventListener('touchcancel', clearPressed, { passive: true });
-
-  var selectThemeMode = document.getElementById('selectThemeMode');
-  var themeModeSub = document.getElementById('themeModeSub');
-
+  /* ===== 站内轻提示 ===== */
+  var toastEl = document.getElementById('apToast'), toastTimer = null;
+  function showToast(msg) {
+    if (!toastEl) return; toastEl.textContent = msg;
+    toastEl.classList.remove('show'); void toastEl.offsetWidth;
+    toastEl.classList.add('show'); clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+  /* ===== 外观模式 ===== */
+  var selectThemeMode = document.getElementById('selectThemeMode'), themeModeSub = document.getElementById('themeModeSub');
   function syncThemeModeUI() {
     var mode = window.PhoneTheme ? window.PhoneTheme.getMode() : (localStorage.getItem('phone_theme_mode') || 'auto');
     var dark = window.PhoneTheme ? window.PhoneTheme.isDark() : false;
     if (selectThemeMode) selectThemeMode.value = mode;
     if (themeModeSub) {
-      if (mode === 'light') themeModeSub.textContent = '始终浅色';
-      else if (mode === 'dark') themeModeSub.textContent = '始终深色';
+      if (mode === 'light') themeModeSub.textContent = '始终浅色'; else if (mode === 'dark') themeModeSub.textContent = '始终深色';
       else themeModeSub.textContent = '跟随系统（当前' + (dark ? '深色' : '浅色') + '）';
     }
   }
-
   syncThemeModeUI();
-
   if (selectThemeMode) {
     selectThemeMode.addEventListener('change', function () {
-      if (window.PhoneTheme && typeof window.PhoneTheme.setMode === 'function') {
-        window.PhoneTheme.setMode(this.value);
-      } else {
-        localStorage.setItem('phone_theme_mode', this.value);
-      }
-      syncThemeModeUI();
+      if (window.PhoneTheme && typeof window.PhoneTheme.setMode === 'function') window.PhoneTheme.setMode(this.value);
+      else localStorage.setItem('phone_theme_mode', this.value); syncThemeModeUI();
     });
   }
-
   window.addEventListener('phone:theme-changed', syncThemeModeUI);
-
-  var bottomBar = document.getElementById('lgBottomBar');
-  var backBtn = root.querySelector('.app-back');
-  var tabs = root.querySelectorAll('.lg-tab');
+  /* ===== 底栏 3 Tab 切换（返回键全 Tab 常驻） ===== */
+  var bottomBar = document.getElementById('lgBottomBar'), apBody = document.getElementById('apBody');
+  var tabs = root.querySelectorAll('.ap-tab');
   var iconTabLoaded = false;
-
   tabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
-      tabs.forEach(function (t) { t.classList.remove('active'); });
-      tab.classList.add('active');
       var target = tab.getAttribute('data-tab');
-      bottomBar.classList.toggle('is-icons', target === 'icons');
-      if (backBtn) backBtn.style.display = target === 'icons' ? 'none' : '';
-      root.querySelectorAll('.tab-panel').forEach(function (p) {
-        p.classList.toggle('active', p.id === 'panel-' + target);
-      });
+      tabs.forEach(function (t) { t.classList.toggle('active', t === tab); });
+      bottomBar.classList.toggle('is-icons', target === 'icons'); bottomBar.classList.toggle('is-widgets', target === 'widgets');
+      root.querySelectorAll('.ap-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'panel-' + target); });
+      if (apBody) apBody.scrollTop = 0;
       if (target === 'icons' && !iconTabLoaded) {
-        iconTabLoaded = true;
-        PhoneDB.get('home_screen_icon').then(syncHomeScreenIconUI);
-        renderIconGrid();
-        renderIconPacks();
+        iconTabLoaded = true; PhoneDB.get('home_screen_icon').then(syncHomeScreenIconUI);
+        renderIconGrid(); renderIconPacks();
       }
     });
   });
-
-  var switchSplash = document.getElementById('switchSplash');
-  var splashStatusSub = document.getElementById('splashStatusSub');
+  /* ===== 开屏与锁屏 ===== */
+  var switchSplash = document.getElementById('switchSplash'), splashStatusSub = document.getElementById('splashStatusSub');
   var btnPreviewSplash = document.getElementById('btnPreviewSplash');
-
   function getSplashEnabled() {
-    if (window.PhoneSplash && typeof window.PhoneSplash.isEnabled === 'function') {
-      return window.PhoneSplash.isEnabled();
-    }
+    if (window.PhoneSplash && typeof window.PhoneSplash.isEnabled === 'function') return window.PhoneSplash.isEnabled();
     var val = localStorage.getItem('phone_splash_enabled');
     return val !== '0' && val !== 'false';
   }
-
   function setSplashEnabled(enabled) {
-    if (window.PhoneSplash && typeof window.PhoneSplash.setEnabled === 'function') {
-      window.PhoneSplash.setEnabled(enabled);
-    } else {
-      localStorage.setItem('phone_splash_enabled', enabled ? '1' : '0');
-    }
+    if (window.PhoneSplash && typeof window.PhoneSplash.setEnabled === 'function') window.PhoneSplash.setEnabled(enabled);
+    else localStorage.setItem('phone_splash_enabled', enabled ? '1' : '0');
   }
-
-  function syncSplashUI(enabled) {
-    switchSplash.classList.toggle('on', enabled);
-    splashStatusSub.textContent = enabled ? '已开启' : '已关闭';
-  }
-
+  function syncSplashUI(enabled) { switchSplash.classList.toggle('on', enabled); splashStatusSub.textContent = enabled ? '已开启' : '已关闭'; }
   var splashOn = getSplashEnabled();
   syncSplashUI(splashOn);
-
   switchSplash.addEventListener('click', function () {
-    splashOn = !splashOn;
-    setSplashEnabled(splashOn);
+    splashOn = !splashOn; setSplashEnabled(splashOn);
     syncSplashUI(splashOn);
   });
-
   btnPreviewSplash.addEventListener('click', function (e) {
-    e.stopPropagation();
-    if (window.PhoneSplash && typeof window.PhoneSplash.play === 'function') {
-      window.PhoneSplash.play();
-    }
+    e.stopPropagation(); if (window.PhoneSplash && typeof window.PhoneSplash.play === 'function') window.PhoneSplash.play();
   });
-
-  var switchLock = document.getElementById('switchLock');
-  var rowLockWall = document.getElementById('rowLockWall');
-  var lockStatusSub = document.getElementById('lockStatusSub');
-  var btnPreviewLock = document.getElementById('btnPreviewLock');
-
+  var switchLock = document.getElementById('switchLock'), rowLockWall = document.getElementById('rowLockWall');
+  var lockStatusSub = document.getElementById('lockStatusSub'), btnPreviewLock = document.getElementById('btnPreviewLock');
   function syncLockUI(enabled) {
-    switchLock.classList.toggle('on', enabled);
-    rowLockWall.classList.toggle('hidden', !enabled);
-    btnPreviewLock.style.display = enabled ? 'inline-block' : 'none';
-    lockStatusSub.textContent = enabled ? '已开启' : '已关闭';
+    switchLock.classList.toggle('on', enabled); rowLockWall.classList.toggle('hidden', !enabled);
+    btnPreviewLock.style.display = enabled ? 'inline-block' : 'none'; lockStatusSub.textContent = enabled ? '已开启' : '已关闭';
   }
-
   var lockOn = localStorage.getItem('phone_lock_enabled') === '1';
   syncLockUI(lockOn);
-
   switchLock.addEventListener('click', function () {
-    lockOn = !lockOn;
-    localStorage.setItem('phone_lock_enabled', lockOn ? '1' : '0');
+    lockOn = !lockOn; localStorage.setItem('phone_lock_enabled', lockOn ? '1' : '0');
     syncLockUI(lockOn);
   });
-
-  btnPreviewLock.addEventListener('click', function (e) {
-    e.stopPropagation();
-    if (window.showLockScreen) window.showLockScreen();
-  });
-
-  var thumbLockWall = document.getElementById('thumbLockWall');
-  var resetLockWall = document.getElementById('resetLockWall');
-  var lockWallSub = document.getElementById('lockWallSub');
-  var inputLockWall = document.getElementById('inputLockWall');
-  var thumbHomeWall = document.getElementById('thumbHomeWall');
-  var resetHomeWall = document.getElementById('resetHomeWall');
-  var homeWallSub = document.getElementById('homeWallSub');
-  var inputHomeWall = document.getElementById('inputHomeWall');
-
+  btnPreviewLock.addEventListener('click', function (e) { e.stopPropagation(); if (window.showLockScreen) window.showLockScreen(); });
+  /* ===== 壁纸设置 ===== */
+  var thumbLockWall = document.getElementById('thumbLockWall'), resetLockWall = document.getElementById('resetLockWall');
+  var lockWallSub = document.getElementById('lockWallSub'), inputLockWall = document.getElementById('inputLockWall');
+  var thumbHomeWall = document.getElementById('thumbHomeWall'), resetHomeWall = document.getElementById('resetHomeWall');
+  var homeWallSub = document.getElementById('homeWallSub'), inputHomeWall = document.getElementById('inputHomeWall');
   function updateWallThumb(thumb, resetBtn, subEl, dataUrl) {
     if (dataUrl) {
-      thumb.style.backgroundImage = 'url("' + dataUrl + '")';
-      resetBtn.style.display = 'inline-block';
+      thumb.style.backgroundImage = 'url("' + dataUrl + '")'; resetBtn.style.display = 'inline-block';
       subEl.textContent = '已设置自定义壁纸';
     } else {
-      thumb.style.backgroundImage = '';
-      resetBtn.style.display = 'none';
+      thumb.style.backgroundImage = ''; resetBtn.style.display = 'none';
       subEl.textContent = '默认纯白（点击上传）';
     }
   }
-
-  PhoneDB.get('lock_wallpaper').then(function (val) {
-    updateWallThumb(thumbLockWall, resetLockWall, lockWallSub, val);
-  });
-  PhoneDB.get('home_wallpaper').then(function (val) {
-    updateWallThumb(thumbHomeWall, resetHomeWall, homeWallSub, val);
-  });
-
-  rowLockWall.addEventListener('click', function (e) {
-    if (e.target === resetLockWall) return;
-    inputLockWall.click();
-  });
-  document.getElementById('rowHomeWall').addEventListener('click', function (e) {
-    if (e.target === resetHomeWall) return;
-    inputHomeWall.click();
-  });
-
+  PhoneDB.get('lock_wallpaper').then(function (val) { updateWallThumb(thumbLockWall, resetLockWall, lockWallSub, val); });
+  PhoneDB.get('home_wallpaper').then(function (val) { updateWallThumb(thumbHomeWall, resetHomeWall, homeWallSub, val); });
+  rowLockWall.addEventListener('click', function (e) { if (e.target !== resetLockWall) inputLockWall.click(); });
+  document.getElementById('rowHomeWall').addEventListener('click', function (e) { if (e.target !== resetHomeWall) inputHomeWall.click(); });
   function readImageAsDataUrl(file, cb) {
     var reader = new FileReader();
-    reader.onload = function () { cb(reader.result); };
-    reader.readAsDataURL(file);
+    reader.onload = function () { cb(reader.result); }; reader.readAsDataURL(file);
   }
-
   inputLockWall.addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
     readImageAsDataUrl(file, function (url) {
-      PhoneDB.set('lock_wallpaper', url);
-      if (window.applyLockWallpaper) window.applyLockWallpaper(url);
+      PhoneDB.set('lock_wallpaper', url); if (window.applyLockWallpaper) window.applyLockWallpaper(url);
       updateWallThumb(thumbLockWall, resetLockWall, lockWallSub, url);
-    });
-    this.value = '';
+    }); this.value = '';
   });
-
   resetLockWall.addEventListener('click', function (e) {
-    e.stopPropagation();
-    PhoneDB.del('lock_wallpaper');
-    if (window.applyLockWallpaper) window.applyLockWallpaper('');
-    updateWallThumb(thumbLockWall, resetLockWall, lockWallSub, '');
+    e.stopPropagation(); PhoneDB.del('lock_wallpaper');
+    if (window.applyLockWallpaper) window.applyLockWallpaper(''); updateWallThumb(thumbLockWall, resetLockWall, lockWallSub, '');
   });
-
   inputHomeWall.addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
     readImageAsDataUrl(file, function (url) {
-      PhoneDB.set('home_wallpaper', url);
-      if (window.applyHomeWallpaper) window.applyHomeWallpaper(url);
+      PhoneDB.set('home_wallpaper', url); if (window.applyHomeWallpaper) window.applyHomeWallpaper(url);
       updateWallThumb(thumbHomeWall, resetHomeWall, homeWallSub, url);
-    });
-    this.value = '';
+    }); this.value = '';
   });
-
   resetHomeWall.addEventListener('click', function (e) {
-    e.stopPropagation();
-    PhoneDB.del('home_wallpaper');
-    if (window.applyHomeWallpaper) window.applyHomeWallpaper('');
-    updateWallThumb(thumbHomeWall, resetHomeWall, homeWallSub, '');
+    e.stopPropagation(); PhoneDB.del('home_wallpaper');
+    if (window.applyHomeWallpaper) window.applyHomeWallpaper(''); updateWallThumb(thumbHomeWall, resetHomeWall, homeWallSub, '');
   });
-
+  /* ===== 字体大小与字体管理 ===== */
   var fontSizeRange = document.getElementById('fontSizeRange');
   var savedSize = localStorage.getItem('phone_font_size') || '15';
-  fontSizeRange.value = savedSize;
-  document.documentElement.style.setProperty('--app-font-size', savedSize + 'px');
-
+  fontSizeRange.value = savedSize; document.documentElement.style.setProperty('--app-font-size', savedSize + 'px');
   fontSizeRange.addEventListener('input', function () {
-    var v = this.value;
-    localStorage.setItem('phone_font_size', v);
-    document.documentElement.style.setProperty('--app-font-size', v + 'px');
+    localStorage.setItem('phone_font_size', this.value);
+    document.documentElement.style.setProperty('--app-font-size', this.value + 'px');
   });
-
-  var rowFontToggle = document.getElementById('rowFontToggle');
-  var fontChevron = document.getElementById('fontChevron');
-  var fontAccordion = document.getElementById('fontAccordion');
-  var fontActiveSub = document.getElementById('fontActiveSub');
+  var rowFontToggle = document.getElementById('rowFontToggle'), fontChevron = document.getElementById('fontChevron');
+  var fontAccordion = document.getElementById('fontAccordion'), fontActiveSub = document.getElementById('fontActiveSub');
   var inputFont = document.getElementById('inputFont');
-
-  function getFontsList() {
-    try { return JSON.parse(localStorage.getItem('phone_fonts_list') || '[]'); }
-    catch (e) { return []; }
-  }
-  function saveFontsList(list) {
-    localStorage.setItem('phone_fonts_list', JSON.stringify(list));
-  }
-
+  function getFontsList() { try { return JSON.parse(localStorage.getItem('phone_fonts_list') || '[]'); } catch (e) { return []; } }
+  function saveFontsList(list) { localStorage.setItem('phone_fonts_list', JSON.stringify(list)); }
   function renderFontList() {
     var list = getFontsList();
     var activeId = localStorage.getItem('phone_active_font_id') || '';
     var activeItem = list.find(function (f) { return f.id === activeId; });
     fontActiveSub.textContent = activeItem ? activeItem.name : '系统默认';
-
     var html =
-      '<div class="font-item ' + (!activeId ? 'active' : '') + '" data-font-id="">' +
-        '<div class="font-item-name">系统默认</div>' +
-        '<div class="font-item-actions"><span class="font-check">✓</span></div>' +
+      '<div class="ap-font-item ' + (!activeId ? 'active' : '') + '" data-font-id=""><div class="ap-font-name">系统默认</div><div class="ap-font-actions"><span class="ap-font-check">' + SVG.check + '</span></div>' +
       '</div>';
-
     list.forEach(function (f) {
       html +=
-        '<div class="font-item ' + (activeId === f.id ? 'active' : '') + '" data-font-id="' + f.id + '">' +
-          '<div class="font-item-name">' + f.name + '</div>' +
-          '<div class="font-item-actions">' +
-            '<span class="font-del" data-del-font="' + f.id + '">删除</span>' +
-            '<span class="font-check">✓</span>' +
-          '</div>' +
+        '<div class="ap-font-item ' + (activeId === f.id ? 'active' : '') + '" data-font-id="' + esc(f.id) + '"><div class="ap-font-name">' + esc(f.name) + '</div><div class="ap-font-actions">' +
+            '<span class="ap-font-del" data-del-font="' + esc(f.id) + '">删除</span><span class="ap-font-check">' + SVG.check + '</span></div>' +
         '</div>';
-    });
-
-    html += '<div class="font-add-btn" id="btnAddFont">+ 上传字体（ttf / otf / woff）</div>';
+    }); html += '<div class="ap-font-add" id="btnAddFont">' + SVG.plusSm + '<span>上传字体（ttf / otf / woff）</span></div>';
     fontAccordion.innerHTML = html;
   }
-
   renderFontList();
-
   rowFontToggle.addEventListener('click', function () {
     var isOpen = fontAccordion.classList.toggle('open');
     fontChevron.classList.toggle('open', isOpen);
   });
-
   fontAccordion.addEventListener('click', function (e) {
-    if (e.target.id === 'btnAddFont') {
-      inputFont.click();
-      return;
-    }
-    var delId = e.target.getAttribute('data-del-font');
-    if (delId) {
+    if (e.target.closest('#btnAddFont')) { inputFont.click(); return; }
+    var delBtn = e.target.closest('[data-del-font]');
+    if (delBtn) {
       e.stopPropagation();
-      var list = getFontsList().filter(function (f) { return f.id !== delId; });
-      saveFontsList(list);
-      PhoneDB.del('font_' + delId);
+      var delId = delBtn.getAttribute('data-del-font');
+      saveFontsList(getFontsList().filter(function (f) { return f.id !== delId; })); PhoneDB.del('font_' + delId);
       if (localStorage.getItem('phone_active_font_id') === delId) {
-        localStorage.removeItem('phone_active_font_id');
-        if (window.applyCustomFont) window.applyCustomFont('');
+        localStorage.removeItem('phone_active_font_id'); if (window.applyCustomFont) window.applyCustomFont('');
       }
-      renderFontList();
-      return;
+      renderFontList(); return;
     }
-    var item = e.target.closest('.font-item');
+    var item = e.target.closest('.ap-font-item');
     if (item) {
       var fid = item.getAttribute('data-font-id');
       if (!fid) {
-        localStorage.removeItem('phone_active_font_id');
-        if (window.applyCustomFont) window.applyCustomFont('');
+        localStorage.removeItem('phone_active_font_id'); if (window.applyCustomFont) window.applyCustomFont('');
         renderFontList();
       } else {
         localStorage.setItem('phone_active_font_id', fid);
-        PhoneDB.get('font_' + fid).then(function (buf) {
-          if (buf && window.applyCustomFont) window.applyCustomFont(buf, fid);
-          renderFontList();
-        });
+        PhoneDB.get('font_' + fid).then(function (buf) { if (buf && window.applyCustomFont) window.applyCustomFont(buf, fid); renderFontList(); });
       }
     }
   });
-
   inputFont.addEventListener('change', function () {
     var files = Array.prototype.slice.call(this.files || []);
     if (!files.length) return;
-    var list = getFontsList();
-    var chain = Promise.resolve();
+    var list = getFontsList(), chain = Promise.resolve();
     files.forEach(function (file, idx) {
       chain = chain.then(function () {
         return file.arrayBuffer().then(function (buf) {
           var id = 'f_' + Date.now() + '_' + idx;
-          list.push({ id: id, name: file.name });
-          PhoneDB.set('font_' + id, buf);
-          localStorage.setItem('phone_active_font_id', id);
-          if (window.applyCustomFont) window.applyCustomFont(buf, id);
+          list.push({ id: id, name: file.name }); PhoneDB.set('font_' + id, buf);
+          localStorage.setItem('phone_active_font_id', id); if (window.applyCustomFont) window.applyCustomFont(buf, id);
         });
       });
-    });
-    chain.then(function () {
-      saveFontsList(list);
-      renderFontList();
-    });
+    }); chain.then(function () { saveFontsList(list); renderFontList(); showToast('字体已应用'); });
     this.value = '';
   });
-
-  var boxDefaultHomeIcon = document.getElementById('boxDefaultHomeIcon');
-  var labelHomeIcon = document.getElementById('labelHomeIcon');
-  var resetHomeIcon = document.getElementById('resetHomeIcon');
-  var inputHomeScreenIcon = document.getElementById('inputHomeScreenIcon');
-
+  /* ===== 主屏图标与应用图标 ===== */
+  var boxDefaultHomeIcon = document.getElementById('boxDefaultHomeIcon'), labelHomeIcon = document.getElementById('labelHomeIcon');
+  var resetHomeIcon = document.getElementById('resetHomeIcon'), inputHomeScreenIcon = document.getElementById('inputHomeScreenIcon');
   function syncHomeScreenIconUI(url) {
     if (url) {
-      boxDefaultHomeIcon.style.backgroundImage = 'url("' + url + '")';
-      boxDefaultHomeIcon.classList.add('has-img');
+      boxDefaultHomeIcon.style.backgroundImage = 'url("' + url + '")'; boxDefaultHomeIcon.classList.add('has-img');
       labelHomeIcon.textContent = '已设置';
     } else {
-      boxDefaultHomeIcon.style.backgroundImage = '';
-      boxDefaultHomeIcon.classList.remove('has-img');
+      boxDefaultHomeIcon.style.backgroundImage = ''; boxDefaultHomeIcon.classList.remove('has-img');
       labelHomeIcon.textContent = '默认';
     }
   }
-
-  document.getElementById('btnUploadHomeIcon').addEventListener('click', function () {
-    inputHomeScreenIcon.click();
-  });
-
+  document.getElementById('btnUploadHomeIcon').addEventListener('click', function () { inputHomeScreenIcon.click(); });
   inputHomeScreenIcon.addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file) return;
     var objUrl = URL.createObjectURL(file);
     compressIconDataUrl(objUrl, 192).then(function (compressed) {
-      URL.revokeObjectURL(objUrl);
-      if (!compressed) return;
-      PhoneDB.set('home_screen_icon', compressed);
-      if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(compressed);
+      URL.revokeObjectURL(objUrl); if (!compressed) return;
+      PhoneDB.set('home_screen_icon', compressed); if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(compressed);
       syncHomeScreenIconUI(compressed);
-    });
-    this.value = '';
+    }); this.value = '';
   });
-
   resetHomeIcon.addEventListener('click', function (e) {
-    e.stopPropagation();
-    PhoneDB.del('home_screen_icon');
-    if (window.applyHomeScreenIcon) window.applyHomeScreenIcon('');
-    syncHomeScreenIconUI('');
+    e.stopPropagation(); PhoneDB.del('home_screen_icon');
+    if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(''); syncHomeScreenIconUI('');
   });
-
-  var iconGrid = document.getElementById('iconGrid');
-  var inputAppIcon = document.getElementById('inputAppIcon');
+  var iconGrid = document.getElementById('iconGrid'), inputAppIcon = document.getElementById('inputAppIcon');
   var editingAppId = '';
-
-  function setGridBoxPreview(box, app, url) {
+  function setGridBoxPreview(box, url) {
     if (url) {
-      box.style.backgroundImage = 'url("' + url + '")';
-      box.style.fontSize = '0';
-      box.classList.add('has-img');
-    } else {
-      box.style.backgroundImage = '';
-      box.style.fontSize = '';
-      box.classList.remove('has-img');
-    }
+      box.style.backgroundImage = 'url("' + url + '")'; box.classList.add('has-img');
+    } else { box.style.backgroundImage = ''; box.classList.remove('has-img'); }
   }
-
   function renderIconGrid() {
-    var html = '';
+    iconGrid.innerHTML = APPS_LIST.map(function (app) {
+      return (
+        '<div class="ap-icon-item" data-icon-app="' + app.id + '"><div class="ap-icon-box" id="gridIcon-' + app.id + '"><svg class="ap-icon-svg" viewBox="0 0 24 24">' + app.svg + '</svg>' +
+            '<span class="ap-reset-badge" data-reset-icon="' + app.id + '">' + SVG.close + '</span></div><div class="ap-icon-name">' + app.name + '</div>' +
+        '</div>'
+      );
+    }).join('');
     APPS_LIST.forEach(function (app) {
-      html +=
-        '<div class="icon-grid-item" data-icon-app="' + app.id + '">' +
-          '<div class="icon-grid-box ' + app.bg + '" id="gridIcon-' + app.id + '">' +
-            app.emoji +
-            '<span class="icon-reset-badge" data-reset-icon="' + app.id + '">×</span>' +
-          '</div>' +
-          '<div class="icon-grid-name">' + app.name + '</div>' +
-        '</div>';
-    });
-    iconGrid.innerHTML = html;
-
-    APPS_LIST.forEach(function (app) {
-      PhoneDB.get('icon_' + app.id).then(function (url) {
-        var box = document.getElementById('gridIcon-' + app.id);
-        if (box) setGridBoxPreview(box, app, url);
-      });
+      PhoneDB.get('icon_' + app.id).then(function (url) { var box = document.getElementById('gridIcon-' + app.id); if (box) setGridBoxPreview(box, url); });
     });
   }
-
   iconGrid.addEventListener('click', function (e) {
-    var resetId = e.target.getAttribute('data-reset-icon');
-    if (resetId) {
+    var resetBtn = e.target.closest('[data-reset-icon]');
+    if (resetBtn) {
       e.stopPropagation();
-      PhoneDB.del('icon_' + resetId);
-      if (window.applyAppIcon) window.applyAppIcon(resetId, '');
+      var resetId = resetBtn.getAttribute('data-reset-icon');
+      PhoneDB.del('icon_' + resetId); if (window.applyAppIcon) window.applyAppIcon(resetId, '');
       var box = document.getElementById('gridIcon-' + resetId);
-      var appObj = APPS_LIST.find(function (a) { return a.id === resetId; });
-      if (box) setGridBoxPreview(box, appObj, '');
-      return;
+      if (box) setGridBoxPreview(box, ''); return;
     }
-    var item = e.target.closest('.icon-grid-item');
-    if (item) {
-      editingAppId = item.getAttribute('data-icon-app');
-      inputAppIcon.click();
-    }
+    var item = e.target.closest('.ap-icon-item');
+    if (item) { editingAppId = item.getAttribute('data-icon-app'); inputAppIcon.click(); }
   });
-
   inputAppIcon.addEventListener('change', function () {
     var file = this.files && this.files[0];
     if (!file || !editingAppId) return;
-    var targetId = editingAppId;
-    var objUrl = URL.createObjectURL(file);
+    var targetId = editingAppId, objUrl = URL.createObjectURL(file);
     compressIconDataUrl(objUrl, 192).then(function (compressed) {
-      URL.revokeObjectURL(objUrl);
-      if (!compressed) return;
-      PhoneDB.set('icon_' + targetId, compressed);
-      if (window.applyAppIcon) window.applyAppIcon(targetId, compressed);
+      URL.revokeObjectURL(objUrl); if (!compressed) return;
+      PhoneDB.set('icon_' + targetId, compressed); if (window.applyAppIcon) window.applyAppIcon(targetId, compressed);
       var box = document.getElementById('gridIcon-' + targetId);
-      var appObj = APPS_LIST.find(function (a) { return a.id === targetId; });
-      if (box) setGridBoxPreview(box, appObj, compressed);
-    });
-    this.value = '';
+      if (box) setGridBoxPreview(box, compressed);
+    }); this.value = '';
   });
-
-  /* ===== 隐写极简卡片 PNG 图标包导出 / 导入 ===== */
-  var STEGO_W = 1080;
-  var STEGO_H = 1920;
-  var STEGO_MAGIC = [0x37, 0x37, 0x50, 0x4B];
-  var PACK_COLS = 4;
-  var PACK_ROWS = 5;
-  var IMPORT_CELL = 192;
-
-  var btnExportIconPack = document.getElementById('btnExportIconPack');
-  var btnImportIconPack = document.getElementById('btnImportIconPack');
-  var inputIconPack = document.getElementById('inputIconPack');
-  var iconSecTitle = document.getElementById('iconSecTitle');
-  var iconPackModal = document.getElementById('iconPackModal');
-  var iconPackPreviewImg = document.getElementById('iconPackPreviewImg');
-  var packMetaEditor = document.getElementById('packMetaEditor');
-  var inputPackAuthor = document.getElementById('inputPackAuthor');
-  var inputPackNote = document.getElementById('inputPackNote');
-  var btnApplyPackMeta = document.getElementById('btnApplyPackMeta');
-  var btnCloseIconPack = document.getElementById('btnCloseIconPack');
-  var btnEditPackMeta = document.getElementById('btnEditPackMeta');
-  var btnSaveIconPack = document.getElementById('btnSaveIconPack');
-  var lastExportDataUrl = '';
-  var lastExportBlob = null;
-
+  /* ===== 隐写 PNG 图标包导出 / 导入（保持 1080×1920 原画布与兼容逻辑） ===== */
+  var STEGO_W = 1080, STEGO_H = 1920, STEGO_MAGIC = [0x37, 0x37, 0x50, 0x4B];
+  var PACK_COLS = 4, PACK_ROWS = 5, IMPORT_CELL = 192;
+  var btnExportIconPack = document.getElementById('btnExportIconPack'), btnImportIconPack = document.getElementById('btnImportIconPack');
+  var inputIconPack = document.getElementById('inputIconPack'), iconPackModal = document.getElementById('iconPackModal');
+  var iconPackPreviewImg = document.getElementById('iconPackPreviewImg'), packMetaEditor = document.getElementById('packMetaEditor');
+  var inputPackAuthor = document.getElementById('inputPackAuthor'), inputPackNote = document.getElementById('inputPackNote');
+  var btnApplyPackMeta = document.getElementById('btnApplyPackMeta'), btnCloseIconPack = document.getElementById('btnCloseIconPack');
+  var btnEditPackMeta = document.getElementById('btnEditPackMeta'), btnSaveIconPack = document.getElementById('btnSaveIconPack');
+  var lastExportDataUrl = '', lastExportBlob = null;
+  function syncPackModalViewport() {
+    if (!iconPackModal.classList.contains('open')) return;
+    var vv = window.visualViewport;
+    if (!vv) return;
+    var kbOpen = (window.innerHeight - vv.height) > 120;
+    iconPackModal.classList.toggle('is-kb-open', kbOpen); iconPackModal.style.height = kbOpen ? (vv.height + 'px') : '';
+    iconPackModal.style.top = kbOpen ? (vv.offsetTop + 'px') : '';
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncPackModalViewport);
+    window.visualViewport.addEventListener('scroll', syncPackModalViewport);
+  }
   function getPackMeta() {
     return {
       author: localStorage.getItem('phone_icon_pack_author') || '77',
       note: localStorage.getItem('phone_icon_pack_note') || 'Keep Original Image'
     };
   }
-
   function loadImage(src) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
-      img.onload = function () { resolve(img); };
-      img.onerror = function () { reject(new Error('load failed')); };
+      img.onload = function () { resolve(img); }; img.onerror = function () { reject(new Error('load failed')); };
       img.src = src;
     });
   }
-
   function compressIconDataUrl(url, size) {
     return loadImage(url).then(function (img) {
       var c = document.createElement('canvas');
-      c.width = size;
-      c.height = size;
+      c.width = size; c.height = size;
       var ctx = c.getContext('2d');
-      var iw = img.naturalWidth || img.width;
-      var ih = img.naturalHeight || img.height;
-      var scale = Math.max(size / iw, size / ih);
-      var sw = size / scale;
-      var sh = size / scale;
-      var sx = (iw - sw) / 2;
-      var sy = (ih - sh) / 2;
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      var scale = Math.max(size / iw, size / ih), sw = size / scale, sh = size / scale;
+      ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, size, size);
       var webp = c.toDataURL('image/webp', 0.86);
-      if (webp.indexOf('data:image/webp') === 0) return webp;
-      return c.toDataURL('image/png');
+      return webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/png');
     }).catch(function () { return ''; });
   }
-
   function makePackThumb(src) {
     return loadImage(src).then(function (img) {
       var c = document.createElement('canvas');
-      c.width = 180;
-      c.height = 320;
-      c.getContext('2d').drawImage(img, 0, 0, 180, 320);
+      c.width = 180; c.height = 320; c.getContext('2d').drawImage(img, 0, 0, 180, 320);
       var webp = c.toDataURL('image/webp', 0.8);
       return webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/jpeg', 0.8);
     }).catch(function () { return ''; });
   }
-
   function encodeStegoIntoImageData(imgData, payloadBytes) {
-    var data = imgData.data;
-    var totalLen = payloadBytes.length;
-    var header = [
-      STEGO_MAGIC[0], STEGO_MAGIC[1], STEGO_MAGIC[2], STEGO_MAGIC[3],
-      (totalLen >>> 24) & 255, (totalLen >>> 16) & 255, (totalLen >>> 8) & 255, totalLen & 255
-    ];
+    var data = imgData.data, totalLen = payloadBytes.length;
     var all = new Uint8Array(8 + totalLen);
-    all.set(header, 0);
-    all.set(payloadBytes, 8);
-    if (all.length > Math.floor(((data.length / 4) * 3) / 4)) throw new Error('pack_too_large');
+    all.set([STEGO_MAGIC[0], STEGO_MAGIC[1], STEGO_MAGIC[2], STEGO_MAGIC[3], (totalLen >>> 24) & 255, (totalLen >>> 16) & 255, (totalLen >>> 8) & 255, totalLen & 255], 0);
+    all.set(payloadBytes, 8); if (all.length > Math.floor(((data.length / 4) * 3) / 4)) throw new Error('pack_too_large');
     var chanIdx = 0;
     for (var i = 0; i < all.length; i++) {
       var b = all[i];
       for (var shift = 6; shift >= 0; shift -= 2) {
-        if ((chanIdx & 3) === 3) chanIdx++;
-        data[chanIdx] = (data[chanIdx] & 0xFC) | ((b >> shift) & 3);
+        if ((chanIdx & 3) === 3) chanIdx++; data[chanIdx] = (data[chanIdx] & 0xFC) | ((b >> shift) & 3);
         chanIdx++;
       }
     }
     return imgData;
   }
-
   function decodeStegoFromImageData(imgData) {
-    var data = imgData.data;
-    var maxBytes = Math.floor(((data.length / 4) * 3) / 4);
+    var data = imgData.data, maxBytes = Math.floor(((data.length / 4) * 3) / 4);
     if (maxBytes < 16) return null;
     var chanIdx = 0;
     function readByte() {
       var val = 0;
       for (var k = 0; k < 4; k++) {
-        if ((chanIdx & 3) === 3) chanIdx++;
-        val = (val << 2) | (data[chanIdx] & 3);
+        if ((chanIdx & 3) === 3) chanIdx++; val = (val << 2) | (data[chanIdx] & 3);
         chanIdx++;
       }
       return val;
     }
-    for (var m = 0; m < 4; m++) {
-      if (readByte() !== STEGO_MAGIC[m]) return null;
-    }
+    for (var m = 0; m < 4; m++) if (readByte() !== STEGO_MAGIC[m]) return null;
     var len = ((readByte() << 24) | (readByte() << 16) | (readByte() << 8) | readByte()) >>> 0;
     if (!len || len > maxBytes - 8) return null;
     var out = new Uint8Array(len);
-    for (var i = 0; i < len; i++) out[i] = readByte();
-    return JSON.parse(new TextDecoder().decode(out));
+    for (var i = 0; i < len; i++) out[i] = readByte(); return JSON.parse(new TextDecoder().decode(out));
   }
-
   function buildStegoPayloadBytes(iconSize) {
     return Promise.all(APPS_LIST.map(function (app) {
-      return PhoneDB.get('icon_' + app.id).then(function (url) {
-        return url ? compressIconDataUrl(url, iconSize) : '';
-      });
+      return PhoneDB.get('icon_' + app.id).then(function (url) { return url ? compressIconDataUrl(url, iconSize) : ''; });
     })).then(function (compressed) {
       var iconsMap = {};
       APPS_LIST.forEach(function (app, idx) { iconsMap[app.id] = compressed[idx] || ''; });
       return new TextEncoder().encode(JSON.stringify({ v: 1, icons: iconsMap }));
     });
   }
-
   function roundRectPath(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
-
   function fitText(ctx, text, maxW) {
     var s = String(text || '');
     if (ctx.measureText(s).width <= maxW) return s;
-    while (s.length > 1 && ctx.measureText(s + '...').width > maxW) s = s.slice(0, -1);
-    return s + '...';
+    while (s.length > 1 && ctx.measureText(s + '...').width > maxW) s = s.slice(0, -1); return s + '...';
   }
-
   function drawP2Face(ctx, cx, cy) {
     ctx.fillStyle = '#0d0d0d';
     [-124, 124].forEach(function (dx) {
-      var ex = cx + dx;
-      var topY = cy - 64;
-      var botY = cy + 36;
-      ctx.beginPath();
-      ctx.moveTo(ex - 45, topY);
-      ctx.lineTo(ex + 45, topY);
+      var ex = cx + dx, topY = cy - 64, botY = cy + 36;
+      ctx.beginPath(); ctx.moveTo(ex - 45, topY); ctx.lineTo(ex + 45, topY);
       ctx.bezierCurveTo(ex + 50, topY + 62, ex + 30, botY, ex, botY);
-      ctx.bezierCurveTo(ex - 30, botY, ex - 50, topY + 62, ex - 45, topY);
-      ctx.closePath();
-      ctx.fill();
-    });
-    roundRectPath(ctx, cx - 39, cy + 58, 78, 13, 3);
-    ctx.fill();
+      ctx.bezierCurveTo(ex - 30, botY, ex - 50, topY + 62, ex - 45, topY); ctx.closePath(); ctx.fill();
+    }); roundRectPath(ctx, cx - 39, cy + 58, 78, 13, 3); ctx.fill();
   }
-
   function buildCurrentPackCanvas(opts) {
     var meta = Object.assign(getPackMeta(), opts || {});
     var canvas = document.createElement('canvas');
-    canvas.width = STEGO_W;
-    canvas.height = STEGO_H;
+    canvas.width = STEGO_W; canvas.height = STEGO_H;
     var ctx = canvas.getContext('2d');
-
     var bgGrad = ctx.createLinearGradient(0, 0, STEGO_W, STEGO_H);
-    bgGrad.addColorStop(0, '#f4f4f6');
-    bgGrad.addColorStop(1, '#eaeaef');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, STEGO_W, STEGO_H);
-
+    bgGrad.addColorStop(0, '#f4f4f6'); bgGrad.addColorStop(1, '#eaeaef');
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, STEGO_W, STEGO_H);
     var cardX = 96, cardY = 170, cardW = 888, cardH = 1580;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.06)';
-    ctx.shadowBlur = 44;
-    ctx.shadowOffsetY = 16;
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 68);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.restore();
-
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.06)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 16;
+    roundRectPath(ctx, cardX, cardY, cardW, cardH, 68); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore();
     var boxX = cardX + 64, boxY = cardY + 64, boxW = cardW - 128, boxH = 440;
-    roundRectPath(ctx, boxX, boxY, boxW, boxH, 38);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ebebef';
-    ctx.stroke();
-
-    drawP2Face(ctx, boxX + boxW / 2, boxY + boxH / 2);
-
+    roundRectPath(ctx, boxX, boxY, boxW, boxH, 38); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ebebef'; ctx.stroke(); drawP2Face(ctx, boxX + boxW / 2, boxY + boxH / 2);
     var fontStack = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif';
-    ctx.fillStyle = '#111111';
-    ctx.font = '700 46px ' + fontStack;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#111111'; ctx.font = '700 46px ' + fontStack; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText('ᗜ - ᗜ.PNG', boxX, boxY + boxH + 104);
-
     var now = new Date();
     var dateStr = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
-    var rows = [
-      'Icon Pack',
-      dateStr,
-      'By ' + (meta.author || '77'),
-      meta.note || 'Keep Original Image',
-      'From 77 Phone'
-    ];
-
-    rows.forEach(function (txt, i) {
+    ['Icon Pack', dateStr, 'By ' + (meta.author || '77'), meta.note || 'Keep Original Image', 'From 77 Phone'].forEach(function (txt, i) {
       var ry = boxY + boxH + 206 + i * 106;
-      roundRectPath(ctx, boxX, ry - 24, 48, 48, 12);
-      ctx.fillStyle = '#111111';
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 25px ' + fontStack;
-      ctx.textAlign = 'center';
-      ctx.fillText(String(i + 1), boxX + 24, ry + 1);
-
-      ctx.fillStyle = '#1c1c1e';
-      ctx.font = '400 34px ' + fontStack;
-      ctx.textAlign = 'left';
-      ctx.fillText(fitText(ctx, txt, boxW - 116), boxX + 76, ry + 1);
-
-      ctx.fillStyle = '#d1d1d6';
-      ctx.beginPath();
-      var tx = boxX + boxW - 10;
-      ctx.moveTo(tx - 15, ry - 9);
-      ctx.lineTo(tx, ry);
-      ctx.lineTo(tx - 15, ry + 9);
-      ctx.closePath();
-      ctx.fill();
+      roundRectPath(ctx, boxX, ry - 24, 48, 48, 12); ctx.fillStyle = '#111111'; ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 25px ' + fontStack; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), boxX + 24, ry + 1);
+      ctx.fillStyle = '#1c1c1e'; ctx.font = '400 34px ' + fontStack; ctx.textAlign = 'left'; ctx.fillText(fitText(ctx, txt, boxW - 116), boxX + 76, ry + 1);
+      ctx.fillStyle = '#d1d1d6'; ctx.beginPath(); var tx = boxX + boxW - 10;
+      ctx.moveTo(tx - 15, ry - 9); ctx.lineTo(tx, ry); ctx.lineTo(tx - 15, ry + 9); ctx.closePath(); ctx.fill();
     });
-
     var btnY = cardY + cardH - 64 - 116;
-    roundRectPath(ctx, boxX, btnY, boxW, 116, 58);
-    ctx.fillStyle = '#111111';
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 35px ' + fontStack;
-    ctx.textAlign = 'center';
-    ctx.fillText('IMPORT', boxX + boxW / 2, btnY + 59);
-
+    roundRectPath(ctx, boxX, btnY, boxW, 116, 58); ctx.fillStyle = '#111111'; ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 35px ' + fontStack; ctx.textAlign = 'center'; ctx.fillText('IMPORT', boxX + boxW / 2, btnY + 59);
     var maxBytes = Math.floor((STEGO_W * STEGO_H * 3) / 4) - 8;
-    return buildStegoPayloadBytes(144).then(function (bytes) {
-      return bytes.length <= maxBytes ? bytes : buildStegoPayloadBytes(112);
-    }).then(function (bytes) {
-      return bytes.length <= maxBytes ? bytes : buildStegoPayloadBytes(88);
-    }).then(function (bytes) {
-      var imgData = ctx.getImageData(0, 0, STEGO_W, STEGO_H);
-      encodeStegoIntoImageData(imgData, bytes);
-      ctx.putImageData(imgData, 0, 0);
-      return canvas;
-    });
+    return buildStegoPayloadBytes(144).then(function (b) { return b.length <= maxBytes ? b : buildStegoPayloadBytes(112); })
+      .then(function (b) { return b.length <= maxBytes ? b : buildStegoPayloadBytes(88); })
+      .then(function (bytes) {
+        var imgData = ctx.getImageData(0, 0, STEGO_W, STEGO_H);
+        encodeStegoIntoImageData(imgData, bytes); ctx.putImageData(imgData, 0, 0);
+        return canvas;
+      });
   }
-
   function detectLegacyLayout(img) {
-    var iw = img.naturalWidth || img.width;
-    var ih = img.naturalHeight || img.height;
-    var ratio = iw / ih;
-    if (Math.abs(ratio - (1080 / 2340)) < 0.03) {
-      return { padX: iw * (80 / 1080), padY: ih * (590 / 2340), gapX: iw * (40 / 1080), gapY: ih * (40 / 2340), cellW: iw * (200 / 1080), cellH: ih * (200 / 2340) };
-    }
-    if (Math.abs(ratio - (1004 / 1240)) < 0.008) {
-      return { padX: iw * (48 / 1004), padY: ih * (48 / 1240), gapX: iw * (36 / 1004), gapY: ih * (36 / 1240), cellW: iw * (200 / 1004), cellH: ih * (200 / 1240) };
-    }
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, ratio = iw / ih;
+    if (Math.abs(ratio - (1080 / 2340)) < 0.03) return { padX: iw * (80 / 1080), padY: ih * (590 / 2340), gapX: iw * (40 / 1080), gapY: ih * (40 / 2340), cellW: iw * (200 / 1080), cellH: ih * (200 / 2340) };
+    if (Math.abs(ratio - (1004 / 1240)) < 0.008) return { padX: iw * (48 / 1004), padY: ih * (48 / 1240), gapX: iw * (36 / 1004), gapY: ih * (36 / 1240), cellW: iw * (200 / 1004), cellH: ih * (200 / 1240) };
     return { padX: 0, padY: 0, gapX: 0, gapY: 0, cellW: iw / PACK_COLS, cellH: ih / PACK_ROWS };
   }
-
   function applyPackFromImageSrc(src) {
     return loadImage(src).then(function (img) {
-      var iw = img.naturalWidth || img.width;
-      var ih = img.naturalHeight || img.height;
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
       var fullCanvas = document.createElement('canvas');
-      fullCanvas.width = iw;
-      fullCanvas.height = ih;
+      fullCanvas.width = iw; fullCanvas.height = ih;
       var fullCtx = fullCanvas.getContext('2d');
       fullCtx.drawImage(img, 0, 0);
-
       var decoded = null;
       try { decoded = decodeStegoFromImageData(fullCtx.getImageData(0, 0, iw, ih)); } catch (e) {}
-
       var chain = Promise.resolve();
       if (decoded && decoded.icons) {
         APPS_LIST.forEach(function (app) {
           var iconUrl = decoded.icons[app.id] || '';
           if (window.applyAppIcon) window.applyAppIcon(app.id, iconUrl);
           var box = document.getElementById('gridIcon-' + app.id);
-          if (box) setGridBoxPreview(box, app, iconUrl);
-          chain = chain.then(function () {
-            return iconUrl ? PhoneDB.set('icon_' + app.id, iconUrl) : PhoneDB.del('icon_' + app.id);
-          });
-        });
-        return chain;
+          if (box) setGridBoxPreview(box, iconUrl);
+          chain = chain.then(function () { return iconUrl ? PhoneDB.set('icon_' + app.id, iconUrl) : PhoneDB.del('icon_' + app.id); });
+        }); return chain;
       }
-
-      var layout = detectLegacyLayout(img);
-      var tileCanvas = document.createElement('canvas');
-      tileCanvas.width = IMPORT_CELL;
-      tileCanvas.height = IMPORT_CELL;
+      var layout = detectLegacyLayout(img), tileCanvas = document.createElement('canvas');
+      tileCanvas.width = IMPORT_CELL; tileCanvas.height = IMPORT_CELL;
       var tileCtx = tileCanvas.getContext('2d');
-
       APPS_LIST.forEach(function (app, idx) {
         if (idx >= PACK_COLS * PACK_ROWS) return;
-        var col = idx % PACK_COLS;
-        var row = Math.floor(idx / PACK_COLS);
-        var sx = layout.padX + col * (layout.cellW + layout.gapX);
-        var sy = layout.padY + row * (layout.cellH + layout.gapY);
+        var sx = layout.padX + (idx % PACK_COLS) * (layout.cellW + layout.gapX);
+        var sy = layout.padY + Math.floor(idx / PACK_COLS) * (layout.cellH + layout.gapY);
         tileCtx.clearRect(0, 0, IMPORT_CELL, IMPORT_CELL);
         tileCtx.drawImage(img, sx, sy, layout.cellW, layout.cellH, 0, 0, IMPORT_CELL, IMPORT_CELL);
         var tileUrl = tileCanvas.toDataURL('image/png');
         if (window.applyAppIcon) window.applyAppIcon(app.id, tileUrl);
         var box = document.getElementById('gridIcon-' + app.id);
-        if (box) setGridBoxPreview(box, app, tileUrl);
+        if (box) setGridBoxPreview(box, tileUrl);
         chain = chain.then(function () { return PhoneDB.set('icon_' + app.id, tileUrl); });
-      });
-      return chain;
+      }); return chain;
     });
   }
-
   function renderExportModal(opts) {
     btnExportIconPack.textContent = '生成中...';
     return buildCurrentPackCanvas(opts).then(function (canvas) {
-      lastExportDataUrl = canvas.toDataURL('image/png');
-      iconPackPreviewImg.src = lastExportDataUrl;
-      iconPackModal.classList.add('open');
+      lastExportDataUrl = canvas.toDataURL('image/png'); iconPackPreviewImg.src = lastExportDataUrl;
+      iconPackModal.classList.add('open'); syncPackModalViewport();
       btnExportIconPack.textContent = '导出 PNG';
-      if (canvas.toBlob) {
-        canvas.toBlob(function (blob) { lastExportBlob = blob; }, 'image/png');
-      } else {
-        lastExportBlob = null;
-      }
-    }).catch(function () {
-      btnExportIconPack.textContent = '导出 PNG';
-    });
+      if (canvas.toBlob) canvas.toBlob(function (blob) { lastExportBlob = blob; }, 'image/png'); else lastExportBlob = null;
+    }).catch(function () { btnExportIconPack.textContent = '导出 PNG'; showToast('导出失败'); });
   }
-
   function closeExportModal() {
-    iconPackModal.classList.remove('open');
-    packMetaEditor.style.display = 'none';
+    iconPackModal.classList.remove('open', 'is-kb-open'); iconPackModal.style.height = '';
+    iconPackModal.style.top = ''; packMetaEditor.classList.remove('open');
   }
-
-  btnExportIconPack.addEventListener('click', function () {
-    packMetaEditor.style.display = 'none';
-    renderExportModal();
-  });
-
+  btnExportIconPack.addEventListener('click', function () { packMetaEditor.classList.remove('open'); renderExportModal(); });
   btnEditPackMeta.addEventListener('click', function () {
-    var show = packMetaEditor.style.display !== 'flex';
-    if (show) {
+    var open = packMetaEditor.classList.toggle('open');
+    if (open) {
       var meta = getPackMeta();
-      inputPackAuthor.value = meta.author;
-      inputPackNote.value = meta.note;
-      packMetaEditor.style.display = 'flex';
-    } else {
-      packMetaEditor.style.display = 'none';
+      inputPackAuthor.value = meta.author; inputPackNote.value = meta.note;
     }
   });
-
   btnApplyPackMeta.addEventListener('click', function () {
     localStorage.setItem('phone_icon_pack_author', inputPackAuthor.value.trim() || '77');
     localStorage.setItem('phone_icon_pack_note', inputPackNote.value.trim() || 'Keep Original Image');
-    packMetaEditor.style.display = 'none';
-    renderExportModal();
-  });
-
-  btnCloseIconPack.addEventListener('click', closeExportModal);
-
-  iconPackModal.addEventListener('click', function (e) {
-    if (e.target === iconPackModal) closeExportModal();
-  });
-
+    packMetaEditor.classList.remove('open'); renderExportModal();
+  }); btnCloseIconPack.addEventListener('click', closeExportModal);
+  iconPackModal.addEventListener('click', function (e) { if (e.target === iconPackModal) closeExportModal(); });
   btnSaveIconPack.addEventListener('click', function () {
     if (!lastExportDataUrl) return;
     if (navigator.share && navigator.canShare && lastExportBlob) {
       var shareFile = new File([lastExportBlob], '77phone-icons.png', { type: 'image/png' });
-      if (navigator.canShare({ files: [shareFile] })) {
-        navigator.share({ files: [shareFile] }).catch(function () {});
-        return;
-      }
+      if (navigator.canShare({ files: [shareFile] })) { navigator.share({ files: [shareFile] }).catch(function () {}); return; }
     }
     var a = document.createElement('a');
-    a.href = lastExportDataUrl;
-    a.download = '77phone-icons.png';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  });
-
-  btnImportIconPack.addEventListener('click', function () {
-    inputIconPack.click();
-  });
-
+    a.href = lastExportDataUrl; a.download = '77phone-icons.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }); btnImportIconPack.addEventListener('click', function () { inputIconPack.click(); });
   inputIconPack.addEventListener('change', function () {
     var file = this.files && this.files[0];
-    if (!file) return;
-    btnImportIconPack.textContent = '导入中...';
+    if (!file) return; btnImportIconPack.textContent = '导入中...';
     var objUrl = URL.createObjectURL(file);
     applyPackFromImageSrc(objUrl).then(function () {
-      URL.revokeObjectURL(objUrl);
-      btnImportIconPack.textContent = '导入 PNG';
-      iconSecTitle.textContent = '应用图标（已导入）';
-      setTimeout(function () { iconSecTitle.textContent = '应用图标'; }, 2500);
+      URL.revokeObjectURL(objUrl); btnImportIconPack.textContent = '导入 PNG';
+      showToast('图标包已导入');
     }).catch(function () {
-      URL.revokeObjectURL(objUrl);
-      btnImportIconPack.textContent = '导入 PNG';
-    });
-    this.value = '';
+      URL.revokeObjectURL(objUrl); btnImportIconPack.textContent = '导入 PNG';
+      showToast('导入失败');
+    }); this.value = '';
   });
-
-  var iconPacksCard = document.getElementById('iconPacksCard');
-  var iconPacksTitle = document.getElementById('iconPacksTitle');
-  var btnSaveCurrentPack = document.getElementById('btnSaveCurrentPack');
-  var btnAddPackFile = document.getElementById('btnAddPackFile');
-  var inputAddPackFile = document.getElementById('inputAddPackFile');
+  /* ===== 已保存图标包与恢复默认 ===== */
+  var iconPacksCard = document.getElementById('iconPacksCard'), btnSaveCurrentPack = document.getElementById('btnSaveCurrentPack');
+  var btnAddPackFile = document.getElementById('btnAddPackFile'), inputAddPackFile = document.getElementById('inputAddPackFile');
   var btnClearAllIcons = document.getElementById('btnClearAllIcons');
-
-  function getSavedPacks() {
-    return PhoneDB.get('icon_packs_list').then(function (val) {
-      return Array.isArray(val) ? val : [];
-    });
-  }
-
+  function getSavedPacks() { return PhoneDB.get('icon_packs_list').then(function (val) { return Array.isArray(val) ? val : []; }); }
   function renderIconPacks() {
     getSavedPacks().then(function (packs) {
-      if (!packs.length) {
-        iconPacksCard.innerHTML = '<div class="icon-packs-empty">还没有存图标包，点右上角「保存当前」或「+ 上传」就能存进这里。</div>';
-        return;
-      }
-      iconPacksCard.innerHTML = '<div class="icon-packs-grid">' + packs.map(function (p) {
+      if (!packs.length) { iconPacksCard.innerHTML = '<div class="ap-packs-empty">暂无已保存的图标包，可点击右上角保存当前配置或上传导入。</div>'; return; }
+      iconPacksCard.innerHTML = '<div class="ap-packs-grid">' + packs.map(function (p) {
         var preview = p.thumb || p.png;
         return (
-          '<div class="icon-pack-card" data-pack-id="' + p.id + '">' +
-            '<div class="icon-pack-thumb" style="background-image:url(\'' + preview + '\');">' +
-              '<span class="icon-pack-del" data-del-pack="' + p.id + '">×</span>' +
-            '</div>' +
-            '<div class="icon-pack-name">' + p.name + '</div>' +
-          '</div>'
+          '<div class="ap-pack-card" data-pack-id="' + esc(p.id) + '"><div class="ap-pack-thumb" style="background-image:url(\'' + preview + '\');"><span class="ap-pack-del" data-del-pack="' + esc(p.id) + '">' + SVG.close + '</span>' +
+            '</div><div class="ap-pack-name">' + esc(p.name) + '</div></div>'
         );
       }).join('') + '</div>';
     });
   }
-
   btnSaveCurrentPack.addEventListener('click', function () {
     getSavedPacks().then(function (packs) {
-      var name = prompt('给这个图标包起个名字', '图标包 ' + (packs.length + 1));
-      if (name === null) return;
-      name = name.trim() || ('图标包 ' + (packs.length + 1));
+      var name = prompt('请输入图标包名称', '图标包 ' + (packs.length + 1));
+      if (name === null) return; name = name.trim() || ('图标包 ' + (packs.length + 1));
       btnSaveCurrentPack.textContent = '保存中...';
       var fullPng = '';
       buildCurrentPackCanvas().then(function (canvas) {
-        fullPng = canvas.toDataURL('image/png');
-        return makePackThumb(fullPng);
+        fullPng = canvas.toDataURL('image/png'); return makePackThumb(fullPng);
       }).then(function (thumb) {
         packs.unshift({ id: 'pack_' + Date.now(), name: name, png: fullPng, thumb: thumb });
         return PhoneDB.set('icon_packs_list', packs);
       }).then(function () {
-        btnSaveCurrentPack.textContent = '保存当前';
-        renderIconPacks();
-      }).catch(function () {
-        btnSaveCurrentPack.textContent = '保存当前';
-      });
+        btnSaveCurrentPack.textContent = '保存当前'; renderIconPacks();
+        showToast('图标包已保存');
+      }).catch(function () { btnSaveCurrentPack.textContent = '保存当前'; showToast('保存失败'); });
     });
-  });
-
-  btnAddPackFile.addEventListener('click', function () {
-    inputAddPackFile.click();
-  });
-
+  }); btnAddPackFile.addEventListener('click', function () { inputAddPackFile.click(); });
   inputAddPackFile.addEventListener('change', function () {
     var file = this.files && this.files[0];
-    if (!file) return;
-    btnAddPackFile.textContent = '上传中...';
+    if (!file) return; btnAddPackFile.textContent = '上传中...';
     readImageAsDataUrl(file, function (url) {
       getSavedPacks().then(function (packs) {
         var defaultName = file.name.replace(/\.[^.]+$/, '') || ('图标包 ' + (packs.length + 1));
-        var name = prompt('给这个图标包起个名字', defaultName);
-        if (name === null) { btnAddPackFile.textContent = '+ 上传'; return; }
+        var name = prompt('请输入图标包名称', defaultName);
+        if (name === null) { btnAddPackFile.textContent = '上传'; return; }
         name = name.trim() || defaultName;
         return makePackThumb(url).then(function (thumb) {
           packs.unshift({ id: 'pack_' + Date.now(), name: name, png: url, thumb: thumb });
           return PhoneDB.set('icon_packs_list', packs);
-        }).then(function () {
-          btnAddPackFile.textContent = '+ 上传';
-          renderIconPacks();
-        });
-      }).catch(function () { btnAddPackFile.textContent = '+ 上传'; });
-    });
-    this.value = '';
+        }).then(function () { btnAddPackFile.textContent = '上传'; renderIconPacks(); showToast('图标包已添加'); });
+      }).catch(function () { btnAddPackFile.textContent = '上传'; showToast('上传失败'); });
+    }); this.value = '';
   });
-
   iconPacksCard.addEventListener('click', function (e) {
-    var delId = e.target.getAttribute('data-del-pack');
-    if (delId) {
+    var delBtn = e.target.closest('[data-del-pack]');
+    if (delBtn) {
       e.stopPropagation();
+      var delId = delBtn.getAttribute('data-del-pack');
       getSavedPacks().then(function (packs) {
         return PhoneDB.set('icon_packs_list', packs.filter(function (p) { return p.id !== delId; }));
-      }).then(renderIconPacks);
-      return;
+      }).then(function () { renderIconPacks(); showToast('已删除图标包'); }); return;
     }
-    var card = e.target.closest('.icon-pack-card');
+    var card = e.target.closest('.ap-pack-card');
     if (!card) return;
     var pid = card.getAttribute('data-pack-id');
     getSavedPacks().then(function (packs) {
       var found = packs.find(function (p) { return p.id === pid; });
-      if (!found) return;
-      iconPacksTitle.textContent = '图标包（应用中...）';
-      return applyPackFromImageSrc(found.png).then(function () {
-        iconPacksTitle.textContent = '图标包（已应用：' + found.name + '）';
-        setTimeout(function () { iconPacksTitle.textContent = '图标包'; }, 2500);
-      });
+      if (!found) return; showToast('正在应用图标包...');
+      return applyPackFromImageSrc(found.png).then(function () { showToast('已应用：' + found.name); });
     });
   });
-
   btnClearAllIcons.addEventListener('click', function () {
-    if (!confirm('确定要清空所有应用图标，恢复成默认图标吗？\n（已保存的图标包不会被删掉）')) return;
+    if (!confirm('确认清空所有自定义应用图标并恢复默认？已保存的图标包不受影响。')) return;
     var chain = Promise.resolve();
     APPS_LIST.forEach(function (app) {
       if (window.applyAppIcon) window.applyAppIcon(app.id, '');
       var box = document.getElementById('gridIcon-' + app.id);
-      if (box) setGridBoxPreview(box, app, '');
-      chain = chain.then(function () { return PhoneDB.del('icon_' + app.id); });
-    });
-    chain.then(function () {
-      iconSecTitle.textContent = '应用图标（已清空）';
-      setTimeout(function () { iconSecTitle.textContent = '应用图标'; }, 2500);
-    });
+      if (box) setGridBoxPreview(box, ''); chain = chain.then(function () { return PhoneDB.del('icon_' + app.id); });
+    }); chain.then(function () { showToast('已恢复默认图标'); });
   });
 })();
