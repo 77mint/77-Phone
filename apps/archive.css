@@ -1,18 +1,20 @@
 /* =========================================================
-   档案 App (apps/archive.css ?v=3)
+   档案 App (apps/archive.css ?v=4)
    - 与全站统一：#efefef 灰底白卡 / 三态深色 / 34px 纯白返回键 / 52px 居中图标底栏
-   - 卡片名字上缘对齐头像 + 签名下沉间距优化 + 右上角搜索展开 + 置顶与快捷菜单 + 批量整理
+   - 弹窗同步升级为全站灰底白卡风格，与面具 App 导出界面保持完全一致
    ========================================================= */
 #app-archive {
   --ar-bg: #efefef;
+  --ar-dialog-bg: #efefef;
   --ar-card: #ffffff;
   --ar-soft: #f2f2f7;
-  --ar-press: #f5f5f7;
+  --ar-press: #e9e9ef;
   --ar-text: #111111;
   --ar-sub: #6e6e73;
   --ar-muted: #8e8e93;
   --ar-div: rgba(0, 0, 0, 0.06);
   --ar-border: rgba(0, 0, 0, 0.06);
+  --ar-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   --ar-accent-bg: #111111;
   --ar-accent-fg: #ffffff;
   --ar-sw-off: #d1d1d6;
@@ -27,14 +29,16 @@
 
 html[data-theme="dark"] #app-archive {
   --ar-bg: #000000;
+  --ar-dialog-bg: #121214;
   --ar-card: #1c1c1e;
   --ar-soft: #2c2c2e;
-  --ar-press: #2c2c2e;
+  --ar-press: #3a3a3c;
   --ar-text: #f5f5f7;
   --ar-sub: #a1a1a6;
   --ar-muted: #8e8e93;
   --ar-div: rgba(255, 255, 255, 0.08);
   --ar-border: rgba(255, 255, 255, 0.08);
+  --ar-shadow: 0 2px 14px rgba(0, 0, 0, 0.36);
   --ar-accent-bg: #f5f5f7;
   --ar-accent-fg: #111111;
   --ar-sw-off: #3a3a3c;
@@ -46,14 +50,16 @@ html[data-theme="dark"] #app-archive {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) #app-archive {
     --ar-bg: #000000;
+    --ar-dialog-bg: #121214;
     --ar-card: #1c1c1e;
     --ar-soft: #2c2c2e;
-    --ar-press: #2c2c2e;
+    --ar-press: #3a3a3c;
     --ar-text: #f5f5f7;
     --ar-sub: #a1a1a6;
     --ar-muted: #8e8e93;
     --ar-div: rgba(255, 255, 255, 0.08);
     --ar-border: rgba(255, 255, 255, 0.08);
+    --ar-shadow: 0 2px 14px rgba(0, 0, 0, 0.36);
     --ar-accent-bg: #f5f5f7;
     --ar-accent-fg: #111111;
     --ar-sw-off: #3a3a3c;
@@ -745,26 +751,31 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 
 .ar-editor-foot { padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 16px); background: var(--ar-bg); display: flex; gap: 10px; flex-shrink: 0; }
 .ar-primary-btn { flex: 1.4; height: 46px; border-radius: 999px; background: var(--ar-accent-bg); color: var(--ar-accent-fg); font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.16s ease; }
-.ar-danger-btn { flex: 0.8; height: 46px; border-radius: 999px; background: var(--ar-card); border: 0.5px solid var(--ar-border); color: #ff3b30; font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.16s ease; }
+.ar-danger-btn { flex: 0.8; height: 46px; border-radius: 999px; background: var(--ar-card); border: 0.5px solid var(--ar-border); color: #ff3b30; font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.16s ease, background-color 0.15s ease; }
 .ar-primary-btn.is-pressed, .ar-danger-btn.is-pressed { transform: scale(0.96); }
 
+/* 弹窗（全站统一灰底白卡风格，关闭态 display: none） */
 .ar-modal { position: absolute; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.38); display: none; align-items: center; justify-content: center; padding: 20px; }
 .ar-modal.open { display: flex; }
 .ar-modal.is-kb-open { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 48px); }
-.ar-dialog { position: relative; width: 100%; max-width: 330px; background: var(--ar-card); border: 0.5px solid var(--ar-border); border-radius: 24px; padding: 20px 18px 18px; text-align: center; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22); }
+.ar-dialog { position: relative; width: 100%; max-width: 336px; max-height: calc(100% - 24px); overflow-y: auto; background: var(--ar-dialog-bg); border: 0.5px solid var(--ar-border); border-radius: 24px; padding: 20px 18px 18px; text-align: center; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22); }
 .ar-dialog-title { font-size: calc(var(--app-font-size, 15px) + 1px); font-weight: 700; color: var(--ar-text); margin-bottom: 14px; }
-.ar-dialog-close { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--ar-soft); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ar-text); }
+.ar-dialog-close { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ar-sub); }
 .ar-dialog-close svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.3; stroke-linecap: round; }
 
+.ar-dialog .ar-input-box { background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); }
+.ar-dialog-cancel { height: 42px; flex: 1; border-radius: 14px; background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); color: var(--ar-text); font-size: calc(var(--app-font-size, 15px) - 0.5px); font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.15s ease, background-color 0.15s ease; }
+.ar-dialog-cancel.is-pressed { transform: scale(0.96); background: var(--ar-press); }
+
 .ar-export-list { display: flex; flex-direction: column; gap: 10px; }
-.ar-export-opt { padding: 12px 14px; border-radius: 16px; background: var(--ar-soft); text-align: left; cursor: pointer; transition: transform 0.16s ease; }
-.ar-export-opt:active, .ar-export-opt.is-pressed { opacity: 0.8; transform: scale(0.97); }
-.ar-export-name { font-size: calc(var(--app-font-size, 15px) - 1px); font-weight: 600; color: var(--ar-text); }
+.ar-export-opt { padding: 13px 14px; border-radius: 16px; background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); text-align: left; cursor: pointer; transition: transform 0.16s ease, background-color 0.15s ease; }
+.ar-export-opt:active, .ar-export-opt.is-pressed { background: var(--ar-press); transform: scale(0.97); }
+.ar-export-name { font-size: calc(var(--app-font-size, 15px) - 0.5px); font-weight: 600; color: var(--ar-text); }
 .ar-export-desc { font-size: 12px; color: var(--ar-muted); margin-top: 2px; }
 
 .ar-png-form { display: none; flex-direction: column; gap: 10px; text-align: left; }
 .ar-png-form.open { display: flex; }
-.ar-png-preview-box { background: var(--ar-soft); border-radius: 16px; padding: 8px; display: flex; justify-content: center; }
+.ar-png-preview-box { background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); border-radius: 16px; padding: 8px; display: flex; justify-content: center; }
 .ar-png-preview-img { width: 100%; max-height: 36vh; object-fit: contain; border-radius: 10px; display: block; }
 
 /* 隐藏态严格 display: none，不占渲染层 */
