@@ -1,5 +1,5 @@
 /* =========================================================
-   档案 App (apps/archive.js ?v=4)
+   档案 App (apps/archive.js ?v=5)
    - PNG 角色卡改为 888×1680 满铺白卡（去掉外圈浅灰边）+ 弹窗对齐全站灰底白卡
    - 首页签名直接位于角色名下方 + 右上角搜索展开 + 置顶/复制原生玻璃菜单 + 批量整理
    - 底栏双图标 (id-card / split) + 关系网按分组筛选与点击直达 + 编辑未保存防误触
@@ -138,7 +138,7 @@
       '<input type="file" id="arInputCharPortrait" accept="image/*" style="display:none;">' + '<input type="file" id="arInputNpcAvatar" accept="image/*" style="display:none;">' +
       '<input type="file" id="arInputImport" accept=".json,.png,application/json,image/png" style="display:none;">' + '</div>';
   /* ---------------- 触控按压与 iOS visualViewport 键盘适配 ---------------- */
-  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-pill-more, .ar-card, .ar-card-more, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-dialog-cancel, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill, .ar-search-cancel, .ar-net-edit-btn, .ar-batch-all, .ar-batch-btn';
+  var PRESS_SEL = '.ar-back, .ar-add-btn, .ar-pill-btn, .ar-pill-more, .ar-card, .ar-card-more, .ar-tab, .ar-top-tab, .ar-icon-circle, .ar-rand-btn, .ar-group-chip, .ar-seg-btn, .ar-npc-add, .ar-npc-head, .ar-npc-del, .ar-primary-btn, .ar-danger-btn, .ar-dialog-cancel, .ar-export-opt, .ar-dialog-close, .ar-portrait-box, .ar-mini-pill, .ar-search-cancel, .ar-net-edit-btn, .ar-batch-all, .ar-batch-btn, .ar-search-clear, .ar-avatar-lg';
   var pressedEl = null, pressSx = 0, pressSy = 0;
   function clearPress() { if (pressedEl) { pressedEl.classList.remove('is-pressed'); pressedEl = null; } } root.addEventListener('touchstart', function (e) {
     var t = e.target && e.target.closest ? e.target.closest(PRESS_SEL) : null; if (!t) return; clearPress(); pressedEl = t; t.classList.add('is-pressed');
@@ -151,8 +151,7 @@
     var safeBottom = Math.min(sr.bottom, viewBottom - 72); if (ir.bottom > safeBottom) sc.scrollTop += (ir.bottom - safeBottom + 16);
     else if (ir.top < sr.top + 16) sc.scrollTop -= (sr.top + 16 - ir.top); }
   function syncArchiveKbViewport() { var vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight; var kbOpen = vv ? ((window.innerHeight - vh) > 80) : false;
-    shellEl.classList.toggle('is-kb-open', kbOpen); if (renameModal && renameModal.classList.contains('open')) { renameModal.style.height = kbOpen ? (vh + 'px') : '';
-      renameModal.style.bottom = kbOpen ? 'auto' : ''; renameModal.classList.toggle('is-kb-open', kbOpen); } if (!editorEl || !editorEl.classList.contains('open')) return;
+    shellEl.classList.toggle('is-kb-open', kbOpen); [renameModal, document.getElementById('arExportModal')].forEach(function (m) { if (m && m.classList.contains('open')) { m.style.height = kbOpen ? (vh + 'px') : ''; m.style.bottom = kbOpen ? 'auto' : ''; m.classList.toggle('is-kb-open', kbOpen); } }); if (!editorEl || !editorEl.classList.contains('open')) return;
     editorEl.style.height = kbOpen ? (vh + 'px') : ''; editorEl.style.bottom = kbOpen ? 'auto' : ''; editorEl.classList.toggle('is-kb-open', kbOpen); if (kbOpen) { window.scrollTo(0, 0);
       var ae = document.activeElement; if (ae && editorEl.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) scrollEditorFieldIntoView(ae); } } if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncArchiveKbViewport); window.visualViewport.addEventListener('scroll', syncArchiveKbViewport); }
@@ -474,13 +473,15 @@
         r.onload = function () { importParsedData(parsed, r.result); }; r.readAsDataURL(file); }).catch(function () { showToast('PNG 角色卡解析失败'); }); } else { var r = new FileReader();
       r.onload = function () { try { importParsedData(JSON.parse(r.result), ''); } catch (e) { showToast('JSON 格式有误'); } }; r.readAsText(file, 'utf-8'); } this.value = ''; });
   var exportModal = document.getElementById('arExportModal'), exportFmtList = document.getElementById('arExportFmtList'), pngForm = document.getElementById('arPngForm'), exportTitle = document.getElementById('arExportDialogTitle');
-  function resetExportModal() { exportTitle.textContent = '选择导出格式'; exportFmtList.style.display = 'flex'; pngForm.classList.remove('open'); }
+  function closeExportModal() { exportModal.classList.remove('open', 'is-kb-open'); exportModal.style.height = ''; exportModal.style.bottom = ''; }
+  function resetExportModal() { exportTitle.textContent = '选择导出格式'; exportFmtList.style.display = 'flex'; pngForm.classList.remove('open'); exportModal.classList.remove('is-kb-open'); exportModal.style.height = ''; exportModal.style.bottom = ''; }
   document.getElementById('arExportBtn').addEventListener('click', function () { resetExportModal(); exportModal.classList.add('open'); });
-  document.getElementById('arCloseExportModal').addEventListener('click', function () { exportModal.classList.remove('open'); });
+  document.getElementById('arCloseExportModal').addEventListener('click', closeExportModal);
   document.getElementById('arPngBackBtn').addEventListener('click', resetExportModal); exportModal.addEventListener('click', function (e) {
+    if (e.target === exportModal) { closeExportModal(); return; }
     var opt = e.target.closest('[data-export-fmt]'); if (!opt) return; var fmt = opt.getAttribute('data-export-fmt'), bundle = gatherEditorBundle();
     var safeName = (bundle.char.name || bundle.char.nickname || 'char').replace(/[\\/:*?"<>|]/g, '_');
-    if (fmt === 'json') { exportModal.classList.remove('open'); exportAsJson(bundle, safeName); } else if (fmt === 'md') { exportModal.classList.remove('open'); exportAsMd(bundle, safeName); }
+    if (fmt === 'json') { closeExportModal(); exportAsJson(bundle, safeName); } else if (fmt === 'md') { closeExportModal(); exportAsMd(bundle, safeName); }
     else if (fmt === 'png') { pendingPngBundle = bundle; pendingPngSafeName = safeName; document.getElementById('arPngAuthorInp').value = localStorage.getItem('phone_archive_png_author') || '77';
       document.getElementById('arPngRuleSelect').value = localStorage.getItem('phone_archive_png_rule') || DEFAULT_PNG_RULE;
       document.getElementById('arPngTagsInp').value = localStorage.getItem('phone_archive_png_tags_' + bundle.char.id) || '';
