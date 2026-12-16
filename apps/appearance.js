@@ -1,9 +1,10 @@
-/* apps/appearance.js ?v=2 - 外观（主题 / 图标 / 组件三栏底栏、Lucide 线性图标、三态深色与弹窗键盘适配） */
+/* apps/appearance.js ?v=3 - 外观（主题 / 图标 / 组件三栏底栏、Tabler/Iconoir 精修圆润线条图标、三态深色与弹窗键盘适配） */
 (function () {
   'use strict';
   var root = document.getElementById('app-appearance');
   if (!root) return;
   var NO_AUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+  var SWATCH_PATH = '<path d="M19 3h-4a2 2 0 0 0-2 2v12a4 4 0 0 0 8 0V5a2 2 0 0 0-2-2z"/><path d="M13 7.35 11 5.35a2 2 0 0 0-2.83 0L5.35 8.17a2 2 0 0 0 0 2.83L13 18.65"/><path d="M7.3 13H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h12"/><circle cx="17" cy="17" r=".6" fill="currentColor"/>';
   var SVG = {
     back: '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>',
     chev: '<svg class="ap-chevron" id="fontChevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>',
@@ -11,32 +12,32 @@
     plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     plusSm: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     close: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-    tabTheme: '<svg viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
-    tabIcons: '<svg viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
-    tabWidgets: '<svg viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>'
+    tabTheme: '<svg viewBox="0 0 24 24">' + SWATCH_PATH + '</svg>',
+    tabIcons: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>',
+    tabWidgets: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><circle cx="16.75" cy="16.75" r="3.25"/></svg>'
   };
   var APPS_LIST = [
-    { id: 'appearance', name: '外观', svg: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>' },
-    { id: 'api', name: 'API', svg: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>' },
-    { id: 'books', name: '图书', svg: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
-    { id: 'music', name: '音乐', svg: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>' },
-    { id: 'archive', name: '档案', svg: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>' },
-    { id: 'presets', name: '预设', svg: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>' },
-    { id: 'lorebook', name: '世界书', svg: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>' },
-    { id: 'memory', name: '记忆', svg: '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/>' },
-    { id: 'takeout', name: '小团外卖', svg: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
-    { id: 'converter', name: '转换器', svg: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>' },
-    { id: 'mask', name: '面具', svg: '<path d="M4 7c0-1.5 3.6-3 8-3s8 1.5 8 3v4c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V7z"/><path d="M8.5 11.2c.6-.7 1.9-.7 2.5 0"/><path d="M13 11.2c.6-.7 1.9-.7 2.5 0"/><path d="M9.5 15.5c1.5 1 3.5 1 5 0"/>' },
-    { id: 'offline', name: '线下', svg: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>' },
-    { id: 'beautify', name: '美化', svg: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>' },
-    { id: 'photos', name: '照片', svg: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>' },
-    { id: 'settings', name: '设置', svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
-    { id: 'appstore', name: 'App Store', svg: '<path d="M12 4 5 18"/><path d="m12 4 7 14"/><path d="M7.5 14h9"/>' },
-    { id: 'games', name: '游戏', svg: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59c-.1.96-.18 1.93-.2 2.91-.02 1.38.07 2.75.29 4.11a3 3 0 0 0 5.39 1.32l1.16-1.55a2 2 0 0 1 1.6-.8h2.12a2 2 0 0 1 1.6.8l1.16 1.55a3 3 0 0 0 5.39-1.32c.22-1.36.31-2.73.29-4.11-.02-.98-.1-1.95-.2-2.91A4 4 0 0 0 17.32 5Z"/>' },
-    { id: 'shopping', name: '购物', svg: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>' },
-    { id: 'chat', name: 'Chat', svg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>' },
-    { id: 'netflix', name: 'Netflix', svg: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>' },
-    { id: 'imessage', name: 'iMessage', svg: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' }
+    { id: 'appearance', name: '外观', svg: SWATCH_PATH },
+    { id: 'api', name: 'API', svg: '<path d="m7 12 5 5-1.5 1.5a3.54 3.54 0 0 1-5-5L7 12z"/><path d="m17 12-5-5 1.5-1.5a3.54 3.54 0 0 1 5 5L17 12z"/><path d="m3 21 2.5-2.5"/><path d="m18.5 5.5 2.5-2.5"/><path d="m10 11 1.5-1.5"/><path d="m13 14 1.5-1.5"/>' },
+    { id: 'books', name: '图书', svg: '<path d="M3 19a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0 9 9 0 0 1 9 0"/><path d="M3 6v13"/><path d="M12 6v13"/><path d="M21 6v13"/>' },
+    { id: 'music', name: '音乐', svg: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4.5" height="7" rx="2.2"/><rect x="16.5" y="13" width="4.5" height="7" rx="2.2"/>' },
+    { id: 'archive', name: '档案', svg: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10.5" r="2"/><path d="M6.5 15.5a2.8 2.8 0 0 1 5 0"/><path d="M14.5 9.5h3.5"/><path d="M14.5 13h2.5"/>' },
+    { id: 'presets', name: '预设', svg: '<circle cx="14" cy="6" r="2"/><path d="M4 6h8"/><path d="M16 6h4"/><circle cx="8" cy="12" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="16" cy="18" r="2"/><path d="M4 18h10"/><path d="M18 18h2"/>' },
+    { id: 'lorebook', name: '世界书', svg: '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/>' },
+    { id: 'memory', name: '记忆', svg: '<path d="M6.5 19h11a4.5 4.5 0 0 0 .8-8.93A5.5 5.5 0 0 0 7.6 8.3 4 4 0 0 0 6.5 19z"/><path d="m12 10.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>' },
+    { id: 'takeout', name: '小团外卖', svg: '<path d="M6.33 8h11.34a2 2 0 0 1 1.98 1.75l1.1 8.5A2.5 2.5 0 0 1 18.27 21H5.73a2.5 2.5 0 0 1-2.48-2.75l1.1-8.5A2 2 0 0 1 6.33 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M9.5 13a2.5 2.5 0 0 0 5 0"/>' },
+    { id: 'converter', name: '转换器', svg: '<path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/>' },
+    { id: 'mask', name: '面具', svg: '<path d="M3 10.5c0-2 2.2-3.5 5-3.5 1.8 0 3.2.8 4 1.8.8-1 2.2-1.8 4-1.8 2.8 0 5 1.5 5 3.5 0 3.5-2.3 6.5-5.2 6.5-1.6 0-2.8-.9-3.8-2.2-1 1.3-2.2 2.2-3.8 2.2C5.3 17 3 14 3 10.5z"/><ellipse cx="8.2" cy="11.6" rx="1.8" ry="1.1"/><ellipse cx="15.8" cy="11.6" rx="1.8" ry="1.1"/>' },
+    { id: 'offline', name: '线下', svg: '<circle cx="12" cy="12" r="9"/><polygon points="15.8 8.2 13.7 13.7 8.2 15.8 10.3 10.3 15.8 8.2"/>' },
+    { id: 'beautify', name: '美化', svg: '<path d="M11 4.5 12.6 9.4 17.5 11 12.6 12.6 11 17.5 9.4 12.6 4.5 11 9.4 9.4Z"/><path d="M18 4.5v3"/><path d="M16.5 6h3"/><path d="M17.5 16.5v2.5"/><path d="M16.25 17.75h2.5"/>' },
+    { id: 'photos', name: '照片', svg: '<rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="8.8" cy="9.5" r="1.5"/><path d="m3.5 16.5 4.7-4.7a1.8 1.8 0 0 1 2.6 0l3.2 3.2"/><path d="m13.2 14.2 1.8-1.8a1.8 1.8 0 0 1 2.6 0l2.9 2.9"/>' },
+    { id: 'settings', name: '设置', svg: '<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37 1 .608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/>' },
+    { id: 'appstore', name: 'App Store', svg: '<circle cx="12" cy="12" r="9"/><path d="M8 16l1.106-1.99m1.4-2.522L13 7"/><path d="M7 14h5m2.9 0H17"/><path d="M16 16l-2.51-4.518M12 8.795L11 7"/>' },
+    { id: 'games', name: '游戏', svg: '<path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15" cy="13" r=".7" fill="currentColor"/><circle cx="17.5" cy="11" r=".7" fill="currentColor"/><path d="M16.5 6h-9A4.5 4.5 0 0 0 3 10.5v2.3a4.2 4.2 0 0 0 7.1 3l1.1-1a1.2 1.2 0 0 1 1.6 0l1.1 1a4.2 4.2 0 0 0 7.1-3v-2.3A4.5 4.5 0 0 0 16.5 6z"/>' },
+    { id: 'shopping', name: '购物', svg: '<circle cx="8" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/><path d="M3 4.5h2.2l2.3 10.2a1.8 1.8 0 0 0 1.75 1.4h8.3a1.8 1.8 0 0 0 1.75-1.38L20.8 8H6.2"/>' },
+    { id: 'chat', name: 'Chat', svg: '<path d="M3 20l1.3-3.9A7.8 7.8 0 1 1 7.7 19L3 20z"/><circle cx="8.5" cy="12" r=".7" fill="currentColor"/><circle cx="12" cy="12" r=".7" fill="currentColor"/><circle cx="15.5" cy="12" r=".7" fill="currentColor"/>' },
+    { id: 'netflix', name: 'Netflix', svg: '<rect x="3" y="4.5" width="18" height="15" rx="4"/><path d="m10 9.5 5 2.5-5 2.5v-5z"/>' },
+    { id: 'imessage', name: 'iMessage', svg: '<path d="M21 14a2.5 2.5 0 0 1-2.5 2.5H10l-4 3v-3H5.5A2.5 2.5 0 0 1 3 14V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5z"/><path d="M8 10h8"/><path d="M8 13h5"/>' }
   ];
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   root.innerHTML =
