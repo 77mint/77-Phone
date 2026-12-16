@@ -1,10 +1,11 @@
 /* =========================================================
-   面具 App (apps/mask.css ?v=2)
+   面具 App (apps/mask.css ?v=3)
    - 与全站统一：#efefef 灰底白卡 / 三态深色 / 34px 纯白返回键
    - 严格防隐身遮挡：所有隐藏浮层/编辑页/弹窗/轻提示关闭态均使用 display: none，零无条件 pointer-events: auto
    ========================================================= */
 #app-mask {
   --msk-bg: #efefef;
+  --msk-dialog-bg: #efefef;
   --msk-card: #ffffff;
   --msk-soft: #f2f2f7;
   --msk-press: #e9e9ef;
@@ -26,6 +27,7 @@
 
 html[data-theme="dark"] #app-mask {
   --msk-bg: #000000;
+  --msk-dialog-bg: #121214;
   --msk-card: #1c1c1e;
   --msk-soft: #2c2c2e;
   --msk-press: #3a3a3c;
@@ -43,6 +45,7 @@ html[data-theme="dark"] #app-mask {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) #app-mask {
     --msk-bg: #000000;
+    --msk-dialog-bg: #121214;
     --msk-card: #1c1c1e;
     --msk-soft: #2c2c2e;
     --msk-press: #3a3a3c;
@@ -1000,7 +1003,7 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   overflow-y: auto;
   border-radius: 24px;
   padding: 20px 18px 18px;
-  background: var(--msk-card);
+  background: var(--msk-dialog-bg);
   border: 0.5px solid var(--msk-line);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
   animation: mskPop 0.22s cubic-bezier(0.32, 0.72, 0, 1);
@@ -1013,13 +1016,14 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: none;
-  background: var(--msk-soft);
+  border: 0.5px solid var(--msk-line);
+  background: var(--msk-card);
   color: var(--msk-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
+  box-shadow: var(--msk-shadow);
   cursor: pointer;
 }
 
@@ -1049,13 +1053,14 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   padding: 13px 14px;
   border-radius: 16px;
   border: 0.5px solid var(--msk-line);
-  background: var(--msk-soft);
+  background: var(--msk-card);
+  box-shadow: var(--msk-shadow);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
-.msk-export-opt.is-pressed { transform: scale(0.97); }
+.msk-export-opt.is-pressed { transform: scale(0.97); background: var(--msk-press); }
 
 .msk-export-name {
   font-size: var(--app-font-size, 15px);
@@ -1081,8 +1086,9 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   width: 100%;
   max-height: 240px;
   border-radius: 16px;
-  background: var(--msk-soft);
+  background: var(--msk-card);
   border: 0.5px solid var(--msk-line);
+  box-shadow: var(--msk-shadow);
   padding: 8px;
   display: flex;
   align-items: center;
@@ -1104,7 +1110,8 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   padding: 0 12px;
   border-radius: 14px;
   border: 0.5px solid var(--msk-line);
-  background: var(--msk-soft);
+  background: var(--msk-card);
+  box-shadow: var(--msk-shadow);
   color: var(--msk-text);
   font-family: inherit;
   font-size: max(16px, var(--app-font-size, 15px));
@@ -1127,11 +1134,12 @@ html[data-theme="dark"] #app-mask .msk-app .mu-back-sm {
   font-size: calc(var(--app-font-size, 15px) - 0.5px);
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .msk-modal-btn.is-pressed { transform: scale(0.95); opacity: 0.85; }
-.msk-modal-btn.is-cancel { background: var(--msk-soft); color: var(--msk-text); }
+.msk-modal-btn.is-cancel { background: var(--msk-card); color: var(--msk-text); border: 0.5px solid var(--msk-line); box-shadow: var(--msk-shadow); }
+.msk-modal-btn.is-cancel.is-pressed { background: var(--msk-press); opacity: 1; }
 .msk-modal-btn.is-primary { background: var(--msk-btn-bg); color: var(--msk-btn-fg); }
 .msk-modal-btn.is-confirm { background: var(--msk-danger); color: #ffffff; }
 
