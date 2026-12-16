@@ -1,7 +1,7 @@
 /* =========================================================
-   档案 App (apps/archive.css ?v=4)
+   档案 App (apps/archive.css ?v=5)
    - 与全站统一：#efefef 灰底白卡 / 三态深色 / 34px 纯白返回键 / 52px 居中图标底栏
-   - 弹窗同步升级为全站灰底白卡风格，与面具 App 导出界面保持完全一致
+   - 弹窗灰底白卡 + 导出弹窗键盘压缩 + NPC社交框防灰叠灰 + 全控件按压态与深色Toast适配
    ========================================================= */
 #app-archive {
   --ar-bg: #efefef;
@@ -21,6 +21,8 @@
   --ar-sw-thumb: #ffffff;
   --ar-sw-on-thumb: #ffffff;
   --ar-tab-bg: rgba(0, 0, 0, 0.08);
+  --ar-toast-bg: rgba(17, 17, 17, 0.88);
+  --ar-toast-border: transparent;
   background: var(--ar-bg);
   color: var(--ar-text);
   font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
@@ -45,6 +47,8 @@ html[data-theme="dark"] #app-archive {
   --ar-sw-thumb: #ffffff;
   --ar-sw-on-thumb: #111111;
   --ar-tab-bg: rgba(255, 255, 255, 0.14);
+  --ar-toast-bg: rgba(44, 44, 46, 0.94);
+  --ar-toast-border: rgba(255, 255, 255, 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -66,6 +70,8 @@ html[data-theme="dark"] #app-archive {
     --ar-sw-thumb: #ffffff;
     --ar-sw-on-thumb: #111111;
     --ar-tab-bg: rgba(255, 255, 255, 0.14);
+    --ar-toast-bg: rgba(44, 44, 46, 0.94);
+    --ar-toast-border: rgba(255, 255, 255, 0.12);
   }
 }
 
@@ -230,7 +236,8 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
   flex-shrink: 0;
   cursor: pointer;
 }
-.ar-search-clear.show { display: flex; }
+.ar-search-clear.show { display: flex; transition: transform 0.14s ease, opacity 0.14s ease; }
+.ar-search-clear.is-pressed { transform: scale(0.86); opacity: 0.7; }
 .ar-search-clear svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; }
 
 .ar-search-cancel {
@@ -669,7 +676,8 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 
 .ar-form-card { background: var(--ar-card); border: 0.5px solid var(--ar-border); border-radius: 24px; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
 .ar-avatar-picker { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 4px; }
-.ar-avatar-lg { width: 78px; height: 78px; border-radius: 50%; background: var(--ar-soft); color: var(--ar-sub); display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; cursor: pointer; }
+.ar-avatar-lg { width: 78px; height: 78px; border-radius: 50%; background: var(--ar-soft); color: var(--ar-sub); display: flex; align-items: center; justify-content: center; background-size: cover; background-position: center; cursor: pointer; transition: transform 0.16s ease; }
+.ar-avatar-lg.is-pressed { transform: scale(0.94); }
 .ar-avatar-lg.sm { width: 58px; height: 58px; }
 .ar-avatar-lg svg { width: 26px; height: 26px; stroke: var(--ar-muted); fill: none; stroke-width: 1.8; }
 .ar-avatar-lg.has-img svg { display: none; }
@@ -715,21 +723,26 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 .ar-input-box { display: flex; align-items: center; gap: 8px; background: var(--ar-soft); border-radius: 14px; padding: 10px 12px; }
 .ar-input, .ar-textarea, .ar-select { flex: 1; min-width: 0; width: 100%; border: none; outline: none; background: transparent; font-family: inherit; font-size: max(16px, var(--app-font-size, 15px)); color: var(--ar-text); resize: none; }
 .ar-textarea { min-height: 140px; line-height: 1.5; }
-.ar-rand-btn { padding: 5px 10px; border-radius: 9px; background: var(--ar-card); color: var(--ar-text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
+.ar-rand-btn { padding: 5px 10px; border-radius: 9px; background: var(--ar-card); color: var(--ar-text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0; transition: transform 0.14s ease, background-color 0.14s ease; }
+.ar-rand-btn.is-pressed { transform: scale(0.92); background: var(--ar-press); }
 
 .ar-group-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.ar-group-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; background: var(--ar-soft); font-size: 12px; font-weight: 600; color: var(--ar-sub); cursor: pointer; }
+.ar-group-chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; background: var(--ar-soft); font-size: 12px; font-weight: 600; color: var(--ar-sub); cursor: pointer; transition: transform 0.14s ease; }
+.ar-group-chip.is-pressed { transform: scale(0.93); }
 .ar-group-chip.active { background: var(--ar-accent-bg); color: var(--ar-accent-fg); }
 
 .ar-seg { display: flex; gap: 8px; }
-.ar-seg-btn { flex: 1; text-align: center; padding: 9px 6px; border-radius: 12px; background: var(--ar-soft); font-size: calc(var(--app-font-size, 15px) - 1px); font-weight: 500; color: var(--ar-sub); cursor: pointer; }
+.ar-seg-btn { flex: 1; text-align: center; padding: 9px 6px; border-radius: 12px; background: var(--ar-soft); font-size: calc(var(--app-font-size, 15px) - 1px); font-weight: 500; color: var(--ar-sub); cursor: pointer; transition: transform 0.14s ease, background-color 0.15s ease; }
+.ar-seg-btn.is-pressed { transform: scale(0.95); }
 .ar-seg-btn.active { background: var(--ar-accent-bg); color: var(--ar-accent-fg); font-weight: 600; }
 
-.ar-npc-add { width: 100%; height: 46px; border-radius: 18px; background: var(--ar-card); border: 0.5px solid var(--ar-border); color: var(--ar-text); font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; margin-bottom: 12px; }
+.ar-npc-add { width: 100%; height: 46px; border-radius: 18px; background: var(--ar-card); border: 0.5px solid var(--ar-border); color: var(--ar-text); font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; margin-bottom: 12px; transition: transform 0.15s ease, background-color 0.15s ease; }
+.ar-npc-add.is-pressed { transform: scale(0.97); background: var(--ar-press); }
 .ar-npc-add svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; }
 .ar-npc-list { display: flex; flex-direction: column; gap: 10px; }
 .ar-npc-card { background: var(--ar-card); border: 0.5px solid var(--ar-border); border-radius: 20px; overflow: hidden; }
-.ar-npc-head { padding: 15px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.ar-npc-head { padding: 15px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background-color 0.14s ease; }
+.ar-npc-head.is-pressed { background: var(--ar-press); }
 .ar-npc-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ar-npc-name { font-size: var(--app-font-size, 15px); font-weight: 600; color: var(--ar-text); }
 .ar-npc-chevron { width: 15px; height: 15px; stroke: var(--ar-muted); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
@@ -737,7 +750,8 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 .ar-npc-body { display: none; padding: 0 16px 16px; border-top: 0.5px solid var(--ar-div); flex-direction: column; gap: 10px; }
 .ar-npc-card.open .ar-npc-body { display: flex; padding-top: 12px; }
 .ar-npc-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 2px; }
-.ar-npc-del { font-size: 12px; color: #ff3b30; font-weight: 600; padding: 4px 2px; cursor: pointer; }
+.ar-npc-del { font-size: 12px; color: #ff3b30; font-weight: 600; padding: 4px 2px; cursor: pointer; transition: opacity 0.14s ease, transform 0.14s ease; }
+.ar-npc-del.is-pressed { opacity: 0.55; transform: scale(0.95); }
 
 .ar-switch-inline { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .ar-switch-inline-label { font-size: 12px; font-weight: 600; color: var(--ar-sub); }
@@ -748,6 +762,9 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 
 .ar-npc-social-box { display: none; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--ar-soft); }
 .ar-npc-social-box.open { display: flex; }
+.ar-npc-social-box .ar-input-box { background: var(--ar-card); border: 0.5px solid var(--ar-border); }
+.ar-npc-social-box .ar-avatar-lg { background-color: var(--ar-card); border: 0.5px solid var(--ar-border); }
+.ar-npc-social-box .ar-rand-btn { background: var(--ar-soft); }
 
 .ar-editor-foot { padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 16px); background: var(--ar-bg); display: flex; gap: 10px; flex-shrink: 0; }
 .ar-primary-btn { flex: 1.4; height: 46px; border-radius: 999px; background: var(--ar-accent-bg); color: var(--ar-accent-fg); font-size: var(--app-font-size, 15px); font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.16s ease; }
@@ -760,7 +777,10 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 .ar-modal.is-kb-open { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 48px); }
 .ar-dialog { position: relative; width: 100%; max-width: 336px; max-height: calc(100% - 24px); overflow-y: auto; background: var(--ar-dialog-bg); border: 0.5px solid var(--ar-border); border-radius: 24px; padding: 20px 18px 18px; text-align: center; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22); }
 .ar-dialog-title { font-size: calc(var(--app-font-size, 15px) + 1px); font-weight: 700; color: var(--ar-text); margin-bottom: 14px; }
-.ar-dialog-close { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ar-sub); }
+@keyframes arDialogIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.ar-modal.open .ar-dialog { animation: arDialogIn 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.ar-dialog-close { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ar-sub); transition: transform 0.14s ease, background-color 0.14s ease; }
+.ar-dialog-close.is-pressed { transform: scale(0.88); background: var(--ar-press); }
 .ar-dialog-close svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.3; stroke-linecap: round; }
 
 .ar-dialog .ar-input-box { background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); }
@@ -776,7 +796,8 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
 .ar-png-form { display: none; flex-direction: column; gap: 10px; text-align: left; }
 .ar-png-form.open { display: flex; }
 .ar-png-preview-box { background: var(--ar-card); border: 0.5px solid var(--ar-border); box-shadow: var(--ar-shadow); border-radius: 16px; padding: 8px; display: flex; justify-content: center; }
-.ar-png-preview-img { width: 100%; max-height: 36vh; object-fit: contain; border-radius: 10px; display: block; }
+.ar-png-preview-img { width: 100%; max-height: 36vh; object-fit: contain; border-radius: 10px; display: block; transition: max-height 0.18s ease; }
+.ar-modal.is-kb-open .ar-png-preview-img { max-height: 18vh; }
 
 /* 隐藏态严格 display: none，不占渲染层 */
 .ar-toast {
@@ -785,7 +806,8 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
   left: 50%;
   bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  background: rgba(17, 17, 17, 0.88);
+  background: var(--ar-toast-bg);
+  border: 0.5px solid var(--ar-toast-border);
   color: #ffffff;
   padding: 8px 16px;
   border-radius: 999px;
@@ -794,4 +816,5 @@ html[data-theme="dark"] #app-archive .ar-shell .ar-back {
   z-index: 80;
   white-space: nowrap;
 }
-.ar-toast.show { display: block; }
+@keyframes arToastIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.ar-toast.show { display: block; animation: arToastIn 0.18s ease; }
