@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=8)
+   小手机 · 通话应用 (apps/call.js ?v=10)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
    ============================================================ */
 (function () {
@@ -21,7 +21,6 @@
     avatarFallback: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 20.5a7.8 7.8 0 0 1 15.6 0"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>',
     phoneSolid: '<svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>',
-    hangup: '<svg viewBox="0 0 24 24"><path d="M12 9c-3.8 0-7.2 1.2-9.6 3.2a1 1 0 0 0-.1 1.4l2 2.1a1 1 0 0 0 1.3.1l2.3-1.6a1 1 0 0 0 .4-.8v-2.1a12.5 12.5 0 0 1 7.4 0v2.1a1 1 0 0 0 .4.8l2.3 1.6a1 1 0 0 0 1.3-.1l2-2.1a1 1 0 0 0-.1-1.4C19.2 10.2 15.8 9 12 9z"/></svg>',
     dirIn: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M17 7L7 17M17 17H7V7"/></svg>',
     dirOut: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M7 17L17 7M7 7h10v10"/></svg>',
     micOff: '<svg viewBox="0 0 24 24"><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6M19 10v2a7 7 0 0 1-.11 1.23M12 19v3M8 22h8M3 3l18 18"/></svg>',
@@ -40,7 +39,7 @@
     mounted: false, activeTab: 'recents', filter: 'all', editing: false, selectedIds: {},
     searchOpen: false, searchQuery: '', composing: false, records: [], chars: [],
     detailId: null, activeCall: null, callTimer: null, ringTimer: null,
-    muted: false, speaker: false, busy: false, abortCtrl: null,
+    muted: false, speaker: false, busy: false, abortCtrl: null, audio: null, audioUrl: null,
     toastTimer: null, confirmAction: null
   };
   var els = {};
@@ -197,7 +196,7 @@
             '<div class="call-controls">' +
               '<button type="button" class="call-ctrl-btn" data-act="toggle-mute"><span class="call-ctrl-circle">' + SVG.micOff + '</span><span class="call-ctrl-label">静音</span></button>' +
               '<button type="button" class="call-ctrl-btn" data-act="toggle-speaker"><span class="call-ctrl-circle">' + SVG.speaker + '</span><span class="call-ctrl-label">扬声器</span></button>' +
-              '<button type="button" class="call-ctrl-btn is-hangup" data-act="hangup"><span class="call-ctrl-circle">' + SVG.hangup + '</span><span class="call-ctrl-label">挂断</span></button>' +
+              '<button type="button" class="call-ctrl-btn is-hangup" data-act="hangup"><span class="call-ctrl-circle">' + SVG.phoneSolid + '</span><span class="call-ctrl-label">挂断</span></button>' +
             '</div>' +
           '</footer>' +
         '</section>' +
@@ -428,7 +427,45 @@
     } catch (e) {}
   }
 
+  function getLlmConfig() {
+    try {
+      if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return null;
+      var cfg = window.PhoneAPI.getConfig('llm');
+      if (cfg && String(cfg.url || '').trim() && String(cfg.key || '').trim()) return cfg;
+    } catch (e) {}
+    return null;
+  }
+
+  function formatCallError(err, timedOut) {
+    if (timedOut) return '请求超时，请检查网络或调大超时时间';
+    var st = err && err.status;
+    if (st === 401 || st === 403) return 'API 密钥无效或无权限（HTTP ' + st + '）';
+    if (st === 404) return '接口地址不存在，请检查 API 地址（HTTP 404）';
+    if (st === 429) return '请求过于频繁或额度不足（HTTP 429）';
+    if (st >= 500 && st < 600) return '服务暂时不可用（HTTP ' + st + '）';
+    if (st) return '请求失败（HTTP ' + st + '）';
+    var msg = String(err && err.message || '');
+    if (msg === '空回复') return '模型未返回有效内容，请重试';
+    return '网络异常或接口被拦截，请检查地址与网络';
+  }
+
+  function openApiApp() {
+    var apiEl = document.getElementById('app-api');
+    if (apiEl) {
+      if (state.searchOpen) closeSearch();
+      if (state.detailId) closeDetail();
+      screen.classList.remove('open');
+      apiEl.classList.add('open');
+    } else {
+      toast('请在桌面打开「API」完成配置');
+    }
+  }
+
   function startCall(charId, opts) {
+    if (!getLlmConfig()) {
+      openConfirm('尚未配置 API', '请先前往「API」填写接口地址与密钥，再发起通话。', '去配置', openApiApp);
+      return;
+    }
     opts = opts || {}; state.chars = loadChars();
     var ch = findChar(charId);
     if (state.searchOpen) closeSearch();
@@ -445,18 +482,57 @@
     els.speakerBtn.classList.toggle('is-active', state.speaker);
     els.stageInput.value = ''; els.stageInput.style.height = '';
     els.stage.classList.add('is-open');
+    clearTimeout(state.ringTimer); clearInterval(state.callTimer); stopAudio();
     renderStageHead('正在呼叫…', true); renderStageSubs(); playSoftRing(); syncViewport();
-    clearTimeout(state.ringTimer); clearInterval(state.callTimer);
-    state.ringTimer = setTimeout(function () {
-      if (!state.activeCall) return;
-      state.activeCall.connectedAt = Date.now();
-      updateStageStatus('00:00', false);
-      state.callTimer = setInterval(function () {
-        if (!state.activeCall || !state.activeCall.connectedAt) return;
-        state.activeCall.duration = Math.floor((Date.now() - state.activeCall.connectedAt) / 1000);
-        updateStageStatus(fmtDur(state.activeCall.duration), false);
-      }, 1000);
-    }, 900);
+    requestAiReply(true);
+  }
+
+  function startCallTimer() {
+    if (!state.activeCall || state.activeCall.connectedAt) return;
+    state.activeCall.connectedAt = Date.now();
+    updateStageStatus('00:00', false);
+    clearInterval(state.callTimer);
+    state.callTimer = setInterval(function () {
+      if (!state.activeCall || !state.activeCall.connectedAt) return;
+      state.activeCall.duration = Math.floor((Date.now() - state.activeCall.connectedAt) / 1000);
+      updateStageStatus(fmtDur(state.activeCall.duration), false);
+    }, 1000);
+  }
+
+  function stopAudio() {
+    if (state.audio) { try { state.audio.pause(); state.audio.src = ''; } catch (e) {} state.audio = null; }
+    if (state.audioUrl) { try { URL.revokeObjectURL(state.audioUrl); } catch (e) {} state.audioUrl = null; }
+  }
+
+  function getTtsConfig() {
+    try {
+      if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return null;
+      var cfg = window.PhoneAPI.getConfig('tts') || window.PhoneAPI.getConfig('voice');
+      if (cfg && cfg.url && cfg.key) return cfg;
+    } catch (e) {}
+    return null;
+  }
+
+  function speakText(text) {
+    if (!text || state.muted || !state.activeCall) return;
+    var cfg = getTtsConfig(); if (!cfg) return;
+    stopAudio();
+    var ep = String(cfg.url).replace(/\/+$/, '');
+    if (!/\/audio\/speech$/i.test(ep)) ep += /\/v1$/i.test(ep) ? '/audio/speech' : '/v1/audio/speech';
+    var payload = { model: cfg.model || 'tts-1', voice: cfg.voice || 'alloy', input: text };
+    if (Number(cfg.speed) > 0) payload.speed = Number(cfg.speed);
+    fetch(ep, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
+      body: JSON.stringify(payload)
+    }).then(function (r) { if (!r.ok) throw new Error('TTS'); return r.blob(); })
+      .then(function (blob) {
+        if (!state.activeCall || state.muted) return;
+        var url = URL.createObjectURL(blob), a = new Audio(url);
+        state.audioUrl = url; state.audio = a;
+        a.onended = a.onerror = function () { if (state.audio === a) stopAudio(); };
+        a.play().catch(function () {});
+      }).catch(function () {});
   }
 
   function renderStageHead(status, connecting) {
@@ -479,7 +555,7 @@
     if (!state.activeCall) return;
     var list = state.activeCall.transcript;
     if (!list.length && !state.busy) {
-      els.stageSubs.innerHTML = '<div class="call-sub-hint">已接通，发送内容开始对话</div>';
+      els.stageSubs.innerHTML = '<div class="call-sub-hint">' + (state.activeCall.connectedAt ? '已接通，发送内容开始对话' : '正在等待对方接听…') + '</div>';
       return;
     }
     var lastAsst = -1;
@@ -508,39 +584,45 @@
     return parts.join('\n');
   }
 
-  function requestAiReply() {
+  function requestAiReply(isOpening) {
     if (!state.activeCall || state.busy) return;
-    var cfg = null;
-    try { cfg = window.PhoneAPI && window.PhoneAPI.getConfig ? window.PhoneAPI.getConfig('llm') : null; } catch (e) {}
-    if (!cfg || !cfg.url || !cfg.key) {
-      state.activeCall.transcript.push({ role: 'assistant', content: '未检测到可用的语言模型配置，请前往 API 配置完成设置。', ts: Date.now(), isError: true });
+    var cfg = getLlmConfig();
+    if (!cfg) {
+      if (!state.activeCall.connectedAt) updateStageStatus('未接通', true);
+      state.activeCall.transcript.push({ role: 'assistant', content: '未检测到可用的语言模型配置，请前往「API」完成设置。', ts: Date.now(), isError: true });
       renderStageSubs(); return;
     }
     var endpoint = String(cfg.url).replace(/\/+$/, '');
     if (!/\/chat\/completions$/i.test(endpoint)) endpoint += /\/v1$/i.test(endpoint) ? '/chat/completions' : '/v1/chat/completions';
     var msgs = [{ role: 'system', content: buildSystemPrompt(state.activeCall) }];
     state.activeCall.transcript.forEach(function (m) { if (!m.isError) msgs.push({ role: m.role, content: m.content }); });
+    if (isOpening) msgs.push({ role: 'user', content: '（电话正在呼叫你，请接起电话并说出你的第一句开场白。）' });
     var body = { model: cfg.model || 'gpt-4o-mini', messages: msgs };
     if (Number(cfg.maxTokens) > 0) body.max_tokens = Number(cfg.maxTokens);
     if (Number(cfg.topP) > 0 && Number(cfg.topP) <= 1) body.top_p = Number(cfg.topP);
 
     state.busy = true; els.sendBtn.disabled = true; renderStageSubs();
-    var ctrl = new AbortController(); state.abortCtrl = ctrl;
-    var timer = setTimeout(function () { ctrl.abort(); }, Math.max(5000, Math.min(120000, (Number(cfg.timeout) || 30) * 1000)));
+    var ctrl = new AbortController(), timedOut = false; state.abortCtrl = ctrl;
+    var timer = setTimeout(function () { timedOut = true; ctrl.abort(); }, Math.max(5000, Math.min(120000, (Number(cfg.timeout) || 30) * 1000)));
     fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
       body: JSON.stringify(body), signal: ctrl.signal
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (d) {
+    }).then(function (r) {
+        if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+        return r.json();
+      }).then(function (d) {
         clearTimeout(timer); if (!state.activeCall) return;
         var text = String(d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
         if (!text) throw new Error('空回复');
+        if (!state.activeCall.connectedAt) startCallTimer();
         state.activeCall.transcript.push({ role: 'assistant', content: text, ts: Date.now() });
+        speakText(text);
       }).catch(function (err) {
         clearTimeout(timer);
-        if (!state.activeCall || (err && err.name === 'AbortError' && !state.busy)) return;
-        state.activeCall.transcript.push({ role: 'assistant', content: '响应失败：' + (err && err.message ? err.message : '网络异常'), ts: Date.now(), isError: true });
+        if (!state.activeCall || (err && err.name === 'AbortError' && !timedOut)) return;
+        if (!state.activeCall.connectedAt) updateStageStatus('未接通', true);
+        state.activeCall.transcript.push({ role: 'assistant', content: formatCallError(err, timedOut), ts: Date.now(), isError: true });
       }).then(function () {
         state.busy = false; state.abortCtrl = null; els.sendBtn.disabled = false;
         if (state.activeCall) renderStageSubs();
@@ -556,7 +638,7 @@
   }
 
   function hangupCall() {
-    clearTimeout(state.ringTimer); clearInterval(state.callTimer);
+    clearTimeout(state.ringTimer); clearInterval(state.callTimer); stopAudio();
     if (state.abortCtrl) { state.busy = false; try { state.abortCtrl.abort(); } catch (e) {} state.abortCtrl = null; }
     var call = state.activeCall; state.activeCall = null;
     els.sendBtn.disabled = false; els.stageInput.blur();
@@ -685,10 +767,10 @@
     else if (act === 'redial' || act === 'dial-contact') startCall(btn.getAttribute('data-char-id'));
     else if (act === 'send-line') sendUserLine();
     else if (act === 'regen-last' && state.activeCall && !state.busy) {
-      var a = state.activeCall.transcript; if (a.length && a[a.length - 1].role === 'assistant') { a.pop(); renderStageSubs(); requestAiReply(); }
+      var a = state.activeCall.transcript; if (a.length && a[a.length - 1].role === 'assistant') { a.pop(); renderStageSubs(); requestAiReply(!a.some(function (m) { return !m.isError; })); }
     } else if (act === 'del-last' && state.activeCall && !state.busy) {
       var l = state.activeCall.transcript; if (l.length && l[l.length - 1].role === 'assistant') { l.pop(); renderStageSubs(); }
-    } else if (act === 'toggle-mute') { state.muted = !state.muted; els.muteBtn.classList.toggle('is-active', state.muted); }
+    } else if (act === 'toggle-mute') { state.muted = !state.muted; if (state.muted) stopAudio(); els.muteBtn.classList.toggle('is-active', state.muted); }
     else if (act === 'toggle-speaker') { state.speaker = !state.speaker; els.speakerBtn.classList.toggle('is-active', state.speaker); toast(state.speaker ? '已开启扬声器' : '已关闭扬声器'); }
     else if (act === 'hangup') hangupCall();
     else if (act === 'modal-cancel') closeConfirm();
