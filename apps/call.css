@@ -1,21 +1,21 @@
 /* ============================================================
-   小手机 · 通话应用样式 (apps/call.css ?v=3)
+   小手机 · 通话应用样式 (apps/call.css ?v=4)
    规范：三态深色、34px 返回键、52px 分体底栏、原生液态玻璃菜单、
-   visualViewport 整页同步键盘适配、lucide-phone 线性通话键
+   空态真居中、轻感卡片、语音转写字幕流、单层弹窗
    ============================================================ */
 
 #app-call {
   --cl-bg: #efefef;
   --cl-card: #ffffff;
   --cl-card-alt: #f5f5f7;
-  --cl-input-bg: #f2f2f7;
+  --cl-input-bg: #e5e5ea;
   --cl-text: #111111;
   --cl-text-sub: #6e6e73;
   --cl-muted: #8e8e93;
-  --cl-sep: rgba(0, 0, 0, 0.08);
-  --cl-border: rgba(0, 0, 0, 0.06);
+  --cl-sep: rgba(0, 0, 0, 0.06);
+  --cl-border: rgba(0, 0, 0, 0.05);
   --cl-accent: #007aff;
-  --cl-accent-soft: rgba(0, 122, 255, 0.11);
+  --cl-accent-soft: rgba(0, 122, 255, 0.1);
   --cl-redial-bg: rgba(0, 122, 255, 0.11);
   --cl-redial-fg: #007aff;
   --cl-danger: #ff3b30;
@@ -23,16 +23,16 @@
   --cl-ok: #34c759;
   --cl-avatar-bg: #d1d1d6;
   --cl-avatar-fg: #ffffff;
-  --cl-bubble-me: #007aff;
-  --cl-bubble-me-fg: #ffffff;
-  --cl-bubble-ai: #ffffff;
-  --cl-bubble-ai-fg: #111111;
-  --cl-press-bg: rgba(0, 0, 0, 0.06);
-  --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --cl-sub-me-bg: rgba(0, 122, 255, 0.08);
+  --cl-sub-me-fg: #111111;
+  --cl-sub-ai-bg: rgba(255, 255, 255, 0.88);
+  --cl-sub-ai-fg: #111111;
+  --cl-press-bg: rgba(0, 0, 0, 0.05);
+  --cl-shadow: none;
   --cl-toast-bg: rgba(28, 28, 30, 0.94);
   --cl-toast-fg: #ffffff;
   --cl-toast-border: rgba(255, 255, 255, 0.1);
-  --cl-overlay-bg: rgba(0, 0, 0, 0.36);
+  --cl-overlay-bg: rgba(0, 0, 0, 0.34);
 
   background: var(--cl-bg);
   color: var(--cl-text);
@@ -50,10 +50,10 @@ html[data-theme="dark"] #app-call {
   --cl-text: #f5f5f7;
   --cl-text-sub: #a1a1a6;
   --cl-muted: #8e8e93;
-  --cl-sep: rgba(255, 255, 255, 0.1);
-  --cl-border: rgba(255, 255, 255, 0.1);
+  --cl-sep: rgba(255, 255, 255, 0.09);
+  --cl-border: rgba(255, 255, 255, 0.08);
   --cl-accent: #0a84ff;
-  --cl-accent-soft: rgba(10, 132, 255, 0.22);
+  --cl-accent-soft: rgba(10, 132, 255, 0.2);
   --cl-redial-bg: #2c2c2e;
   --cl-redial-fg: #0a84ff;
   --cl-danger: #ff453a;
@@ -61,16 +61,16 @@ html[data-theme="dark"] #app-call {
   --cl-ok: #30d158;
   --cl-avatar-bg: #3a3a3c;
   --cl-avatar-fg: #d1d1d6;
-  --cl-bubble-me: #0a84ff;
-  --cl-bubble-me-fg: #ffffff;
-  --cl-bubble-ai: #1c1c1e;
-  --cl-bubble-ai-fg: #f5f5f7;
-  --cl-press-bg: rgba(255, 255, 255, 0.09);
-  --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --cl-sub-me-bg: rgba(10, 132, 255, 0.16);
+  --cl-sub-me-fg: #f5f5f7;
+  --cl-sub-ai-bg: rgba(28, 28, 30, 0.92);
+  --cl-sub-ai-fg: #f5f5f7;
+  --cl-press-bg: rgba(255, 255, 255, 0.08);
+  --cl-shadow: none;
   --cl-toast-bg: rgba(44, 44, 46, 0.96);
   --cl-toast-fg: #f5f5f7;
   --cl-toast-border: rgba(255, 255, 255, 0.14);
-  --cl-overlay-bg: rgba(0, 0, 0, 0.62);
+  --cl-overlay-bg: rgba(0, 0, 0, 0.58);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -82,10 +82,10 @@ html[data-theme="dark"] #app-call {
     --cl-text: #f5f5f7;
     --cl-text-sub: #a1a1a6;
     --cl-muted: #8e8e93;
-    --cl-sep: rgba(255, 255, 255, 0.1);
-    --cl-border: rgba(255, 255, 255, 0.1);
+    --cl-sep: rgba(255, 255, 255, 0.09);
+    --cl-border: rgba(255, 255, 255, 0.08);
     --cl-accent: #0a84ff;
-    --cl-accent-soft: rgba(10, 132, 255, 0.22);
+    --cl-accent-soft: rgba(10, 132, 255, 0.2);
     --cl-redial-bg: #2c2c2e;
     --cl-redial-fg: #0a84ff;
     --cl-danger: #ff453a;
@@ -93,16 +93,16 @@ html[data-theme="dark"] #app-call {
     --cl-ok: #30d158;
     --cl-avatar-bg: #3a3a3c;
     --cl-avatar-fg: #d1d1d6;
-    --cl-bubble-me: #0a84ff;
-    --cl-bubble-me-fg: #ffffff;
-    --cl-bubble-ai: #1c1c1e;
-    --cl-bubble-ai-fg: #f5f5f7;
-    --cl-press-bg: rgba(255, 255, 255, 0.09);
-    --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    --cl-sub-me-bg: rgba(10, 132, 255, 0.16);
+    --cl-sub-me-fg: #f5f5f7;
+    --cl-sub-ai-bg: rgba(28, 28, 30, 0.92);
+    --cl-sub-ai-fg: #f5f5f7;
+    --cl-press-bg: rgba(255, 255, 255, 0.08);
+    --cl-shadow: none;
     --cl-toast-bg: rgba(44, 44, 46, 0.96);
     --cl-toast-fg: #f5f5f7;
     --cl-toast-border: rgba(255, 255, 255, 0.14);
-    --cl-overlay-bg: rgba(0, 0, 0, 0.62);
+    --cl-overlay-bg: rgba(0, 0, 0, 0.58);
   }
 }
 
@@ -183,28 +183,35 @@ html[data-theme="dark"] #app-call {
   background: #ffffff !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.05) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04) !important;
   color: #1c1c1e !important;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease;
 }
 
 html[data-theme="dark"] #app-call .call-back,
 html[data-theme="dark"] #app-call .call-icon-btn {
   background: #1c1c1e !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
   color: #f5f5f7 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: none !important;
 }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) #app-call .call-back,
   html:not([data-theme="light"]) #app-call .call-icon-btn {
     background: #1c1c1e !important;
-    border-color: rgba(255, 255, 255, 0.1) !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
     color: #f5f5f7 !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: none !important;
   }
+}
+
+#app-call .call-icon-btn.is-active {
+  background: var(--cl-accent) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
 }
 
 .call-back svg,
@@ -212,7 +219,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   width: 16px;
   height: 16px;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
   fill: none;
@@ -247,18 +254,18 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 
 .call-pill-btn {
   height: 34px;
-  padding: 0 14px;
+  padding: 0 13px;
   border-radius: 999px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
   font-weight: 500;
   white-space: nowrap;
   background: var(--cl-card);
   border: 0.5px solid var(--cl-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
   color: var(--cl-text);
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease;
 }
@@ -271,6 +278,9 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 
 .call-pill-btn.is-danger {
   color: var(--cl-danger);
+  background: var(--cl-danger-soft);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .call-title {
@@ -299,15 +309,16 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   font-weight: 700;
   line-height: 17px;
   text-align: center;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   pointer-events: none;
   z-index: 3;
 }
 
-/* ---------- 滚动主体区 ---------- */
+/* ---------- 滚动主体区（撑满高度以支持空态真居中） ---------- */
 .call-body {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 4px 16px calc(80px + env(safe-area-inset-bottom, 0px));
@@ -318,15 +329,17 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-panel.is-active {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100%;
   animation: callFadeIn 0.2s ease;
 }
 
 .call-group-card {
   background: var(--cl-card);
-  border-radius: 18px;
+  border-radius: 16px;
   border: 0.5px solid var(--cl-border);
-  box-shadow: var(--cl-shadow);
   overflow: hidden;
 }
 
@@ -342,15 +355,15 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 14px;
+  gap: 11px;
+  padding: 10px 14px;
   transition: background-color 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .call-row + .call-row::before {
   content: "";
   position: absolute;
-  left: 68px;
+  left: 65px;
   right: 14px;
   top: 0;
   height: 0.5px;
@@ -362,13 +375,13 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-row.is-editing + .call-row::before {
-  left: 102px;
+  left: 98px;
 }
 
 .call-row-del {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
   border-radius: 50%;
   background: var(--cl-danger);
   color: #ffffff;
@@ -380,8 +393,8 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-row-del svg {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   stroke: #ffffff;
   stroke-width: 2.6;
   stroke-linecap: round;
@@ -392,16 +405,16 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   text-align: left;
   padding: 2px 0;
   border-radius: 10px;
 }
 
 .call-avatar {
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
   border-radius: 50%;
   background: var(--cl-avatar-bg);
   color: var(--cl-avatar-fg);
@@ -420,8 +433,8 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-avatar svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   fill: currentColor;
 }
 
@@ -430,7 +443,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .call-row-title-line {
@@ -449,7 +462,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-row-name {
-  font-size: calc(var(--app-font-size, 15px) + 0.5px);
+  font-size: var(--app-font-size, 15px);
   font-weight: 600;
   color: var(--cl-text);
   white-space: nowrap;
@@ -480,8 +493,8 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-dir-icon {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
@@ -498,11 +511,11 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   font-variant-numeric: tabular-nums;
 }
 
-/* 右侧通话键（适配 lucide-phone 线性图标） */
+/* 右侧通话键 */
 .call-redial-btn {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   border-radius: 50%;
   background: var(--cl-redial-bg);
   color: var(--cl-redial-fg);
@@ -514,8 +527,8 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-redial-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -523,19 +536,22 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   stroke-linejoin: round;
 }
 
+/* 空态垂直水平居中 */
 .call-empty {
-  padding: 58px 24px;
+  margin: auto 0;
+  padding: 28px 24px;
   text-align: center;
   color: var(--cl-muted);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px;
 }
 
 .call-empty-icon {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--cl-card);
   border: 0.5px solid var(--cl-border);
@@ -543,11 +559,12 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   align-items: center;
   justify-content: center;
   color: var(--cl-muted);
+  margin-bottom: 2px;
 }
 
 .call-empty-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   stroke: currentColor;
   stroke-width: 1.8;
   stroke-linecap: round;
@@ -746,6 +763,8 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 .call-search-results {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 4px 16px 12px;
@@ -881,21 +900,20 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 
 .call-detail-hero {
   background: var(--cl-card);
-  border-radius: 20px;
+  border-radius: 18px;
   border: 0.5px solid var(--cl-border);
-  box-shadow: var(--cl-shadow);
-  padding: 18px 16px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .call-detail-hero .call-avatar {
-  width: 68px;
-  height: 68px;
-  min-width: 68px;
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
 }
 
 .call-detail-name {
@@ -920,12 +938,12 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 
 .call-detail-act-btn {
   flex: 1 1 50%;
-  height: 42px;
+  height: 40px;
   padding: 0 12px;
-  border-radius: 13px;
-  background: var(--cl-input-bg);
+  border-radius: 999px;
+  background: var(--cl-card-alt);
   color: var(--cl-text);
-  font-size: calc(var(--app-font-size, 15px) - 0.5px);
+  font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -956,23 +974,22 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 
 .call-transcript-card {
   background: var(--cl-card);
-  border-radius: 18px;
+  border-radius: 16px;
   border: 0.5px solid var(--cl-border);
-  box-shadow: var(--cl-shadow);
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .call-transcript-empty {
   text-align: center;
   color: var(--cl-muted);
   font-size: calc(var(--app-font-size, 15px) - 1px);
-  padding: 18px 0;
+  padding: 20px 0;
 }
 
-/* ---------- 全屏通话页（整页随 visualViewport 同步高度） ---------- */
+/* ---------- 全屏通话页（融入式顶底 + 语音转写字幕流） ---------- */
 .call-stage {
   position: absolute;
   left: 0;
@@ -995,9 +1012,8 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 12px;
-  border-bottom: 0.5px solid var(--cl-sep);
-  background: var(--cl-card);
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 10px;
+  background: transparent;
 }
 
 .call-stage-head .call-avatar {
@@ -1053,10 +1069,10 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 14px 12px;
+  padding: 10px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .call-sub-hint {
@@ -1067,70 +1083,69 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   padding: 20px;
 }
 
+/* 字幕流样式：轻量语音转写条目，告别厚重气泡 */
 .call-sub-item {
+  width: 100%;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 4px;
-  max-width: 86%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--cl-sub-ai-bg);
+  border: 0.5px solid var(--cl-border);
 }
 
 .call-sub-item.is-user {
-  align-self: flex-end;
-  align-items: flex-end;
+  background: var(--cl-sub-me-bg);
+  border-color: transparent;
 }
 
-.call-sub-item.is-assistant {
-  align-self: flex-start;
-  align-items: flex-start;
+.call-sub-item.is-error {
+  border-color: var(--cl-danger-soft);
 }
 
 .call-sub-speaker {
   font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--cl-muted);
-  padding: 0 4px;
+}
+
+.call-sub-item.is-user .call-sub-speaker {
+  color: var(--cl-accent);
 }
 
 .call-sub-bubble {
-  padding: 10px 13px;
-  border-radius: 16px;
+  padding: 0;
+  background: transparent;
+  color: var(--cl-sub-ai-fg);
   font-size: var(--app-font-size, 15px);
-  line-height: 1.5;
+  line-height: 1.55;
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 .call-sub-item.is-user .call-sub-bubble {
-  background: var(--cl-bubble-me);
-  color: var(--cl-bubble-me-fg);
-  border-bottom-right-radius: 5px;
-}
-
-.call-sub-item.is-assistant .call-sub-bubble {
-  background: var(--cl-bubble-ai);
-  color: var(--cl-bubble-ai-fg);
-  border: 0.5px solid var(--cl-border);
-  border-bottom-left-radius: 5px;
-  box-shadow: var(--cl-shadow);
+  color: var(--cl-sub-me-fg);
 }
 
 .call-sub-item.is-error .call-sub-bubble {
   color: var(--cl-danger);
-  border-color: var(--cl-danger-soft);
 }
 
 .call-sub-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 2px;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .call-sub-tool-btn {
   height: 24px;
   padding: 0 9px;
   border-radius: 999px;
-  background: var(--cl-card);
-  border: 0.5px solid var(--cl-border);
+  background: var(--cl-card-alt);
   color: var(--cl-text-sub);
   font-size: 11px;
   font-weight: 500;
@@ -1153,8 +1168,8 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 .call-typing {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 5px;
+  padding: 4px 0 2px;
 }
 
 .call-typing span {
@@ -1173,12 +1188,21 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   animation-delay: 0.3s;
 }
 
-/* ---------- 通话页底部输入与控制键 ---------- */
+/* 通话详情内的字幕条目与实时流保持一致 */
+.call-transcript-card .call-sub-item {
+  background: var(--cl-card-alt);
+  border-color: transparent;
+}
+
+.call-transcript-card .call-sub-item.is-user {
+  background: var(--cl-sub-me-bg);
+}
+
+/* ---------- 通话页底部输入与控制键（融入式无割裂） ---------- */
 .call-stage-foot {
   flex: 0 0 auto;
-  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
-  background: var(--cl-card);
-  border-top: 0.5px solid var(--cl-sep);
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background: var(--cl-bg);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1203,7 +1227,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   resize: none;
   border: 0.5px solid var(--cl-border);
   border-radius: 20px;
-  background: var(--cl-input-bg);
+  background: var(--cl-card);
   color: var(--cl-text);
   padding: 9px 14px;
   font-size: max(16px, var(--app-font-size, 15px));
@@ -1253,16 +1277,17 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--cl-text-sub);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .call-ctrl-circle {
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
-  background: var(--cl-input-bg);
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
   color: var(--cl-text);
   display: inline-flex;
   align-items: center;
@@ -1272,14 +1297,16 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 
 .call-ctrl-btn.is-active .call-ctrl-circle {
   background: var(--cl-text);
+  border-color: transparent;
   color: var(--cl-card);
 }
 
 .call-ctrl-btn.is-hangup .call-ctrl-circle {
-  width: 54px;
-  height: 48px;
+  width: 56px;
+  height: 50px;
   border-radius: 999px;
   background: var(--cl-danger);
+  border-color: transparent;
   color: #ffffff;
 }
 
@@ -1304,7 +1331,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   color: var(--cl-muted);
 }
 
-/* ---------- 确认弹窗（灰底白卡统一规范） ---------- */
+/* ---------- 确认弹窗（单层卡片，去套娃） ---------- */
 .call-modal-mask {
   position: absolute;
   inset: 0;
@@ -1312,7 +1339,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 24px;
   z-index: 80;
 }
 
@@ -1322,28 +1349,25 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 }
 
 .call-modal {
-  width: min(320px, 100%);
+  width: min(300px, 100%);
   border-radius: 22px;
-  background: var(--cl-bg);
+  background: var(--cl-card);
   border: 0.5px solid var(--cl-border);
-  padding: 18px 16px 14px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+  padding: 20px 16px 14px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   animation: callPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .call-modal-card {
-  background: var(--cl-card);
-  border-radius: 14px;
-  border: 0.5px solid var(--cl-border);
-  padding: 14px;
+  padding: 0 6px;
   text-align: center;
 }
 
 .call-modal-title {
-  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-size: calc(var(--app-font-size, 15px) + 1.5px);
   font-weight: 700;
   color: var(--cl-text);
   margin-bottom: 6px;
@@ -1364,9 +1388,8 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   flex: 1 1 50%;
   height: 40px;
   padding: 0 12px;
-  border-radius: 12px;
-  background: var(--cl-card);
-  border: 0.5px solid var(--cl-border);
+  border-radius: 999px;
+  background: var(--cl-card-alt);
   font-size: var(--app-font-size, 15px);
   font-weight: 600;
   color: var(--cl-text);
@@ -1377,7 +1400,6 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 
 .call-modal-btn.is-danger {
   background: var(--cl-danger);
-  border-color: transparent;
   color: #ffffff;
 }
 
