@@ -126,6 +126,7 @@
         if (timedOut || (err && err.timedOut)) return '请求超时，请检查网络或调大超时时间';
         const st = err && err.status;
         if (st === 401 || st === 403) return `API 密钥无效或无权限（HTTP ${st}）`;
+        if (st === 402) return '当前账号余额不足或额度已用尽（HTTP 402）';
         if (st === 404) return '接口地址不存在，请检查 API 地址（HTTP 404）';
         if (st === 429) return '请求过于频繁或额度不足（HTTP 429）';
         if (st >= 500 && st < 600) return `服务暂时不可用（HTTP ${st}）`;
@@ -139,13 +140,73 @@
             : '网络异常或接口被拦截，请检查地址与网络';
     }
 
+    /* ---------------- 统一读取 api.js 扁平配置（兼容旧嵌套结构） ---------------- */
+    function extractPrimarySlot(cfg) {
+        if (!cfg || typeof cfg !== 'object') return null;
+        if (cfg.primary && typeof cfg.primary === 'object' && (cfg.primary.url || cfg.primary.key)) {
+            const p = cfg.primary;
+            return {
+                type: p.provider || p.type || 'openai',
+                url: String(p.url || '').trim(),
+                key: String(p.key || '').trim(),
+                model: String(p.model || '').trim(),
+                voiceId: String(p.voiceId || p.voice || '').trim(),
+                groupId: String(p.groupId || '').trim(),
+                speed: p.speed || '1.0',
+                size: p.size || '1024x1024',
+                mode: p.mode || cfg.mode || ''
+            };
+        }
+        return {
+            type: cfg.provider || cfg.type || 'openai',
+            url: String(cfg.url || '').trim(),
+            key: String(cfg.key || '').trim(),
+            model: String(cfg.model || '').trim(),
+            voiceId: String(cfg.voiceId || cfg.voice || '').trim(),
+            groupId: String(cfg.groupId || '').trim(),
+            speed: cfg.speed || '1.0',
+            size: cfg.size || '1024x1024',
+            mode: cfg.mode || ''
+        };
+    }
+
+    function extractBackupSlot(cfg) {
+        if (!cfg || typeof cfg !== 'object') return null;
+        if (cfg.useSub && cfg.subUrl && cfg.subKey) {
+            return {
+                type: cfg.subProvider || 'openai',
+                url: String(cfg.subUrl || '').trim(),
+                key: String(cfg.subKey || '').trim(),
+                model: String(cfg.subModel || cfg.model || '').trim(),
+                voiceId: String(cfg.subVoiceId || cfg.voiceId || '').trim(),
+                size: cfg.size || '1024x1024'
+            };
+        }
+        if (cfg.backupEnabled && cfg.backup && cfg.backup.url && cfg.backup.key) {
+            const b = cfg.backup;
+            return {
+                type: b.provider || b.type || 'openai',
+                url: String(b.url || '').trim(),
+                key: String(b.key || '').trim(),
+                model: String(b.model || '').trim(),
+                voiceId: String(b.voiceId || b.voice || '').trim(),
+                size: b.size || cfg.size || '1024x1024'
+            };
+        }
+        return null;
+    }
+
+    function isAutoRetry(cfg) {
+        return !!(cfg && (cfg.retry || cfg.autoRetry));
+    }
+
     /* ---------------- 水小九全机自检快照（绝不泄露 Key） ---------------- */
     function buildShuixiaojiuDiagnostics() {
         const lines = [];
         try {
             const cfg = loadJSON(API_CONFIG_KEY, {}) || {};
             const slotStatus = (k, label) => {
-                const m = cfg[k] && cfg[k].primary;
+                const m = extractPrimarySlot(cfg[k]);
                 if (!m) return `${label}:未配置`;
                 if (k === 'translate' && m.mode !== 'custom') return `${label}:${m.mode === 'free' ? '免费内置' : '复用LLM'}`;
                 const ok = !!(m.url && m.key);
@@ -329,7 +390,8 @@
     function hasImageApiConfigured() {
         try {
             const imgCfg = window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function' ? window.PhoneAPI.getConfig('image') : null;
-            return !!(imgCfg && imgCfg.primary && imgCfg.primary.url && imgCfg.primary.key);
+            const slot = extractPrimarySlot(imgCfg);
+            return !!(slot && slot.url && slot.key);
         } catch (e) { return false; }
     }
 
@@ -527,8 +589,9 @@
         }
         const found = Array.isArray(bundles) ? bundles.find(b => b && b.id === bundleId) : null;
         if (!found) return null;
-        const slot = (found.modules && found.modules.llm && found.modules.llm.primary) || found.primary || found.llm || found;
-        return (slot && slot.url && slot.key && slot.model) ? { type: slot.type || 'openai', url: slot.url, key: slot.key, model: slot.model } : null;
+        const rawSlot = (found.modules && found.modules.llm && found.modules.llm.primary) || found.primary || found.llm || found;
+        const slot = extractPrimarySlot(rawSlot);
+        return (slot && slot.url && slot.key && slot.model) ? slot : null;
     }
 
     function getEffectiveLlmSlot(bundleId) {
@@ -536,8 +599,8 @@
             if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return null;
             const cfg = window.PhoneAPI.getConfig('llm');
             const customPrimary = bundleId ? resolveBundleSlot(bundleId) : null;
-            const slot = customPrimary || (cfg && cfg.primary);
-            if (slot && String(slot.url || '').trim() && String(slot.key || '').trim()) return slot;
+            const slot = customPrimary || extractPrimarySlot(cfg);
+            if (slot && slot.url && slot.key && slot.model) return slot;
         } catch (e) {}
         return null;
     }
@@ -595,8 +658,9 @@
         if (!slot.model) throw new Error('尚未在「API配置」填写语言模型名称');
 
         const signal = opts.signal;
-        if (slot.type === 'google') {
-            const url = `${base.replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(slot.model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
+        if (slot.type === 'google' && !/\/openai$/i.test(base)) {
+            const gRoot = /\/v\d+(?:beta)?$/i.test(base) ? base : `${base}/v1beta`;
+            const url = `${gRoot}/models/${encodeURIComponent(slot.model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
             const contents = history.map(h => {
                 const parts = [{ text: h.content }];
                 (h.images || []).forEach(img => parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } }));
@@ -629,7 +693,8 @@
             });
             const body = { model: slot.model, max_tokens: Number(opts.maxTokens) > 0 ? Number(opts.maxTokens) : 1536, temperature, system: systemPrompt, messages: formattedMessages };
             if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) body.top_p = Number(opts.topP);
-            const res = await fetch(`${base.replace(/\/+$/, '')}/v1/messages`, {
+            const aRoot = /\/v\d+$/i.test(base) ? base : `${base}/v1`;
+            const res = await fetch(`${aRoot}/messages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-api-key': slot.key, 'anthropic-version': '2023-06-01' },
                 body: JSON.stringify(body),
@@ -692,10 +757,10 @@
         if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') throw new Error('PhoneAPI 未就绪');
         const cfg = window.PhoneAPI.getConfig('llm');
         const customPrimary = details && details.apiBundleId ? resolveBundleSlot(details.apiBundleId) : null;
-        const primarySlot = customPrimary || (cfg && cfg.primary);
-        if (!primarySlot) {
-            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: '未找到语言模型配置' });
-            throw new Error('未找到语言模型配置');
+        const primarySlot = customPrimary || extractPrimarySlot(cfg);
+        if (!primarySlot || !primarySlot.url || !primarySlot.key) {
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, raw: '未找到语言模型配置' });
+            throw new Error('尚未在「API配置」填写语言模型地址或 Key');
         }
         const temp = (presetObj && typeof presetObj.temperature === 'number') ? presetObj.temperature : (cfg && typeof cfg.temperature === 'number' ? cfg.temperature : 0.8);
         const timeoutMs = Number(opts.timeoutMs) > 0
@@ -722,27 +787,27 @@
         try {
             const out = await runAttempt(primarySlot);
             if (opts.logSuccess) {
-                window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: true, rawError: `模型 ${primarySlot.model} 回复成功` });
+                window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: true, endpoint: primarySlot.url, raw: `模型 ${primarySlot.model} 回复成功` });
             }
             return { out, model: primarySlot.model, retried: false, usedCustomBundle: !!customPrimary };
         } catch (err) {
             if (err && err.name === 'AbortError' && !err.timedOut) throw err;
-            const hasBackup = cfg && cfg.backupEnabled && cfg.backup && cfg.backup.url && cfg.backup.key;
-            if (cfg && cfg.autoRetry) {
-                const retrySlot = hasBackup ? cfg.backup : primarySlot;
+            const backupSlot = extractBackupSlot(cfg);
+            if (isAutoRetry(cfg)) {
+                const retrySlot = backupSlot || primarySlot;
                 try {
                     const out2 = await runAttempt(retrySlot);
                     if (opts.logSuccess) {
-                        window.PhoneAPI.addLog({ module: 'LLM', source: hasBackup ? `${logSource}（副 API 重试）` : `${logSource}（自动重试）`, ok: true, rawError: `模型 ${retrySlot.model} 回复成功` });
+                        window.PhoneAPI.addLog({ module: 'LLM', source: backupSlot ? `${logSource}（副 API 重试）` : `${logSource}（自动重试）`, ok: true, endpoint: retrySlot.url, raw: `模型 ${retrySlot.model} 回复成功` });
                     }
-                    return { out: out2, model: retrySlot.model, retried: true, usedBackup: hasBackup, usedCustomBundle: !!customPrimary };
+                    return { out: out2, model: retrySlot.model, retried: true, usedBackup: !!backupSlot, usedCustomBundle: !!customPrimary };
                 } catch (err2) {
                     if (err2 && err2.name === 'AbortError' && !err2.timedOut) throw err2;
-                    window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: err2.message || String(err2) });
+                    window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, endpoint: retrySlot.url, status: err2.status, raw: err2.message || String(err2) });
                     throw err2;
                 }
             }
-            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: err.message || String(err) });
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, endpoint: primarySlot.url, status: err.status, raw: err.message || String(err) });
             throw err;
         }
     }
@@ -783,9 +848,10 @@
         if (slot.type === 'google') {
             const model = slot.model || 'imagen-3.0-generate-002';
             const isImagen = /imagen/i.test(model);
+            const gRoot = /\/v\d+(?:beta)?$/i.test(base) ? base : `${base}/v1beta`;
             const url = isImagen
-                ? `${base.replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(slot.key)}`
-                : `${base.replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
+                ? `${gRoot}/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(slot.key)}`
+                : `${gRoot}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
             const body = isImagen
                 ? { instances: [{ prompt: fullPrompt }], parameters: { sampleCount: 1 } }
                 : { contents: [{ role: 'user', parts: [{ text: fullPrompt }] }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } };
@@ -839,27 +905,28 @@
     async function generateChatImage(rawPrompt, imageLoreText) {
         if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return '';
         const cfg = window.PhoneAPI.getConfig('image');
-        if (!cfg || !cfg.primary || !cfg.primary.url || !cfg.primary.key) return '';
+        const primarySlot = extractPrimarySlot(cfg);
+        if (!primarySlot || !primarySlot.url || !primarySlot.key) return '';
         const fullPrompt = [imageLoreText, rawPrompt].filter(Boolean).join('\n').trim();
         try {
-            const out = await callImageSlot(cfg.primary, fullPrompt);
-            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: true, rawError: `生图成功（${cfg.primary.model || cfg.primary.type}）` });
+            const out = await callImageSlot(primarySlot, fullPrompt);
+            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: true, endpoint: primarySlot.url, raw: `生图成功（${primarySlot.model || primarySlot.type}）` });
             return out;
         } catch (err) {
-            const hasBackup = cfg.backupEnabled && cfg.backup && cfg.backup.url && cfg.backup.key;
-            if (cfg.autoRetry) {
-                const retrySlot = hasBackup ? cfg.backup : cfg.primary;
+            const backupSlot = extractBackupSlot(cfg);
+            if (isAutoRetry(cfg)) {
+                const retrySlot = backupSlot || primarySlot;
                 try {
                     const out2 = await callImageSlot(retrySlot, fullPrompt);
-                    window.PhoneAPI.addLog({ module: 'IMAGE', source: hasBackup ? 'Chat 角色生图（副API重试）' : 'Chat 角色生图（重试）', ok: true, rawError: '生图重试成功' });
+                    window.PhoneAPI.addLog({ module: 'IMAGE', source: backupSlot ? 'Chat 角色生图（副 API 重试）' : 'Chat 角色生图（重试）', ok: true, endpoint: retrySlot.url, raw: '生图重试成功' });
                     return out2;
                 } catch (err2) {
-                    window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, rawError: err2.message || String(err2) });
+                    window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, endpoint: retrySlot.url, status: err2.status, raw: err2.message || String(err2) });
                     showAiToast('生图失败：' + (err2.message || '请查看 API 日志'));
                     return '';
                 }
             }
-            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, rawError: err.message || String(err) });
+            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, endpoint: primarySlot.url, status: err.status, raw: err.message || String(err) });
             showAiToast('生图失败：' + (err.message || '请查看 API 日志'));
             return '';
         }
@@ -877,7 +944,7 @@
         if (opts && opts.useGlobalVoice) {
             try {
                 const vCfg = window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function' ? window.PhoneAPI.getConfig('voice') : null;
-                const p = vCfg && vCfg.primary;
+                const p = extractPrimarySlot(vCfg);
                 if (p && p.url && p.key) {
                     return {
                         voiceEnabled: true,
@@ -885,7 +952,7 @@
                         voiceApiUrl: p.url,
                         voiceApiKey: p.key,
                         voiceModel: p.model || 'tts-1',
-                        voiceVoiceId: p.voice || p.voiceId || '',
+                        voiceVoiceId: p.voiceId || '',
                         voiceGroupId: p.groupId || '',
                         voiceSpeed: p.speed || '1.0'
                     };
@@ -896,38 +963,57 @@
     }
 
     async function synthesizeTTS(text, details, opts) {
+        opts = opts || {};
         const v = resolveVoiceDetails(details, opts);
         if (!v) return '';
         const provider = v.voiceProvider || 'minimax';
         const speed = Math.min(2.0, Math.max(0.5, parseFloat(v.voiceSpeed || '1.0') || 1.0));
         const cleanText = String(text || '').trim();
         if (!cleanText) return '';
+        const logSrc = opts.source || '语音合成';
+        const logVoice = (ok, ep, raw, status) => {
+            try { if (window.PhoneAPI && typeof window.PhoneAPI.addLog === 'function') window.PhoneAPI.addLog({ module: 'VOICE', source: logSrc, ok, endpoint: ep, status, raw }); } catch (e) {}
+        };
+        let ep = String(v.voiceApiUrl || '').trim().replace(/\/+$/, '');
         try {
             if (provider === 'minimax') {
-                const url = v.voiceGroupId ? `${v.voiceApiUrl}${v.voiceApiUrl.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(v.voiceGroupId)}` : v.voiceApiUrl;
+                if (!/\/(?:t2a_v2|text_to_speech)/i.test(ep)) ep += '/t2a_v2';
+                const url = v.voiceGroupId ? `${ep}${ep.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(v.voiceGroupId)}` : ep;
                 const res = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` },
                     body: JSON.stringify({ model: v.voiceModel || 'speech-02-hd', text: cleanText, voice_setting: { voice_id: v.voiceVoiceId || 'male-qn-qingse', speed, vol: 1, pitch: 0 }, audio_setting: { format: 'mp3', sample_rate: 32000 } })
                 });
-                if (!res.ok) return '';
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, url, e.message, res.status); return ''; }
                 const hex = (await res.json())?.data?.audio;
-                return hex ? await blobToDataUrl(new Blob([hexToBytes(hex)], { type: 'audio/mpeg' })) : '';
+                if (!hex) { logVoice(false, url, 'MiniMax 未返回音频数据'); return ''; }
+                logVoice(true, url, `语音合成成功（${v.voiceModel || 'speech-02-hd'}）`);
+                return await blobToDataUrl(new Blob([hexToBytes(hex)], { type: 'audio/mpeg' }));
             }
             if (provider === 'elevenlabs') {
-                const url = String(v.voiceApiUrl).replace('{voice_id}', encodeURIComponent(v.voiceVoiceId || '21m00Tcm4TlvDq8ikWAM'));
+                const vid = encodeURIComponent(v.voiceVoiceId || '21m00Tcm4TlvDq8ikWAM');
+                const url = ep.includes('{voice_id}') ? ep.replace('{voice_id}', vid) : (/\/text-to-speech\//i.test(ep) ? ep : `${ep}/text-to-speech/${vid}`);
                 const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': v.voiceApiKey }, body: JSON.stringify({ text: cleanText, model_id: v.voiceModel || 'eleven_multilingual_v2' }) });
-                return res.ok ? await blobToDataUrl(await res.blob()) : '';
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, url, e.message, res.status); return ''; }
+                logVoice(true, url, `语音合成成功（${v.voiceModel || 'eleven_multilingual_v2'}）`);
+                return await blobToDataUrl(await res.blob());
             }
             if (provider === 'fish') {
-                const res = await fetch(v.voiceApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ text: cleanText, reference_id: v.voiceVoiceId || undefined, format: 'mp3' }) });
-                return res.ok ? await blobToDataUrl(await res.blob()) : '';
+                if (!/\/tts$/i.test(ep)) ep += '/tts';
+                const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ text: cleanText, reference_id: v.voiceVoiceId || undefined, format: 'mp3' }) });
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, ep, e.message, res.status); return ''; }
+                logVoice(true, ep, '语音合成成功（Fish Audio）');
+                return await blobToDataUrl(await res.blob());
             }
-            let ep = String(v.voiceApiUrl).replace(/\/+$/, '');
             if (!/\/audio\/speech$/i.test(ep)) ep += /\/v\d+$/i.test(ep) ? '/audio/speech' : '/v1/audio/speech';
             const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ model: v.voiceModel || 'tts-1', input: cleanText, voice: v.voiceVoiceId || 'alloy', speed }) });
-            return res.ok ? await blobToDataUrl(await res.blob()) : '';
-        } catch (e) { return ''; }
+            if (!res.ok) { const e = await createHttpError(res); logVoice(false, ep, e.message, res.status); return ''; }
+            logVoice(true, ep, `语音合成成功（${v.voiceModel || 'tts-1'}）`);
+            return await blobToDataUrl(await res.blob());
+        } catch (e) {
+            logVoice(false, ep, (e && e.message) || String(e), e && e.status);
+            return '';
+        }
     }
 
     /* ---------------- 回复解析 ---------------- */
@@ -1193,7 +1279,7 @@
                     module: 'LLM',
                     source: req.retried ? (req.usedBackup ? 'Chat 对话（副 API 重试）' : 'Chat 对话（自动重试）') : (req.usedCustomBundle ? 'Chat 对话（独立 API）' : 'Chat 对话回复'),
                     ok: true,
-                    rawError: `模型 ${req.model} 回复成功${cotTag}`
+                    raw: `模型 ${req.model} 回复成功${cotTag}`
                 });
             }
 
