@@ -1,683 +1,1467 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=4)
-   单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
+   小手机 · 通话应用样式 (apps/call.css ?v=3)
+   规范：三态深色、34px 返回键、52px 分体底栏、原生液态玻璃菜单、
+   visualViewport 整页同步键盘适配、lucide-phone 线性通话键
    ============================================================ */
-(function () {
-  'use strict';
 
-  var STORAGE_KEY = 'phone_call_records_v1';
-  var MAX_RECORDS = 120;
-  var PRESS_SEL = '.call-back,.call-icon-btn,.call-pill-btn,.call-redial-btn,.call-dock-search,.call-dock-tab,.call-search-close,.call-search-clear,.call-search-head-action,.call-row-del,.call-row-main,.call-send-btn,.call-ctrl-btn,.call-sub-tool-btn,.call-detail-act-btn,.call-modal-btn';
+#app-call {
+  --cl-bg: #efefef;
+  --cl-card: #ffffff;
+  --cl-card-alt: #f5f5f7;
+  --cl-input-bg: #f2f2f7;
+  --cl-text: #111111;
+  --cl-text-sub: #6e6e73;
+  --cl-muted: #8e8e93;
+  --cl-sep: rgba(0, 0, 0, 0.08);
+  --cl-border: rgba(0, 0, 0, 0.06);
+  --cl-accent: #007aff;
+  --cl-accent-soft: rgba(0, 122, 255, 0.11);
+  --cl-redial-bg: rgba(0, 122, 255, 0.11);
+  --cl-redial-fg: #007aff;
+  --cl-danger: #ff3b30;
+  --cl-danger-soft: rgba(255, 59, 48, 0.12);
+  --cl-ok: #34c759;
+  --cl-avatar-bg: #d1d1d6;
+  --cl-avatar-fg: #ffffff;
+  --cl-bubble-me: #007aff;
+  --cl-bubble-me-fg: #ffffff;
+  --cl-bubble-ai: #ffffff;
+  --cl-bubble-ai-fg: #111111;
+  --cl-press-bg: rgba(0, 0, 0, 0.06);
+  --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  --cl-toast-bg: rgba(28, 28, 30, 0.94);
+  --cl-toast-fg: #ffffff;
+  --cl-toast-border: rgba(255, 255, 255, 0.1);
+  --cl-overlay-bg: rgba(0, 0, 0, 0.36);
 
-  var SVG = {
-    back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
-    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>',
-    check: '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
-    filter: '<svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
-    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
-    minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
-    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-    user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
-    avatarFallback: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 20.5a7.8 7.8 0 0 1 15.6 0"/></svg>',
-    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>',
-    hangup: '<svg viewBox="0 0 24 24"><path d="M12 9c-3.8 0-7.2 1.2-9.6 3.2a1 1 0 0 0-.1 1.4l2 2.1a1 1 0 0 0 1.3.1l2.3-1.6a1 1 0 0 0 .4-.8v-2.1a12.5 12.5 0 0 1 7.4 0v2.1a1 1 0 0 0 .4.8l2.3 1.6a1 1 0 0 0 1.3-.1l2-2.1a1 1 0 0 0-.1-1.4C19.2 10.2 15.8 9 12 9z"/></svg>',
-    dirIn: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M17 7L7 17M17 17H7V7"/></svg>',
-    dirOut: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M7 17L17 7M7 7h10v10"/></svg>',
-    micOff: '<svg viewBox="0 0 24 24"><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6M19 10v2a7 7 0 0 1-.11 1.23M12 19v3M8 22h8M3 3l18 18"/></svg>',
-    speaker: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>',
-    send: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
-    share: '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>',
-    trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>',
-    refresh: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>'
-  };
+  background: var(--cl-bg);
+  color: var(--cl-text);
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif);
+  font-size: var(--app-font-size, 15px);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
 
-  var screen = document.getElementById('app-call');
-  if (!screen) return;
+html[data-theme="dark"] #app-call {
+  --cl-bg: #000000;
+  --cl-card: #1c1c1e;
+  --cl-card-alt: #242426;
+  --cl-input-bg: #2c2c2e;
+  --cl-text: #f5f5f7;
+  --cl-text-sub: #a1a1a6;
+  --cl-muted: #8e8e93;
+  --cl-sep: rgba(255, 255, 255, 0.1);
+  --cl-border: rgba(255, 255, 255, 0.1);
+  --cl-accent: #0a84ff;
+  --cl-accent-soft: rgba(10, 132, 255, 0.22);
+  --cl-redial-bg: #2c2c2e;
+  --cl-redial-fg: #0a84ff;
+  --cl-danger: #ff453a;
+  --cl-danger-soft: rgba(255, 69, 58, 0.2);
+  --cl-ok: #30d158;
+  --cl-avatar-bg: #3a3a3c;
+  --cl-avatar-fg: #d1d1d6;
+  --cl-bubble-me: #0a84ff;
+  --cl-bubble-me-fg: #ffffff;
+  --cl-bubble-ai: #1c1c1e;
+  --cl-bubble-ai-fg: #f5f5f7;
+  --cl-press-bg: rgba(255, 255, 255, 0.09);
+  --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --cl-toast-bg: rgba(44, 44, 46, 0.96);
+  --cl-toast-fg: #f5f5f7;
+  --cl-toast-border: rgba(255, 255, 255, 0.14);
+  --cl-overlay-bg: rgba(0, 0, 0, 0.62);
+}
 
-  var state = {
-    mounted: false, activeTab: 'recents', filter: 'all', editing: false,
-    searchOpen: false, searchQuery: '', composing: false, records: [], chars: [],
-    detailId: null, activeCall: null, callTimer: null, ringTimer: null,
-    muted: false, speaker: false, busy: false, abortCtrl: null,
-    toastTimer: null, confirmAction: null
-  };
-  var els = {};
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-call {
+    --cl-bg: #000000;
+    --cl-card: #1c1c1e;
+    --cl-card-alt: #242426;
+    --cl-input-bg: #2c2c2e;
+    --cl-text: #f5f5f7;
+    --cl-text-sub: #a1a1a6;
+    --cl-muted: #8e8e93;
+    --cl-sep: rgba(255, 255, 255, 0.1);
+    --cl-border: rgba(255, 255, 255, 0.1);
+    --cl-accent: #0a84ff;
+    --cl-accent-soft: rgba(10, 132, 255, 0.22);
+    --cl-redial-bg: #2c2c2e;
+    --cl-redial-fg: #0a84ff;
+    --cl-danger: #ff453a;
+    --cl-danger-soft: rgba(255, 69, 58, 0.2);
+    --cl-ok: #30d158;
+    --cl-avatar-bg: #3a3a3c;
+    --cl-avatar-fg: #d1d1d6;
+    --cl-bubble-me: #0a84ff;
+    --cl-bubble-me-fg: #ffffff;
+    --cl-bubble-ai: #1c1c1e;
+    --cl-bubble-ai-fg: #f5f5f7;
+    --cl-press-bg: rgba(255, 255, 255, 0.09);
+    --cl-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    --cl-toast-bg: rgba(44, 44, 46, 0.96);
+    --cl-toast-fg: #f5f5f7;
+    --cl-toast-border: rgba(255, 255, 255, 0.14);
+    --cl-overlay-bg: rgba(0, 0, 0, 0.62);
+  }
+}
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-  function loadRecords() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY), arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
-  }
-  function saveRecords() {
-    try {
-      if (state.records.length > MAX_RECORDS) state.records = state.records.slice(0, MAX_RECORDS);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
-    } catch (e) {}
-  }
-  function loadChars() {
-    try {
-      if (window.PhoneArchive && typeof window.PhoneArchive.getChars === 'function') {
-        var list = window.PhoneArchive.getChars();
-        return Array.isArray(list) ? list : [];
-      }
-    } catch (e) {}
-    return [];
-  }
-  function getCharAvatar(id) {
-    try {
-      if (window.PhoneArchive && typeof window.PhoneArchive.getCharAvatar === 'function') {
-        return window.PhoneArchive.getCharAvatar(id) || '';
-      }
-    } catch (e) {}
-    return '';
-  }
-  function findChar(id) {
-    for (var i = 0; i < state.chars.length; i++) if (String(state.chars[i].id) === String(id)) return state.chars[i];
-    return null;
-  }
-  function getCharName(ch) { return ch ? (ch.name || ch.nickname || ch.title || '未命名') : '未知联络人'; }
-  function getCharSub(ch) {
-    if (!ch) return '';
-    var raw = ch.signature || ch.desc || ch.tagline || '';
-    if (!raw && ch.group && !/^default$/i.test(String(ch.group).trim())) raw = ch.group;
-    return String(raw || '').trim();
-  }
-  function avatarHtml(id, src) {
-    var url = src || getCharAvatar(id);
-    return url ? '<span class="call-avatar"><img src="' + esc(url) + '" alt="" loading="lazy"></span>'
-      : '<span class="call-avatar">' + SVG.avatarFallback + '</span>';
-  }
-  function pad2(n) { return String(n).padStart(2, '0'); }
-  function fmtRowTime(ts) {
-    if (!ts) return '';
-    var d = new Date(ts); if (isNaN(d.getTime())) return '';
-    var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    var diff = Math.floor((t0 - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
-    if (diff === 0) return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    if (diff === 1) return '昨天';
-    if (diff > 1 && diff < 7) return ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()];
-    return (d.getMonth() + 1) + '/' + d.getDate();
-  }
-  function fmtFullTime(ts) {
-    var d = new Date(ts || Date.now());
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  }
-  function fmtDur(sec) {
-    sec = Math.max(0, Math.floor(sec || 0));
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    return h > 0 ? pad2(h) + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
-  }
-  function dirLabel(d) { return d === 'missed' ? '未接来电' : (d === 'in' ? '呼入通话' : '呼出通话'); }
-  function toast(msg) {
-    if (!els.toast) return;
-    els.toast.textContent = msg;
-    els.toast.classList.add('is-open');
-    clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(function () { els.toast.classList.remove('is-open'); }, 2000);
-  }
-  function openConfirm(title, desc, okText, onOk) {
-    els.modalTitle.textContent = title;
-    els.modalDesc.textContent = desc;
-    els.modalOk.textContent = okText || '确定';
-    state.confirmAction = onOk;
-    els.modalMask.classList.add('is-open');
-  }
-  function closeConfirm() { state.confirmAction = null; els.modalMask.classList.remove('is-open'); }
+#app-call [hidden] {
+  display: none !important;
+}
 
-  function mountSkeleton() {
-    if (state.mounted) return;
-    state.mounted = true;
-    screen.innerHTML =
-      '<div class="call-root">' +
-        '<header class="call-topbar">' +
-          '<div class="call-topbar-left">' +
-            '<button type="button" class="call-back" data-close-app aria-label="返回">' + SVG.back + '</button>' +
-            '<h1 class="call-title">通话</h1>' +
-          '</div>' +
-          '<div class="call-topbar-right">' +
-            '<button type="button" class="call-pill-btn is-danger" data-act="clear-all" hidden>清空</button>' +
-            '<button type="button" class="call-icon-btn" data-act="toggle-edit" aria-label="编辑">' + SVG.edit + '</button>' +
-            '<div class="call-filter-wrap" data-role="filter-wrap">' +
-              '<span class="call-icon-btn" aria-hidden="true">' + SVG.filter + '<span class="call-filter-badge" hidden>0</span></span>' +
-              '<select class="call-filter-select" data-role="filter-select" aria-label="筛选通话">' +
-                '<option value="all">全部通话</option>' +
-                '<option value="missed">未接来电</option>' +
-                '<option value="in">呼入通话</option>' +
-                '<option value="out">呼出通话</option>' +
-                '<option value="mark-read">全部标为已读</option>' +
-              '</select>' +
-            '</div>' +
-          '</div>' +
-        '</header>' +
-        '<main class="call-body">' +
-          '<section class="call-panel is-active" data-panel="recents"></section>' +
-          '<section class="call-panel" data-panel="contacts"></section>' +
-        '</main>' +
-        '<nav class="call-dock" aria-label="导航">' +
-          '<div class="call-dock-pill lg-bottom-bar" data-active-tab="recents">' +
-            '<span class="call-dock-indicator" aria-hidden="true"></span>' +
-            '<button type="button" class="call-dock-tab is-active" data-tab="recents">' + SVG.clock + '<span>通话</span><span class="call-tab-badge" hidden>0</span></button>' +
-            '<button type="button" class="call-dock-tab" data-tab="contacts">' + SVG.user + '<span>联络人</span></button>' +
-          '</div>' +
-          '<button type="button" class="call-dock-search lg-bottom-bar" data-act="open-search" aria-label="搜索">' + SVG.search + '</button>' +
-        '</nav>' +
-        '<section class="call-search-overlay" data-role="search-overlay" aria-label="搜索">' +
-          '<div class="call-search-head"><span class="call-search-head-title">通话</span><button type="button" class="call-search-head-action" data-act="search-view-all">查看全部</button></div>' +
-          '<div class="call-search-results" data-role="search-results"></div>' +
-          '<div class="call-search-float" data-role="search-float">' +
-            '<div class="call-search-pill lg-bottom-bar">' + SVG.search +
-              '<input type="search" class="call-search-input" data-role="search-input" placeholder="搜索联络人或字幕" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">' +
-              '<button type="button" class="call-search-clear" data-act="search-clear" hidden aria-label="清除">' + SVG.close + '</button>' +
-            '</div>' +
-            '<button type="button" class="call-search-close lg-bottom-bar" data-act="close-search" aria-label="关闭搜索">' + SVG.close + '</button>' +
-          '</div>' +
-        '</section>' +
-        '<section class="call-detail-page" data-role="detail-page" aria-label="通话详情">' +
-          '<header class="call-topbar">' +
-            '<div class="call-topbar-left"><button type="button" class="call-back" data-act="close-detail" aria-label="返回">' + SVG.back + '</button><h1 class="call-title">通话详情</h1></div>' +
-            '<div class="call-topbar-right"><button type="button" class="call-icon-btn" data-act="share-detail" aria-label="导出记录">' + SVG.share + '</button></div>' +
-          '</header>' +
-          '<div class="call-detail-scroll" data-role="detail-scroll"></div>' +
-        '</section>' +
-        '<section class="call-stage" data-role="call-stage" aria-label="正在通话">' +
-          '<header class="call-stage-head" data-role="stage-head"></header>' +
-          '<div class="call-stage-subs" data-role="stage-subs"></div>' +
-          '<footer class="call-stage-foot" data-role="stage-foot">' +
-            '<div class="call-composer">' +
-              '<textarea rows="1" class="call-composer-input" data-role="stage-input" placeholder="输入通话内容…" autocomplete="off"></textarea>' +
-              '<button type="button" class="call-send-btn" data-act="send-line" aria-label="发送">' + SVG.send + '</button>' +
-            '</div>' +
-            '<div class="call-controls">' +
-              '<button type="button" class="call-ctrl-btn" data-act="toggle-mute"><span class="call-ctrl-circle">' + SVG.micOff + '</span><span class="call-ctrl-label">静音</span></button>' +
-              '<button type="button" class="call-ctrl-btn" data-act="toggle-speaker"><span class="call-ctrl-circle">' + SVG.speaker + '</span><span class="call-ctrl-label">扬声器</span></button>' +
-              '<button type="button" class="call-ctrl-btn is-hangup" data-act="hangup"><span class="call-ctrl-circle">' + SVG.hangup + '</span><span class="call-ctrl-label">挂断</span></button>' +
-            '</div>' +
-          '</footer>' +
-        '</section>' +
-        '<div class="call-modal-mask" data-role="modal-mask"><div class="call-modal">' +
-          '<div class="call-modal-card"><div class="call-modal-title" data-role="modal-title"></div><div class="call-modal-desc" data-role="modal-desc"></div></div>' +
-          '<div class="call-modal-actions"><button type="button" class="call-modal-btn" data-act="modal-cancel">取消</button><button type="button" class="call-modal-btn is-danger" data-act="modal-ok">确定</button></div>' +
-        '</div></div>' +
-        '<div class="call-toast" data-role="toast"></div>' +
-      '</div>';
+:where(#app-call *, #app-call *::before, #app-call *::after) {
+  box-sizing: border-box;
+}
 
-    var q = function (s) { return screen.querySelector(s); };
-    els = {
-      title: q('.call-title'), editBtn: q('[data-act="toggle-edit"]'), clearBtn: q('[data-act="clear-all"]'),
-      filterWrap: q('[data-role="filter-wrap"]'), filterSelect: q('[data-role="filter-select"]'),
-      filterBadge: q('.call-filter-badge'),
-      recentsPanel: q('[data-panel="recents"]'), contactsPanel: q('[data-panel="contacts"]'),
-      dock: q('.call-dock'), dockPill: q('.call-dock-pill'), tabBadge: q('.call-tab-badge'),
-      searchOverlay: q('[data-role="search-overlay"]'), searchResults: q('[data-role="search-results"]'),
-      searchFloat: q('[data-role="search-float"]'), searchInput: q('[data-role="search-input"]'),
-      searchClear: q('[data-act="search-clear"]'), detailPage: q('[data-role="detail-page"]'),
-      detailScroll: q('[data-role="detail-scroll"]'), stage: q('[data-role="call-stage"]'),
-      stageHead: q('[data-role="stage-head"]'), stageSubs: q('[data-role="stage-subs"]'),
-      stageFoot: q('[data-role="stage-foot"]'), stageInput: q('[data-role="stage-input"]'),
-      sendBtn: q('[data-act="send-line"]'), muteBtn: q('[data-act="toggle-mute"]'),
-      speakerBtn: q('[data-act="toggle-speaker"]'), modalMask: q('[data-role="modal-mask"]'),
-      modalTitle: q('[data-role="modal-title"]'), modalDesc: q('[data-role="modal-desc"]'),
-      modalOk: q('[data-act="modal-ok"]'), toast: q('[data-role="toast"]')
-    };
-    bindEvents();
-    bindViewport();
-  }
+:where(#app-call button, #app-call input, #app-call textarea, #app-call select) {
+  font-family: inherit;
+  color: inherit;
+  outline: none;
+}
 
-  function updateBadges() {
-    var n = 0;
-    for (var i = 0; i < state.records.length; i++) if (state.records[i].dir === 'missed' && state.records[i].unread) n++;
-    var txt = n > 99 ? '99+' : String(n);
-    els.tabBadge.textContent = txt; els.tabBadge.hidden = n === 0;
-    els.filterBadge.textContent = txt; els.filterBadge.hidden = n === 0;
-  }
+:where(#app-call input, #app-call textarea, #app-call select) {
+  font-size: max(16px, var(--app-font-size, 15px));
+}
 
-  function groupRecords(list) {
-    var groups = [];
-    for (var i = 0; i < list.length; i++) {
-      var r = list[i], last = groups[groups.length - 1];
-      if (last && String(last.charId) === String(r.charId) && last.dir === r.dir) {
-        last.count++; last.ids.push(r.id); if (r.unread) last.unread = true;
-      } else {
-        groups.push({ lead: r, charId: r.charId, dir: r.dir, count: 1, ids: [r.id], unread: Boolean(r.unread) });
-      }
-    }
-    return groups;
-  }
+:where(#app-call button) {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
-  function rowHtml(g, editable) {
-    var r = g.lead, missed = r.dir === 'missed';
-    var sub = (r.sub || dirLabel(r.dir)) + (!missed && r.duration > 0 ? ' · ' + fmtDur(r.duration) : '');
-    return '<div class="call-row' + (editable ? ' is-editing' : '') + '">' +
-      (editable ? '<button type="button" class="call-row-del" data-act="del-group" data-ids="' + esc(g.ids.join(',')) + '" aria-label="删除">' + SVG.minus + '</button>' : '') +
-      '<button type="button" class="call-row-main" data-act="open-detail" data-record-id="' + esc(r.id) + '">' +
-        avatarHtml(r.charId, r.avatar) +
-        '<span class="call-row-info">' +
-          '<span class="call-row-title-line">' + (g.unread ? '<span class="call-unread-dot"></span>' : '') +
-            '<span class="call-row-name' + (missed ? ' is-missed' : '') + '">' + esc(r.name || '未知联络人') + '</span>' +
-            (g.count > 1 ? '<span class="call-row-count">(' + g.count + ')</span>' : '') +
-          '</span>' +
-          '<span class="call-row-sub">' + (r.dir === 'out' ? SVG.dirOut : SVG.dirIn) + '<span>' + esc(sub) + '</span></span>' +
-        '</span>' +
-      '</button>' +
-      '<span class="call-row-time">' + esc(fmtRowTime(r.startedAt)) + '</span>' +
-      (editable ? '' : '<button type="button" class="call-redial-btn" data-act="redial" data-char-id="' + esc(r.charId) + '" aria-label="回拨">' + SVG.phone + '</button>') +
-    '</div>';
-  }
+.call-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--cl-bg);
+  overflow: hidden;
+}
 
-  function contactRowHtml(ch) {
-    return '<div class="call-row">' +
-      '<button type="button" class="call-row-main" data-act="dial-contact" data-char-id="' + esc(ch.id) + '">' +
-        avatarHtml(ch.id) +
-        '<span class="call-row-info">' +
-          '<span class="call-row-title-line"><span class="call-row-name">' + esc(getCharName(ch)) + '</span></span>' +
-          (getCharSub(ch) ? '<span class="call-row-sub"><span>' + esc(getCharSub(ch)) + '</span></span>' : '') +
-        '</span>' +
-      '</button>' +
-      '<button type="button" class="call-redial-btn" data-act="dial-contact" data-char-id="' + esc(ch.id) + '" aria-label="拨打">' + SVG.phone + '</button>' +
-    '</div>';
-  }
+/* ---------- 顶栏与统一 34px 返回键 ---------- */
+.call-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
+  background: var(--cl-bg);
+  z-index: 10;
+}
 
-  function renderRecents() {
-    var list = state.filter === 'all' ? state.records : state.records.filter(function (r) { return r.dir === state.filter; });
-    if (!list.length) {
-      els.recentsPanel.innerHTML = '<div class="call-empty"><div class="call-empty-icon">' + SVG.phone + '</div><div class="call-empty-title">暂无通话记录</div><div class="call-empty-sub">在「联络人」中选择角色即可发起通话</div></div>';
-      return;
-    }
-    els.recentsPanel.innerHTML = '<div class="call-group-card">' + groupRecords(list).map(function (g) { return rowHtml(g, state.editing); }).join('') + '</div>';
-  }
+.call-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
 
-  function renderContacts() {
-    state.chars = loadChars();
-    if (!state.chars.length) {
-      els.contactsPanel.innerHTML = '<div class="call-empty"><div class="call-empty-icon">' + SVG.user + '</div><div class="call-empty-title">暂无联络人</div><div class="call-empty-sub">请先在「档案」中添加角色</div></div>';
-      return;
-    }
-    els.contactsPanel.innerHTML = '<div class="call-group-card">' + state.chars.map(contactRowHtml).join('') + '</div>';
-  }
+.call-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 
-  function renderTopbar() {
-    var onR = state.activeTab === 'recents';
-    els.title.textContent = onR ? '通话' : '联络人';
-    els.editBtn.hidden = !onR;
-    els.editBtn.innerHTML = state.editing ? SVG.check : SVG.edit;
-    els.editBtn.setAttribute('aria-label', state.editing ? '完成' : '编辑');
-    els.clearBtn.hidden = !(onR && state.editing && state.records.length);
-    els.filterWrap.hidden = !onR;
-    els.filterSelect.value = state.filter;
-  }
+#app-call .call-back,
+#app-call .call-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 50% !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
+  color: #1c1c1e !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+}
 
-  function switchTab(tab) {
-    state.activeTab = tab;
-    if (tab !== 'recents') state.editing = false;
-    els.dockPill.setAttribute('data-active-tab', tab);
-    var tabs = els.dockPill.querySelectorAll('.call-dock-tab');
-    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-tab') === tab);
-    els.recentsPanel.classList.toggle('is-active', tab === 'recents');
-    els.contactsPanel.classList.toggle('is-active', tab === 'contacts');
-    renderTopbar();
-    if (tab === 'recents') renderRecents(); else renderContacts();
-  }
+html[data-theme="dark"] #app-call .call-back,
+html[data-theme="dark"] #app-call .call-icon-btn {
+  background: #1c1c1e !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f5f5f7 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
 
-  function renderSearchResults() {
-    var q = state.searchQuery.trim().toLowerCase();
-    els.searchClear.hidden = !q;
-    var recs = state.records.filter(function (r) {
-      if (!q) return true;
-      if ((String(r.name || '') + ' ' + String(r.sub || '')).toLowerCase().indexOf(q) >= 0) return true;
-      var subs = r.transcript || [];
-      for (var i = 0; i < subs.length; i++) if (String(subs[i].content || '').toLowerCase().indexOf(q) >= 0) return true;
-      return false;
-    });
-    var chs = q ? state.chars.filter(function (c) { return (getCharName(c) + ' ' + getCharSub(c)).toLowerCase().indexOf(q) >= 0; }) : [];
-    var parts = [];
-    if (recs.length) parts.push('<div class="call-section-label">通话记录</div><div class="call-group-card">' + groupRecords(recs.slice(0, 30)).map(function (g) { return rowHtml(g, false); }).join('') + '</div>');
-    if (chs.length) parts.push('<div class="call-section-label">联络人</div><div class="call-group-card">' + chs.slice(0, 20).map(contactRowHtml).join('') + '</div>');
-    if (!parts.length) parts.push('<div class="call-empty"><div class="call-empty-title">未找到匹配结果</div></div>');
-    els.searchResults.innerHTML = parts.join('');
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-call .call-back,
+  html:not([data-theme="light"]) #app-call .call-icon-btn {
+    background: #1c1c1e !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #f5f5f7 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
   }
+}
 
-  function openSearch() {
-    state.searchOpen = true; state.searchQuery = ''; els.searchInput.value = '';
-    els.dock.classList.add('is-hidden'); els.searchOverlay.classList.add('is-open');
-    state.chars = loadChars(); renderSearchResults();
-    try { els.searchInput.focus({ preventScroll: true }); } catch (e) { els.searchInput.focus(); }
-    syncViewport();
-    setTimeout(syncViewport, 120);
-    setTimeout(syncViewport, 320);
-  }
-  function closeSearch() {
-    state.searchOpen = false; els.searchInput.blur();
-    els.searchOverlay.classList.remove('is-open', 'is-kb-open');
-    els.searchOverlay.style.top = ''; els.searchOverlay.style.height = '';
-    els.dock.classList.remove('is-hidden');
-  }
+.call-back svg,
+.call-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
 
-  function openDetail(id) {
-    var rec = state.records.find(function (r) { return r.id === id; });
-    if (!rec) return;
-    if (rec.unread) { rec.unread = false; saveRecords(); updateBadges(); renderRecents(); }
-    state.detailId = rec.id;
-    var subs = Array.isArray(rec.transcript) ? rec.transcript : [];
-    var subsHtml = subs.length ? subs.map(function (m) {
-      return '<div class="call-sub-item ' + (m.role === 'user' ? 'is-user' : 'is-assistant') + '">' +
-        '<span class="call-sub-speaker">' + esc(m.role === 'user' ? '我' : (rec.name || '对方')) + '</span>' +
-        '<div class="call-sub-bubble">' + esc(m.content) + '</div></div>';
-    }).join('') : '<div class="call-transcript-empty">暂无字幕记录</div>';
-    els.detailScroll.innerHTML =
-      '<div class="call-detail-hero">' + avatarHtml(rec.charId, rec.avatar) +
-        '<div class="call-detail-name">' + esc(rec.name || '未知联络人') + '</div>' +
-        '<div class="call-detail-meta">' + esc(dirLabel(rec.dir)) + ' · ' + esc(fmtFullTime(rec.startedAt)) + '<br>通话时长 ' + esc(fmtDur(rec.duration)) + '</div>' +
-        '<div class="call-detail-actions">' +
-          '<button type="button" class="call-detail-act-btn is-primary" data-act="redial" data-char-id="' + esc(rec.charId) + '">' + SVG.phone + '<span>再次拨打</span></button>' +
-          '<button type="button" class="call-detail-act-btn is-danger" data-act="del-detail">' + SVG.trash + '<span>删除记录</span></button>' +
-        '</div>' +
-      '</div><div class="call-section-label">字幕记录</div><div class="call-transcript-card">' + subsHtml + '</div>';
-    els.detailPage.classList.add('is-open');
-    els.detailScroll.scrollTop = 0;
-  }
-  function closeDetail() { state.detailId = null; els.detailPage.classList.remove('is-open'); }
+/* 原生 select 叠加在筛选圆键上，白嫖 iOS 26 真液态玻璃菜单 */
+.call-filter-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 
-  function shareDetailText() {
-    var rec = state.records.find(function (r) { return r.id === state.detailId; });
-    if (!rec) return;
-    var lines = ['通话对象：' + (rec.name || '未知联络人'), '状态：' + dirLabel(rec.dir), '时间：' + fmtFullTime(rec.startedAt), '时长：' + fmtDur(rec.duration), ''];
-    (rec.transcript || []).forEach(function (m) { lines.push((m.role === 'user' ? '我' : (rec.name || '对方')) + '：' + m.content); });
-    var text = lines.join('\n');
-    if (navigator.share) {
-      navigator.share({ title: (rec.name || '未知联络人') + '的通话记录', text: text }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        copyText(text);
-      });
-      return;
-    }
-    copyText(text);
-  }
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('已复制通话记录'); }).catch(function () { fallbackCopy(text); });
-    } else fallbackCopy(text);
-  }
-  function fallbackCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('已复制通话记录'); } catch (e) { toast('复制失败'); }
-    document.body.removeChild(ta);
-  }
+.call-filter-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  z-index: 2;
+}
 
-  function playSoftRing() {
-    if (state.muted) return;
-    try {
-      var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-      var ctx = new Ctx(), osc = ctx.createOscillator(), g = ctx.createGain();
-      osc.type = 'sine'; osc.frequency.value = 425;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.035, ctx.currentTime + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
-      osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.6);
-      setTimeout(function () { try { ctx.close(); } catch (e) {} }, 800);
-    } catch (e) {}
+.call-pill-btn {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  color: var(--cl-text);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease;
+}
+
+.call-pill-btn.is-active {
+  background: var(--cl-accent);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.call-pill-btn.is-danger {
+  color: var(--cl-danger);
+}
+
+.call-title {
+  margin: 0;
+  font-size: calc(var(--app-font-size, 15px) + 8px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--cl-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-filter-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cl-accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- 滚动主体区 ---------- */
+.call-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+.call-panel {
+  display: none;
+}
+
+.call-panel.is-active {
+  display: block;
+  animation: callFadeIn 0.2s ease;
+}
+
+.call-group-card {
+  background: var(--cl-card);
+  border-radius: 18px;
+  border: 0.5px solid var(--cl-border);
+  box-shadow: var(--cl-shadow);
+  overflow: hidden;
+}
+
+.call-section-label {
+  padding: 12px 6px 6px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  color: var(--cl-muted);
+}
+
+/* ---------- 列表行 ---------- */
+.call-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  transition: background-color 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-row + .call-row::before {
+  content: "";
+  position: absolute;
+  left: 68px;
+  right: 14px;
+  top: 0;
+  height: 0.5px;
+  background: var(--cl-sep);
+}
+
+.call-row.is-editing {
+  padding-left: 12px;
+}
+
+.call-row.is-editing + .call-row::before {
+  left: 102px;
+}
+
+.call-row-del {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 50%;
+  background: var(--cl-danger);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-row-del svg {
+  width: 13px;
+  height: 13px;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.call-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 2px 0;
+  border-radius: 10px;
+}
+
+.call-avatar {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 50%;
+  background: var(--cl-avatar-bg);
+  color: var(--cl-avatar-fg);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.call-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.call-avatar svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.call-row-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.call-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.call-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cl-accent);
+  flex-shrink: 0;
+}
+
+.call-row-name {
+  font-size: calc(var(--app-font-size, 15px) + 0.5px);
+  font-weight: 600;
+  color: var(--cl-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-row-name.is-missed {
+  color: var(--cl-danger);
+}
+
+.call-row-count {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 500;
+  color: var(--cl-muted);
+  flex-shrink: 0;
+}
+
+.call-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--cl-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-dir-icon {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.call-row-time {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--cl-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 右侧通话键（适配 lucide-phone 线性图标） */
+.call-redial-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  background: var(--cl-redial-bg);
+  color: var(--cl-redial-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+}
+
+.call-redial-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.call-empty {
+  padding: 58px 24px;
+  text-align: center;
+  color: var(--cl-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.call-empty-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cl-muted);
+}
+
+.call-empty-icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-empty-title {
+  font-size: var(--app-font-size, 15px);
+  font-weight: 600;
+  color: var(--cl-text-sub);
+}
+
+.call-empty-sub {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--cl-muted);
+  max-width: 240px;
+  line-height: 1.45;
+}
+
+/* ---------- 分体液态玻璃底栏（52px 高） ---------- */
+.call-dock {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 20;
+}
+
+.call-dock.is-hidden {
+  display: none;
+}
+
+#app-call .call-dock-pill.lg-bottom-bar,
+#app-call .call-dock-search.lg-bottom-bar {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  height: 52px !important;
+  border-radius: 999px !important;
+  padding: 5px !important;
+  display: flex;
+  align-items: center;
+}
+
+#app-call .call-dock-pill.lg-bottom-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: space-between;
+}
+
+#app-call .call-dock-search.lg-bottom-bar {
+  width: 52px !important;
+  min-width: 52px !important;
+  flex: 0 0 52px !important;
+  justify-content: center;
+  color: var(--cl-text);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-dock-search svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-dock-indicator {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 2);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+html[data-theme="dark"] #app-call .call-dock-indicator {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-call .call-dock-indicator {
+    background: rgba(255, 255, 255, 0.14);
   }
+}
 
-  function startCall(charId, opts) {
-    opts = opts || {}; state.chars = loadChars();
-    var ch = findChar(charId);
-    if (state.searchOpen) closeSearch();
-    if (state.detailId) closeDetail();
-    if (!screen.classList.contains('open')) screen.classList.add('open');
-    state.activeCall = {
-      id: 'call_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      charId: charId, char: ch, name: opts.name || getCharName(ch), sub: opts.sub || getCharSub(ch),
-      dir: opts.dir || 'out', startedAt: Date.now(), connectedAt: 0, duration: 0, transcript: []
-    };
-    state.busy = false; state.muted = false;
-    els.muteBtn.classList.remove('is-active');
-    els.speakerBtn.classList.toggle('is-active', state.speaker);
-    els.stageInput.value = ''; els.stageInput.style.height = '';
-    els.stage.classList.add('is-open');
-    renderStageHead('正在呼叫…', true); renderStageSubs(); playSoftRing(); syncViewport();
-    clearTimeout(state.ringTimer); clearInterval(state.callTimer);
-    state.ringTimer = setTimeout(function () {
-      if (!state.activeCall) return;
-      state.activeCall.connectedAt = Date.now();
-      renderStageHead('00:00', false);
-      state.callTimer = setInterval(function () {
-        if (!state.activeCall || !state.activeCall.connectedAt) return;
-        state.activeCall.duration = Math.floor((Date.now() - state.activeCall.connectedAt) / 1000);
-        renderStageHead(fmtDur(state.activeCall.duration), false);
-      }, 1000);
-    }, 900);
-  }
+.call-dock-pill[data-active-tab="contacts"] .call-dock-indicator {
+  transform: translateX(100%);
+}
 
-  function renderStageHead(status, connecting) {
-    if (!state.activeCall) return;
-    els.stageHead.innerHTML = avatarHtml(state.activeCall.charId) +
-      '<div class="call-stage-meta"><div class="call-stage-name">' + esc(state.activeCall.name) + '</div>' +
-      '<div class="call-stage-status' + (connecting ? ' is-connecting' : ' is-live') + '"><span class="call-status-dot"></span><span>' + esc(status) + '</span></div></div>';
-  }
+.call-dock-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 50%;
+  height: 100%;
+  border-radius: 999px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--cl-text-sub);
+  transition: color 0.2s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  function renderStageSubs() {
-    if (!state.activeCall) return;
-    var list = state.activeCall.transcript;
-    if (!list.length && !state.busy) {
-      els.stageSubs.innerHTML = '<div class="call-sub-hint">已接通，发送内容开始对话</div>';
-      return;
-    }
-    var lastAsst = -1;
-    for (var k = list.length - 1; k >= 0; k--) if (list[k].role === 'assistant') { lastAsst = k; break; }
-    var html = list.map(function (m, idx) {
-      var isU = m.role === 'user';
-      var tools = (!isU && idx === lastAsst && !state.busy)
-        ? '<div class="call-sub-tools"><button type="button" class="call-sub-tool-btn" data-act="regen-last">' + SVG.refresh + '<span>重新生成</span></button><button type="button" class="call-sub-tool-btn" data-act="del-last">' + SVG.trash + '<span>删除</span></button></div>' : '';
-      return '<div class="call-sub-item ' + (isU ? 'is-user' : 'is-assistant') + (m.isError ? ' is-error' : '') + '">' +
-        '<span class="call-sub-speaker">' + esc(isU ? '我' : state.activeCall.name) + '</span>' +
-        '<div class="call-sub-bubble">' + esc(m.content) + '</div>' + tools + '</div>';
-    }).join('');
-    if (state.busy) {
-      html += '<div class="call-sub-item is-assistant"><span class="call-sub-speaker">' + esc(state.activeCall.name) + '</span><div class="call-sub-bubble call-typing"><span></span><span></span><span></span></div></div>';
-    }
-    els.stageSubs.innerHTML = html;
-    els.stageSubs.scrollTop = els.stageSubs.scrollHeight;
-  }
+.call-dock-tab.is-active {
+  color: var(--cl-accent);
+}
 
-  function buildSystemPrompt(call) {
-    var ch = call.char || {}, parts = ['你正在与用户进行实时语音通话。请保持角色口吻自然回应，直接输出对话与必要细节。'];
-    if (call.name) parts.push('角色名称：' + call.name);
-    var p = ch.persona || ch.prompt || ch.description || ch.setting || ch.background || ch.bio || '';
-    if (p) parts.push('角色设定：' + String(p).slice(0, 1800));
-    if (ch.signature) parts.push('个性签名：' + ch.signature);
-    return parts.join('\n');
-  }
+.call-dock-tab svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
 
-  function requestAiReply() {
-    if (!state.activeCall || state.busy) return;
-    var cfg = null;
-    try { cfg = window.PhoneAPI && window.PhoneAPI.getConfig ? window.PhoneAPI.getConfig('llm') : null; } catch (e) {}
-    if (!cfg || !cfg.url || !cfg.key) {
-      state.activeCall.transcript.push({ role: 'assistant', content: '未检测到可用的语言模型配置，请前往 API 配置完成设置。', ts: Date.now(), isError: true });
-      renderStageSubs(); return;
-    }
-    var endpoint = String(cfg.url).replace(/\/+$/, '');
-    if (!/\/chat\/completions$/i.test(endpoint)) endpoint += /\/v1$/i.test(endpoint) ? '/chat/completions' : '/v1/chat/completions';
-    var msgs = [{ role: 'system', content: buildSystemPrompt(state.activeCall) }];
-    state.activeCall.transcript.forEach(function (m) { if (!m.isError) msgs.push({ role: m.role, content: m.content }); });
-    var body = { model: cfg.model || 'gpt-4o-mini', messages: msgs };
-    if (Number(cfg.maxTokens) > 0) body.max_tokens = Number(cfg.maxTokens);
-    if (Number(cfg.topP) > 0 && Number(cfg.topP) <= 1) body.top_p = Number(cfg.topP);
+.call-dock-tab span {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
 
-    state.busy = true; els.sendBtn.disabled = true; renderStageSubs();
-    var ctrl = new AbortController(); state.abortCtrl = ctrl;
-    var timer = setTimeout(function () { ctrl.abort(); }, Math.max(5000, Math.min(120000, (Number(cfg.timeout) || 30) * 1000)));
-    fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.key },
-      body: JSON.stringify(body), signal: ctrl.signal
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (d) {
-        clearTimeout(timer); if (!state.activeCall) return;
-        var text = String(d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content || '').trim();
-        if (!text) throw new Error('空回复');
-        state.activeCall.transcript.push({ role: 'assistant', content: text, ts: Date.now() });
-      }).catch(function (err) {
-        clearTimeout(timer);
-        if (!state.activeCall || (err && err.name === 'AbortError' && !state.busy)) return;
-        state.activeCall.transcript.push({ role: 'assistant', content: '响应失败：' + (err && err.message ? err.message : '网络异常'), ts: Date.now(), isError: true });
-      }).then(function () {
-        state.busy = false; state.abortCtrl = null; els.sendBtn.disabled = false;
-        if (state.activeCall) renderStageSubs();
-      });
-  }
+.call-tab-badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 5px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--cl-danger);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
 
-  function sendUserLine() {
-    if (!state.activeCall || state.busy) return;
-    var text = els.stageInput.value.trim(); if (!text) return;
-    els.stageInput.value = ''; els.stageInput.style.height = '';
-    state.activeCall.transcript.push({ role: 'user', content: text, ts: Date.now() });
-    renderStageSubs(); requestAiReply();
-  }
+/* ---------- 搜索覆盖层（整页随 visualViewport 同步高度） ---------- */
+.call-search-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  display: none;
+  flex-direction: column;
+  background: var(--cl-bg);
+  z-index: 35;
+}
 
-  function hangupCall() {
-    clearTimeout(state.ringTimer); clearInterval(state.callTimer);
-    if (state.abortCtrl) { state.busy = false; try { state.abortCtrl.abort(); } catch (e) {} state.abortCtrl = null; }
-    var call = state.activeCall; state.activeCall = null;
-    els.sendBtn.disabled = false; els.stageInput.blur();
-    els.stage.classList.remove('is-open', 'is-kb-open');
-    els.stage.style.top = ''; els.stage.style.height = '';
-    if (call) {
-      state.records.unshift({
-        id: call.id, charId: call.charId, name: call.name, sub: call.sub || '', dir: call.dir, unread: false,
-        startedAt: call.startedAt, duration: call.connectedAt ? Math.max(0, Math.floor((Date.now() - call.connectedAt) / 1000)) : 0,
-        transcript: call.transcript.filter(function (m) { return !m.isError; })
-      });
-      saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('通话已结束');
-    }
-  }
+.call-search-overlay.is-open {
+  display: flex;
+  animation: callFadeIn 0.18s ease;
+}
 
-  function syncViewport() {
-    var vv = window.visualViewport;
-    if (!vv) return;
-    var baseH = screen.clientHeight || window.innerHeight;
-    var kbOpen = vv.height < baseH - 80;
-    var topPx = Math.max(0, Math.round(vv.offsetTop)) + 'px';
-    var hPx = Math.round(vv.height) + 'px';
-    if (state.searchOpen) {
-      els.searchOverlay.style.top = topPx;
-      els.searchOverlay.style.height = hPx;
-      els.searchOverlay.classList.toggle('is-kb-open', kbOpen);
-    }
-    if (state.activeCall) {
-      els.stage.style.top = topPx;
-      els.stage.style.height = hPx;
-      els.stage.classList.toggle('is-kb-open', kbOpen);
-      els.stageSubs.scrollTop = els.stageSubs.scrollHeight;
-    }
-  }
-  function bindViewport() {
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncViewport);
-      window.visualViewport.addEventListener('scroll', syncViewport);
-    }
-  }
+.call-search-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 8px;
+}
 
-  function bindEvents() {
-    var pressEl = null, px = 0, py = 0;
-    screen.addEventListener('touchstart', function (e) {
-      var target = e.target.closest(PRESS_SEL); if (!target || !screen.contains(target)) return;
-      pressEl = target; var t = e.touches && e.touches[0]; if (t) { px = t.clientX; py = t.clientY; }
-      pressEl.classList.add('is-pressed');
-    }, { passive: true });
-    screen.addEventListener('touchmove', function (e) {
-      if (!pressEl) return; var t = e.touches && e.touches[0];
-      if (t && (Math.abs(t.clientX - px) > 10 || Math.abs(t.clientY - py) > 10)) { pressEl.classList.remove('is-pressed'); pressEl = null; }
-    }, { passive: true });
-    var endPress = function () {
-      if (!pressEl) return; var el = pressEl; pressEl = null;
-      setTimeout(function () { el.classList.remove('is-pressed'); }, 70);
-    };
-    screen.addEventListener('touchend', endPress, { passive: true });
-    screen.addEventListener('touchcancel', endPress, { passive: true });
+.call-search-head-title {
+  font-size: calc(var(--app-font-size, 15px) + 4px);
+  font-weight: 700;
+  color: var(--cl-text);
+}
 
-    screen.addEventListener('click', function (e) {
-      var tabBtn = e.target.closest('[data-tab]');
-      if (tabBtn && screen.contains(tabBtn)) { switchTab(tabBtn.getAttribute('data-tab')); return; }
-      var actBtn = e.target.closest('[data-act]');
-      if (actBtn && screen.contains(actBtn)) { handleAction(actBtn.getAttribute('data-act'), actBtn); return; }
-      if (e.target === els.modalMask) closeConfirm();
-    });
-    els.filterSelect.addEventListener('change', function () {
-      var val = els.filterSelect.value;
-      if (val === 'mark-read') {
-        state.records.forEach(function (r) { r.unread = false; });
-        saveRecords(); updateBadges(); renderRecents();
-        els.filterSelect.value = state.filter;
-        toast('已全部标为已读');
-        return;
-      }
-      state.filter = val || 'all';
-      renderRecents();
-    });
-    els.searchInput.addEventListener('compositionstart', function () { state.composing = true; });
-    els.searchInput.addEventListener('compositionend', function () { state.composing = false; state.searchQuery = els.searchInput.value; renderSearchResults(); });
-    els.searchInput.addEventListener('input', function () { if (!state.composing) { state.searchQuery = els.searchInput.value; renderSearchResults(); } });
-    els.searchInput.addEventListener('focus', function () { setTimeout(syncViewport, 120); setTimeout(syncViewport, 320); });
-    els.searchInput.addEventListener('blur', function () { setTimeout(syncViewport, 120); });
-    els.stageInput.addEventListener('input', function () { els.stageInput.style.height = ''; els.stageInput.style.height = Math.min(104, els.stageInput.scrollHeight) + 'px'; });
-    els.stageInput.addEventListener('focus', function () { setTimeout(syncViewport, 120); setTimeout(syncViewport, 320); });
-    els.stageInput.addEventListener('blur', function () { setTimeout(syncViewport, 120); });
-    els.stageInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendUserLine(); } });
-  }
+.call-search-head-action {
+  font-size: calc(var(--app-font-size, 15px) - 0.5px);
+  font-weight: 500;
+  color: var(--cl-accent);
+  padding: 4px 6px;
+  border-radius: 8px;
+}
 
-  function handleAction(act, btn) {
-    if (act === 'toggle-edit') {
-      if (!state.editing && !state.records.length) { toast('暂无通话记录'); return; }
-      state.editing = !state.editing; renderTopbar(); renderRecents();
-    } else if (act === 'clear-all') openConfirm('清空通话记录', '清空后将无法恢复全部历史记录与字幕。', '清空', function () {
-      state.records = []; state.editing = false; saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已清空通话记录');
-    });
-    else if (act === 'open-search') openSearch();
-    else if (act === 'close-search' || act === 'search-view-all') closeSearch();
-    else if (act === 'search-clear') { state.searchQuery = ''; els.searchInput.value = ''; renderSearchResults(); els.searchInput.focus(); }
-    else if (act === 'del-group') {
-      var idSet = {}; String(btn.getAttribute('data-ids') || '').split(',').forEach(function (id) { if (id) idSet[id] = true; });
-      state.records = state.records.filter(function (r) { return !idSet[r.id]; });
-      if (!state.records.length) state.editing = false;
-      saveRecords(); updateBadges(); renderTopbar(); renderRecents();
-    } else if (act === 'open-detail') { if (!state.editing) openDetail(btn.getAttribute('data-record-id')); }
-    else if (act === 'close-detail') closeDetail();
-    else if (act === 'share-detail') shareDetailText();
-    else if (act === 'del-detail') openConfirm('删除此条记录', '删除后无法恢复该通电话的字幕记录。', '删除', function () {
-      state.records = state.records.filter(function (r) { return r.id !== state.detailId; });
-      saveRecords(); updateBadges(); closeDetail(); renderTopbar(); renderRecents(); toast('已删除记录');
-    });
-    else if (act === 'redial' || act === 'dial-contact') startCall(btn.getAttribute('data-char-id'));
-    else if (act === 'send-line') sendUserLine();
-    else if (act === 'regen-last' && state.activeCall && !state.busy) {
-      var a = state.activeCall.transcript; if (a.length && a[a.length - 1].role === 'assistant') { a.pop(); renderStageSubs(); requestAiReply(); }
-    } else if (act === 'del-last' && state.activeCall && !state.busy) {
-      var l = state.activeCall.transcript; if (l.length && l[l.length - 1].role === 'assistant') { l.pop(); renderStageSubs(); }
-    } else if (act === 'toggle-mute') { state.muted = !state.muted; els.muteBtn.classList.toggle('is-active', state.muted); }
-    else if (act === 'toggle-speaker') { state.speaker = !state.speaker; els.speakerBtn.classList.toggle('is-active', state.speaker); toast(state.speaker ? '已开启扬声器' : '已关闭扬声器'); }
-    else if (act === 'hangup') hangupCall();
-    else if (act === 'modal-cancel') closeConfirm();
-    else if (act === 'modal-ok') { var fn = state.confirmAction; closeConfirm(); if (typeof fn === 'function') fn(); }
-  }
+.call-search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px 12px;
+}
 
-  function hydrateOnOpen() {
-    state.records = loadRecords(); state.chars = loadChars();
-    updateBadges(); renderTopbar();
-    if (state.activeTab === 'recents') renderRecents(); else renderContacts();
-  }
+.call-search-float {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
+  background: var(--cl-bg);
+}
 
-  mountSkeleton();
-  if (screen.classList.contains('open')) hydrateOnOpen();
-  new MutationObserver(function () { if (screen.classList.contains('open')) hydrateOnOpen(); })
-    .observe(screen, { attributes: true, attributeFilter: ['class'] });
+.call-search-overlay.is-kb-open .call-search-float {
+  padding-bottom: 10px;
+}
 
-  window.PhoneCall = { startCall: startCall, getRecords: function () { return loadRecords(); } };
-})();
+#app-call .call-search-pill.lg-bottom-bar,
+#app-call .call-search-close.lg-bottom-bar {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: 0 !important;
+  height: 48px !important;
+  border-radius: 999px !important;
+}
+
+#app-call .call-search-pill.lg-bottom-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 14px !important;
+}
+
+.call-search-pill svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--cl-muted);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.call-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--cl-text);
+  font-size: max(16px, var(--app-font-size, 15px));
+  padding: 6px 0;
+}
+
+.call-search-input::placeholder {
+  color: var(--cl-muted);
+}
+
+.call-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
+
+.call-search-clear {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  background: rgba(142, 142, 147, 0.28);
+  color: var(--cl-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.call-search-clear svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
+#app-call .call-search-close.lg-bottom-bar {
+  width: 48px !important;
+  min-width: 48px !important;
+  flex: 0 0 48px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cl-text);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-search-close svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+/* ---------- 通话详情页 ---------- */
+.call-detail-page {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  background: var(--cl-bg);
+  z-index: 45;
+}
+
+.call-detail-page.is-open {
+  display: flex;
+  animation: callSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+.call-detail-hero {
+  background: var(--cl-card);
+  border-radius: 20px;
+  border: 0.5px solid var(--cl-border);
+  box-shadow: var(--cl-shadow);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.call-detail-hero .call-avatar {
+  width: 68px;
+  height: 68px;
+  min-width: 68px;
+}
+
+.call-detail-name {
+  font-size: calc(var(--app-font-size, 15px) + 4px);
+  font-weight: 700;
+  color: var(--cl-text);
+}
+
+.call-detail-meta {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--cl-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.call-detail-actions {
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  gap: 10px;
+}
+
+.call-detail-act-btn {
+  flex: 1 1 50%;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: var(--cl-input-bg);
+  color: var(--cl-text);
+  font-size: calc(var(--app-font-size, 15px) - 0.5px);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+
+.call-detail-act-btn.is-primary {
+  background: var(--cl-accent);
+  color: #ffffff;
+}
+
+.call-detail-act-btn.is-danger {
+  color: var(--cl-danger);
+  background: var(--cl-danger-soft);
+}
+
+.call-detail-act-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-transcript-card {
+  background: var(--cl-card);
+  border-radius: 18px;
+  border: 0.5px solid var(--cl-border);
+  box-shadow: var(--cl-shadow);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.call-transcript-empty {
+  text-align: center;
+  color: var(--cl-muted);
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  padding: 18px 0;
+}
+
+/* ---------- 全屏通话页（整页随 visualViewport 同步高度） ---------- */
+.call-stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  display: none;
+  flex-direction: column;
+  background: var(--cl-bg);
+  z-index: 60;
+}
+
+.call-stage.is-open {
+  display: flex;
+  animation: callStageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-stage-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 12px;
+  border-bottom: 0.5px solid var(--cl-sep);
+  background: var(--cl-card);
+}
+
+.call-stage-head .call-avatar {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}
+
+.call-stage-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.call-stage-name {
+  font-size: calc(var(--app-font-size, 15px) + 2px);
+  font-weight: 700;
+  color: var(--cl-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.call-stage-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--cl-ok);
+  font-variant-numeric: tabular-nums;
+}
+
+.call-stage-status.is-connecting {
+  color: var(--cl-muted);
+}
+
+.call-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.call-stage-status.is-live .call-status-dot {
+  animation: callPulse 1.8s ease-in-out infinite;
+}
+
+.call-stage-subs {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.call-sub-hint {
+  margin: auto 0;
+  text-align: center;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  color: var(--cl-muted);
+  padding: 20px;
+}
+
+.call-sub-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 86%;
+}
+
+.call-sub-item.is-user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.call-sub-item.is-assistant {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.call-sub-speaker {
+  font-size: 11px;
+  color: var(--cl-muted);
+  padding: 0 4px;
+}
+
+.call-sub-bubble {
+  padding: 10px 13px;
+  border-radius: 16px;
+  font-size: var(--app-font-size, 15px);
+  line-height: 1.5;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.call-sub-item.is-user .call-sub-bubble {
+  background: var(--cl-bubble-me);
+  color: var(--cl-bubble-me-fg);
+  border-bottom-right-radius: 5px;
+}
+
+.call-sub-item.is-assistant .call-sub-bubble {
+  background: var(--cl-bubble-ai);
+  color: var(--cl-bubble-ai-fg);
+  border: 0.5px solid var(--cl-border);
+  border-bottom-left-radius: 5px;
+  box-shadow: var(--cl-shadow);
+}
+
+.call-sub-item.is-error .call-sub-bubble {
+  color: var(--cl-danger);
+  border-color: var(--cl-danger-soft);
+}
+
+.call-sub-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.call-sub-tool-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
+  color: var(--cl-text-sub);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-sub-tool-btn svg {
+  width: 11px;
+  height: 11px;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.call-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cl-muted);
+  animation: callBounce 1.2s ease-in-out infinite;
+}
+
+.call-typing span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.call-typing span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* ---------- 通话页底部输入与控制键 ---------- */
+.call-stage-foot {
+  flex: 0 0 auto;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  background: var(--cl-card);
+  border-top: 0.5px solid var(--cl-sep);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.call-stage.is-kb-open .call-stage-foot {
+  padding-bottom: 10px;
+  gap: 8px;
+}
+
+.call-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.call-composer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 104px;
+  resize: none;
+  border: 0.5px solid var(--cl-border);
+  border-radius: 20px;
+  background: var(--cl-input-bg);
+  color: var(--cl-text);
+  padding: 9px 14px;
+  font-size: max(16px, var(--app-font-size, 15px));
+  line-height: 1.35;
+}
+
+.call-composer-input::placeholder {
+  color: var(--cl-muted);
+}
+
+.call-send-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 50%;
+  background: var(--cl-accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+
+.call-send-btn:disabled {
+  opacity: 0.42;
+}
+
+.call-send-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke: #ffffff;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 16px;
+}
+
+.call-ctrl-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--cl-text-sub);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-ctrl-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--cl-input-bg);
+  color: var(--cl-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.call-ctrl-btn.is-active .call-ctrl-circle {
+  background: var(--cl-text);
+  color: var(--cl-card);
+}
+
+.call-ctrl-btn.is-hangup .call-ctrl-circle {
+  width: 54px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--cl-danger);
+  color: #ffffff;
+}
+
+.call-ctrl-circle svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.call-ctrl-btn.is-hangup .call-ctrl-circle svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.call-ctrl-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--cl-muted);
+}
+
+/* ---------- 确认弹窗（灰底白卡统一规范） ---------- */
+.call-modal-mask {
+  position: absolute;
+  inset: 0;
+  background: var(--cl-overlay-bg);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 80;
+}
+
+.call-modal-mask.is-open {
+  display: flex;
+  animation: callFadeIn 0.16s ease;
+}
+
+.call-modal {
+  width: min(320px, 100%);
+  border-radius: 22px;
+  background: var(--cl-bg);
+  border: 0.5px solid var(--cl-border);
+  padding: 18px 16px 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: callPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.call-modal-card {
+  background: var(--cl-card);
+  border-radius: 14px;
+  border: 0.5px solid var(--cl-border);
+  padding: 14px;
+  text-align: center;
+}
+
+.call-modal-title {
+  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 700;
+  color: var(--cl-text);
+  margin-bottom: 6px;
+}
+
+.call-modal-desc {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  color: var(--cl-text-sub);
+  line-height: 1.45;
+}
+
+.call-modal-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.call-modal-btn {
+  flex: 1 1 50%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
+  font-size: var(--app-font-size, 15px);
+  font-weight: 600;
+  color: var(--cl-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.call-modal-btn.is-danger {
+  background: var(--cl-danger);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* ---------- Toast ---------- */
+.call-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: calc(100% - 48px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--cl-toast-bg);
+  color: var(--cl-toast-fg);
+  border: 0.5px solid var(--cl-toast-border);
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: none;
+  z-index: 95;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.call-toast.is-open {
+  display: block;
+  animation: callFadeIn 0.16s ease;
+}
+
+/* ---------- 统一按压态反馈 ---------- */
+#app-call .call-back.is-pressed,
+#app-call .call-icon-btn.is-pressed,
+#app-call .call-pill-btn.is-pressed,
+#app-call .call-redial-btn.is-pressed,
+#app-call .call-dock-search.is-pressed,
+#app-call .call-search-close.is-pressed,
+#app-call .call-search-clear.is-pressed,
+#app-call .call-row-del.is-pressed,
+#app-call .call-send-btn.is-pressed,
+#app-call .call-ctrl-btn.is-pressed,
+#app-call .call-sub-tool-btn.is-pressed,
+#app-call .call-detail-act-btn.is-pressed,
+#app-call .call-modal-btn.is-pressed {
+  transform: scale(0.93) !important;
+}
+
+#app-call .call-dock-tab.is-pressed {
+  transform: scale(0.95);
+}
+
+#app-call .call-row.is-pressed,
+#app-call .call-row-main.is-pressed,
+#app-call .call-search-head-action.is-pressed {
+  background: var(--cl-press-bg);
+}
+
+/* ---------- 轻动效 ---------- */
+@keyframes callFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes callPopIn {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes callSlideIn {
+  from { opacity: 0.4; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes callStageIn {
+  from { opacity: 0.4; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes callPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes callBounce {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
