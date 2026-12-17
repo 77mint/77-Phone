@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=5)
+   小手机 · 通话应用 (apps/call.js ?v=6)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
    ============================================================ */
 (function () {
@@ -307,9 +307,10 @@
     els.title.textContent = onR ? '通话' : '联络人';
     els.editBtn.hidden = !onR;
     els.editBtn.innerHTML = state.editing ? SVG.check : SVG.edit;
+    els.editBtn.classList.toggle('is-active', state.editing);
     els.editBtn.setAttribute('aria-label', state.editing ? '完成' : '编辑');
     els.clearBtn.hidden = !(onR && state.editing && state.records.length);
-    els.filterWrap.hidden = !onR;
+    els.filterWrap.hidden = !onR || state.editing;
     els.filterSelect.value = state.filter;
   }
 
