@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=7)
+   小手机 · 通话应用 (apps/call.js ?v=8)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
    ============================================================ */
 (function () {
@@ -7,7 +7,7 @@
 
   var STORAGE_KEY = 'phone_call_records_v1';
   var MAX_RECORDS = 120;
-  var PRESS_SEL = '.call-back,.call-icon-btn,.call-pill-btn,.call-redial-btn,.call-dock-search,.call-dock-tab,.call-search-close,.call-search-clear,.call-search-head-action,.call-row-check,.call-row-main,.call-send-btn,.call-ctrl-btn,.call-sub-tool-btn,.call-detail-act-btn,.call-modal-btn';
+  var PRESS_SEL = '.call-back,.call-icon-btn,.call-redial-btn,.call-dock-search,.call-dock-tab,.call-search-close,.call-search-clear,.call-search-head-action,.call-row-check,.call-row-main,.call-send-btn,.call-ctrl-btn,.call-sub-tool-btn,.call-detail-act-btn,.call-modal-btn';
 
   var SVG = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -16,7 +16,6 @@
     filter: '<svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
-    minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     avatarFallback: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 20.5a7.8 7.8 0 0 1 15.6 0"/></svg>',
@@ -364,6 +363,7 @@
   function openDetail(id) {
     var rec = state.records.find(function (r) { return r.id === id; });
     if (!rec) return;
+    if (state.searchOpen && els.searchInput) els.searchInput.blur();
     if (rec.unread) { rec.unread = false; saveRecords(); updateBadges(); renderRecents(); }
     state.detailId = rec.id;
     var subs = Array.isArray(rec.transcript) ? rec.transcript : [];
@@ -433,6 +433,7 @@
     var ch = findChar(charId);
     if (state.searchOpen) closeSearch();
     if (state.detailId) closeDetail();
+    state.editing = false; state.selectedIds = {};
     if (!screen.classList.contains('open')) screen.classList.add('open');
     state.activeCall = {
       id: 'call_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -449,11 +450,11 @@
     state.ringTimer = setTimeout(function () {
       if (!state.activeCall) return;
       state.activeCall.connectedAt = Date.now();
-      renderStageHead('00:00', false);
+      updateStageStatus('00:00', false);
       state.callTimer = setInterval(function () {
         if (!state.activeCall || !state.activeCall.connectedAt) return;
         state.activeCall.duration = Math.floor((Date.now() - state.activeCall.connectedAt) / 1000);
-        renderStageHead(fmtDur(state.activeCall.duration), false);
+        updateStageStatus(fmtDur(state.activeCall.duration), false);
       }, 1000);
     }, 900);
   }
@@ -462,7 +463,16 @@
     if (!state.activeCall) return;
     els.stageHead.innerHTML = avatarHtml(state.activeCall.charId) +
       '<div class="call-stage-meta"><div class="call-stage-name">' + esc(state.activeCall.name) + '</div>' +
-      '<div class="call-stage-status' + (connecting ? ' is-connecting' : ' is-live') + '"><span class="call-status-dot"></span><span>' + esc(status) + '</span></div></div>';
+      '<div class="call-stage-status' + (connecting ? ' is-connecting' : ' is-live') + '" data-role="stage-status"><span class="call-status-dot"></span><span data-role="stage-status-text">' + esc(status) + '</span></div></div>';
+  }
+
+  function updateStageStatus(status, connecting) {
+    var box = els.stageHead.querySelector('[data-role="stage-status"]');
+    var txt = els.stageHead.querySelector('[data-role="stage-status-text"]');
+    if (!box || !txt) { renderStageHead(status, connecting); return; }
+    box.classList.toggle('is-connecting', !!connecting);
+    box.classList.toggle('is-live', !connecting);
+    txt.textContent = status;
   }
 
   function renderStageSubs() {
@@ -649,9 +659,12 @@
           saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已删除所选记录');
         });
       } else {
-        openConfirm('清空通话记录', '清空后将无法恢复全部历史记录与字幕。', '清空', function () {
-          state.records = []; state.selectedIds = {}; state.editing = false;
-          saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已清空通话记录');
+        var f = state.filter;
+        var fName = f === 'missed' ? '未接来电' : (f === 'in' ? '呼入通话' : (f === 'out' ? '呼出通话' : '全部'));
+        openConfirm('清空' + (f === 'all' ? '通话记录' : fName), '确认清空' + (f === 'all' ? '全部历史记录与字幕' : '当前筛选下的所有' + fName) + '？清空后无法恢复。', '清空', function () {
+          state.records = f === 'all' ? [] : state.records.filter(function (r) { return r.dir !== f; });
+          state.selectedIds = {}; state.editing = false;
+          saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast(f === 'all' ? '已清空通话记录' : '已清空' + fName);
         });
       }
     } else if (act === 'open-search') openSearch();
@@ -684,6 +697,7 @@
 
   function hydrateOnOpen() {
     state.records = loadRecords(); state.chars = loadChars();
+    state.editing = false; state.selectedIds = {};
     updateBadges(); renderTopbar();
     if (state.activeTab === 'recents') renderRecents(); else renderContacts();
   }
