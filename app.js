@@ -228,7 +228,7 @@ window.applyHomeScreenIcon = function (url) {
 })();
 
 (function initHomeJiggleAndDrag() {
-  var LAYOUT_KEY = 'phone_home_layout_v1';
+  var LAYOUT_KEY = 'phone_home_layout_v2';
   var pagesEl = document.getElementById('homePages');
   var homeEl = document.getElementById('home');
   var dockEl = document.querySelector('.dock');
