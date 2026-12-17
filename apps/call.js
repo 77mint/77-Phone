@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=1)
+   小手机 · 通话应用 (apps/call.js ?v=2)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 完整记录回看
    ============================================================ */
 (function () {
@@ -19,7 +19,7 @@
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     avatarFallback: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 20.5a7.8 7.8 0 0 1 15.6 0"/></svg>',
-    phoneFill: '<svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.3 15.3 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.24 11.4 11.4 0 0 0 3.6.58 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1 11.4 11.4 0 0 0 .58 3.6 1 1 0 0 1-.24 1z"/></svg>',
+    phoneFill: '<svg viewBox="0 0 24 24"><path d="M19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.04 15.04 0 0 1-6.59-6.59l1.85-1.85a1.99 1.99 0 0 0 .57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.77H5.03A2 2 0 0 0 3.03 5.08 17 17 0 0 0 18.92 20.97a2 2 0 0 0 2.08-2v-1.73a2 2 0 0 0-1.77-1.98z"/></svg>',
     hangup: '<svg viewBox="0 0 24 24"><path d="M12 9c-3.8 0-7.2 1.2-9.6 3.2a1 1 0 0 0-.1 1.4l2 2.1a1 1 0 0 0 1.3.1l2.3-1.6a1 1 0 0 0 .4-.8v-2.1a12.5 12.5 0 0 1 7.4 0v2.1a1 1 0 0 0 .4.8l2.3 1.6a1 1 0 0 0 1.3-.1l2-2.1a1 1 0 0 0-.1-1.4C19.2 10.2 15.8 9 12 9z"/></svg>',
     dirIn: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M17 7L7 17M17 17H7V7"/></svg>',
     dirOut: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M7 17L17 7M7 7h10v10"/></svg>',
@@ -82,7 +82,12 @@
     return null;
   }
   function getCharName(ch) { return ch ? (ch.name || ch.nickname || ch.title || '未命名') : '未知联络人'; }
-  function getCharSub(ch) { return ch ? (ch.signature || ch.desc || ch.tagline || ch.group || '') : ''; }
+  function getCharSub(ch) {
+    if (!ch) return '';
+    var raw = ch.signature || ch.desc || ch.tagline || '';
+    if (!raw && ch.group && !/^default$/i.test(String(ch.group).trim())) raw = ch.group;
+    return String(raw || '').trim();
+  }
   function avatarHtml(id, src) {
     var url = src || getCharAvatar(id);
     return url ? '<span class="call-avatar"><img src="' + esc(url) + '" alt="" loading="lazy"></span>'
@@ -263,7 +268,7 @@
         avatarHtml(ch.id) +
         '<span class="call-row-info">' +
           '<span class="call-row-title-line"><span class="call-row-name">' + esc(getCharName(ch)) + '</span></span>' +
-          '<span class="call-row-sub"><span>' + esc(getCharSub(ch) || '档案联络人') + '</span></span>' +
+          (getCharSub(ch) ? '<span class="call-row-sub"><span>' + esc(getCharSub(ch)) + '</span></span>' : '') +
         '</span>' +
       '</button>' +
       '<button type="button" class="call-redial-btn" data-act="dial-contact" data-char-id="' + esc(ch.id) + '" aria-label="拨打">' + SVG.phoneFill + '</button>' +
