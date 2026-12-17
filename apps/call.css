@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用样式 (apps/call.css ?v=5)
+   小手机 · 通话应用样式 (apps/call.css ?v=7)
    规范：三态深色、34px 返回键、52px 分体底栏、原生液态玻璃菜单、
    空态真居中、轻感卡片、语音转写字幕流、单层弹窗
    ============================================================ */
@@ -245,37 +245,6 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   z-index: 2;
 }
 
-.call-pill-btn {
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 999px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(var(--app-font-size, 15px) - 1.5px);
-  font-weight: 500;
-  white-space: nowrap;
-  background: var(--cl-card);
-  border: 0.5px solid var(--cl-border);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  color: var(--cl-text);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease;
-}
-
-.call-pill-btn.is-active {
-  background: var(--cl-accent);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-.call-pill-btn.is-danger {
-  color: var(--cl-danger);
-  background: var(--cl-danger-soft);
-  border-color: transparent;
-  box-shadow: none;
-}
-
 .call-title {
   margin: 0;
   font-size: calc(var(--app-font-size, 15px) + 8px);
@@ -296,7 +265,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   height: 17px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--cl-accent);
+  background: var(--cl-danger);
   color: #ffffff;
   font-size: 10px;
   font-weight: 700;
@@ -1401,8 +1370,8 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 }
 
 .call-modal-btn.is-danger {
-  background: var(--cl-danger);
-  color: #ffffff;
+  background: var(--cl-text);
+  color: var(--cl-card);
 }
 
 /* ---------- Toast ---------- */
@@ -1435,7 +1404,6 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 /* ---------- 统一按压态反馈 ---------- */
 #app-call .call-back.is-pressed,
 #app-call .call-icon-btn.is-pressed,
-#app-call .call-pill-btn.is-pressed,
 #app-call .call-redial-btn.is-pressed,
 #app-call .call-dock-search.is-pressed,
 #app-call .call-search-close.is-pressed,
