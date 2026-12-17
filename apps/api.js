@@ -1,711 +1,1365 @@
-/* API 配置应用 (?v=9) */
+/* =========================================================
+   Chat 完整 AI 对话引擎 (chat-ai.js)
+   - 对接 PhoneAPI（主/备 API 重试 + 独立 API 组 + 翻译 + 生图 + 日志）
+   - 对接 PhonePresets / PhoneLorebook（通用/语音/生图三分类）/ PhoneMemory
+   - 对接 PhoneChatDetails（真实环境、思维链、翻译、TTS语音、表情包、生图）
+   - 内置水小九（assistant-shuixiaojiu）全机实时体检与真实报错日志透传
+   - 支持群聊多角色回复、重roll、特殊消息理解、反向顶号与打字犹豫
+   - 对外暴露公共接口（供通话等模块复用）：
+     hasLlmConfig / getEffectiveLlmSlot / requestLLM / synthesizeTTS / formatApiError
+   ========================================================= */
+
 (function () {
-  const CFG_KEY = 'phone_api_config_v2';
-  const BUNDLE_KEY = 'phone_api_bundle_presets';
-  const LEGACY_BUNDLE_KEY = 'phone_api_llm_presets';
-  const MOD_PRESET_KEY = 'phone_api_mod_presets_v1';
-  const ACTIVE_KEY = 'phone_api_active_presets_v1';
-  const LOG_KEY = 'phone_api_logs';
-  const MAX_LOGS = 30;
-  const DEFAULT_TIMEOUT_SEC = 15;
-  const NO_AUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+    const STORAGE_THREADS_KEY = 'chat_threads_v1';
+    const STORAGE_MSGS_PREFIX = 'chat_msgs_v1_';
+    const STORAGE_CHAR_REMARKS = 'chat_char_user_remarks_v1';
+    const STORAGE_TAKEOVER_CTX_PREFIX = 'chat_takeover_ctx_v1_';
+    const STORAGE_STICKER_PACKS_KEY = 'chat_sticker_packs_v1';
+    const STORAGE_CHAR_STOLEN_STICKERS = 'chat_char_stolen_stickers_v1';
+    const STORAGE_MEM_SUM_IDX_PREFIX = 'chat_mem_sum_idx_v1_';
+    const API_BUNDLES_KEY = 'phone_api_bundle_presets';
+    const API_CONFIG_KEY = 'phone_api_config_v2';
+    const API_LOGS_KEY = 'phone_api_logs';
+    const DEFAULT_MAX_HISTORY = 24;
 
-  const DEFAULT_CFG = {
-    llm: {
-      provider: 'openai', url: 'https://api.openai.com/v1', key: '', model: '',
-      temperature: 0.8, maxTokens: '', timeout: DEFAULT_TIMEOUT_SEC, topP: 1.0,
-      stream: true, useSub: false, subProvider: 'openai', subUrl: '', subKey: '', subModel: '', retry: false, modelsCache: []
-    },
-    voice: {
-      provider: 'minimax', url: 'https://api.minimax.chat/v1', key: '', groupId: '',
-      voiceId: '', model: 'speech-02-hd', speed: '1.0', useSub: false,
-      subProvider: 'openai', subUrl: '', subKey: '', subVoiceId: '', subModel: '', retry: false
-    },
-    image: {
-      provider: 'openai', url: 'https://api.openai.com/v1', key: '', model: '',
-      size: '1024x1024', useSub: false, subProvider: 'openai', subUrl: '', subKey: '', subModel: '', retry: false, modelsCache: []
-    },
-    translate: { mode: 'free', targetLang: 'zh-CN', url: '', key: '', model: '' }
-  };
+    const activeRuns = {};
+    const runningThreads = new Set();
 
-  const PROVIDERS = {
-    llm: [
-      { id: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1' },
-      { id: 'google', label: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-      { id: 'anthropic', label: 'Anthropic', url: 'https://api.anthropic.com/v1' },
-      { id: 'custom', label: '自定义兼容', url: '' }
-    ],
-    voice: [
-      { id: 'minimax', label: 'MiniMax', url: 'https://api.minimax.chat/v1' },
-      { id: 'elevenlabs', label: 'ElevenLabs', url: 'https://api.elevenlabs.io/v1' },
-      { id: 'fish', label: 'Fish Audio', url: 'https://api.fish.audio/v1' },
-      { id: 'openai', label: 'OpenAI TTS', url: 'https://api.openai.com/v1' },
-      { id: 'custom', label: '自定义兼容', url: '' }
-    ],
-    image: [
-      { id: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1' },
-      { id: 'google', label: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta' },
-      { id: 'flux', label: 'Flux', url: 'https://api.bfl.ml/v1' },
-      { id: 'fal', label: 'Fal', url: 'https://fal.run' },
-      { id: 'custom', label: '自定义兼容', url: '' }
-    ],
-    translate: [
-      { id: 'free', label: '免费内置' },
-      { id: 'llm', label: '复用语言模型' },
-      { id: 'custom', label: '自定义接口' }
-    ]
-  };
+    function loadJSON(key, fallback) {
+        try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+        catch (e) { return fallback; }
+    }
+    function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
 
-  const LANGS = [
-    ['zh-CN', '简体中文'], ['zh-TW', '繁体中文'], ['en', 'English'], ['ja', '日本語'],
-    ['ko', '한국어'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'],
-    ['ru', 'Русский'], ['it', 'Italiano'], ['pt', 'Português'], ['ar', 'العربية'],
-    ['th', 'ไทย'], ['vi', 'Tiếng Việt']
-  ];
-  const LOG_FILTERS = [['all', '全部'], ['err', '仅错误'], ['LLM', '对话'], ['VOICE', '语音'], ['IMAGE', '生图'], ['TRANSLATE', '翻译']];
+    function showAiToast(msg) {
+        const el = document.getElementById('ctToast');
+        if (!el || !msg) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showAiToast._timer);
+        showAiToast._timer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
 
-  const SVG = {
-    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
-    chev: '<svg class="api-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
-    advChev: '<svg class="api-adv-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
-    select: '<svg class="api-select-arrow" viewBox="0 0 24 24"><path d="M7 10l5-5 5 5M7 14l5 5 5-5"/></svg>',
-    eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
-    eyeOff: '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.4 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
-    copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-    tabCfg: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>',
-    tabLog: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M12 2v4"/><path d="M16 2v4"/><rect width="16" height="18" x="4" y="4" rx="2"/><path d="M8 10h6"/><path d="M8 14h8"/><path d="M8 18h5"/></svg>'
-  };
+    function setRoomTyping(threadId, isTyping) {
+        if (window.PhoneChat && typeof window.PhoneChat.setTyping === 'function') {
+            window.PhoneChat.setTyping(threadId, isTyping);
+            return;
+        }
+        const titleEl = document.getElementById('ctRoomTitle');
+        if (!titleEl) return;
+        if (isTyping) {
+            if (!titleEl.classList.contains('is-typing')) titleEl.dataset.prevTitle = titleEl.textContent || '';
+            titleEl.classList.add('is-typing');
+            titleEl.textContent = '对方正在输入中…';
+        } else {
+            titleEl.classList.remove('is-typing');
+            if (titleEl.dataset.prevTitle) titleEl.textContent = titleEl.dataset.prevTitle;
+        }
+    }
 
-  function readJSON(key, fb) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fb; } catch (e) { return fb; } }
-  function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-  function clone(o) { return JSON.parse(JSON.stringify(o == null ? {} : o)); }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-  function clampTimeout(v) { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(5, Math.min(120, n)) : DEFAULT_TIMEOUT_SEC; }
-  function clampTopP(v) { const n = Number(v); return Number.isFinite(n) ? Math.max(0.1, Math.min(1.0, Math.round(n * 20) / 20)) : 1.0; }
-  function cleanMaxTokens(v) { const s = String(v == null ? '' : v).trim(); if (!s) return ''; const n = parseInt(s, 10); return Number.isFinite(n) && n > 0 ? String(Math.min(128000, n)) : ''; }
+    function getThreadDetails(threadId) {
+        try {
+            if (threadId && window.PhoneChatDetails && typeof window.PhoneChatDetails.getSettings === 'function') {
+                return window.PhoneChatDetails.getSettings(threadId) || {};
+            }
+        } catch (e) {}
+        return {};
+    }
 
-  function loadCfg() {
-    const saved = readJSON(CFG_KEY, {}), out = {};
-    Object.keys(DEFAULT_CFG).forEach(k => { out[k] = Object.assign({}, DEFAULT_CFG[k], saved[k] || {}); });
-    out.llm.timeout = clampTimeout(out.llm.timeout);
-    out.llm.topP = clampTopP(out.llm.topP);
-    out.llm.maxTokens = cleanMaxTokens(out.llm.maxTokens);
-    return out;
-  }
-  function extractPresetData(mod, p) {
-    if (!p || typeof p !== 'object') return clone(DEFAULT_CFG[mod]);
-    const src = (p.data && typeof p.data === 'object') ? p.data : (p.config && typeof p.config === 'object') ? p.config : (p.cfg && typeof p.cfg === 'object') ? p.cfg : p;
-    const out = clone(DEFAULT_CFG[mod]);
-    Object.keys(out).forEach(k => { if (src[k] !== undefined) out[k] = clone(src[k]); });
-    return out;
-  }
-  function loadModPresets() {
-    const saved = readJSON(MOD_PRESET_KEY, {}), res = {};
-    ['llm', 'voice', 'image', 'translate'].forEach(mod => {
-      const arr = Array.isArray(saved[mod]) ? saved[mod] : [];
-      res[mod] = arr.map((p, idx) => ({ id: p.id || ('mp_' + mod + '_' + idx), name: p.name || ('方案 ' + (idx + 1)), data: extractPresetData(mod, p), updatedAt: p.updatedAt || Date.now() }));
+    function getArchiveChar(charId) {
+        try {
+            if (window.PhoneArchive && typeof window.PhoneArchive.getChars === 'function') {
+                return (window.PhoneArchive.getChars() || []).find(c => c.id === charId) || null;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function isShuixiaojiuChar(charId, charObj) {
+        return charId === 'assistant-shuixiaojiu' || (charObj && charObj.name === '水小九');
+    }
+
+    function getUserContext() {
+        let name = '我', persona = '';
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getActiveAccount === 'function') {
+                const acc = window.PhoneChatMe.getActiveAccount();
+                if (acc) {
+                    name = acc.name || name;
+                    if (acc.signature) persona = acc.signature;
+                    if (acc.maskId && window.PhoneMask) {
+                        const mask = typeof window.PhoneMask.getMaskById === 'function'
+                            ? window.PhoneMask.getMaskById(acc.maskId)
+                            : ((window.PhoneMask.getMasks && window.PhoneMask.getMasks()) || []).find(m => m.id === acc.maskId);
+                        if (mask) {
+                            if (mask.name) name = mask.name;
+                            const mDesc = mask.persona || mask.bio || mask.setting || mask.desc || '';
+                            if (mDesc) persona = mDesc;
+                        }
+                    }
+                }
+            }
+        } catch (e) {}
+        return { name, persona };
+    }
+
+    function isCharPasscodeChangeAllowed() {
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getPrefs === 'function') {
+                const prefs = window.PhoneChatMe.getPrefs() || {};
+                if (typeof prefs.allowCharChangePasscode === 'boolean') return prefs.allowCharChangePasscode;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function getCurrentRemark(charId) { return (loadJSON(STORAGE_CHAR_REMARKS, {}) || {})[charId] || ''; }
+    function setCharRemark(charId, newRemark) {
+        if (!charId || !newRemark) return;
+        const map = loadJSON(STORAGE_CHAR_REMARKS, {});
+        map[charId] = String(newRemark).trim().slice(0, 24);
+        saveJSON(STORAGE_CHAR_REMARKS, map);
+    }
+
+    /* ---------------- 统一错误分类（供 Chat 与通话等模块复用） ---------------- */
+    function formatApiError(err, timedOut) {
+        if (timedOut || (err && err.timedOut)) return '请求超时，请检查网络或调大超时时间';
+        const st = err && err.status;
+        if (st === 401 || st === 403) return `API 密钥无效或无权限（HTTP ${st}）`;
+        if (st === 402) return '当前账号余额不足或额度已用尽（HTTP 402）';
+        if (st === 404) return '接口地址不存在，请检查 API 地址（HTTP 404）';
+        if (st === 429) return '请求过于频繁或额度不足（HTTP 429）';
+        if (st >= 500 && st < 600) return `服务暂时不可用（HTTP ${st}）`;
+        if (st) return `请求失败（HTTP ${st}）`;
+        const msg = String((err && err.message) || '');
+        if (msg === '空回复') return '模型未返回有效内容，请重试';
+        if (/尚未|未找到|未就绪|未填写/.test(msg)) return msg;
+        if (err && err.name === 'AbortError') return '请求已取消';
+        return msg && !/^Failed to fetch|Load failed|NetworkError/i.test(msg)
+            ? msg
+            : '网络异常或接口被拦截，请检查地址与网络';
+    }
+
+    /* ---------------- 统一读取 api.js 扁平配置（兼容旧嵌套结构） ---------------- */
+    function extractPrimarySlot(cfg) {
+        if (!cfg || typeof cfg !== 'object') return null;
+        if (cfg.primary && typeof cfg.primary === 'object' && (cfg.primary.url || cfg.primary.key)) {
+            const p = cfg.primary;
+            return {
+                type: p.provider || p.type || 'openai',
+                url: String(p.url || '').trim(),
+                key: String(p.key || '').trim(),
+                model: String(p.model || '').trim(),
+                voiceId: String(p.voiceId || p.voice || '').trim(),
+                groupId: String(p.groupId || '').trim(),
+                speed: p.speed || '1.0',
+                size: p.size || '1024x1024',
+                mode: p.mode || cfg.mode || ''
+            };
+        }
+        return {
+            type: cfg.provider || cfg.type || 'openai',
+            url: String(cfg.url || '').trim(),
+            key: String(cfg.key || '').trim(),
+            model: String(cfg.model || '').trim(),
+            voiceId: String(cfg.voiceId || cfg.voice || '').trim(),
+            groupId: String(cfg.groupId || '').trim(),
+            speed: cfg.speed || '1.0',
+            size: cfg.size || '1024x1024',
+            mode: cfg.mode || ''
+        };
+    }
+
+    function extractBackupSlot(cfg) {
+        if (!cfg || typeof cfg !== 'object') return null;
+        if (cfg.useSub && cfg.subUrl && cfg.subKey) {
+            return {
+                type: cfg.subProvider || 'openai',
+                url: String(cfg.subUrl || '').trim(),
+                key: String(cfg.subKey || '').trim(),
+                model: String(cfg.subModel || cfg.model || '').trim(),
+                voiceId: String(cfg.subVoiceId || cfg.voiceId || '').trim(),
+                size: cfg.size || '1024x1024'
+            };
+        }
+        if (cfg.backupEnabled && cfg.backup && cfg.backup.url && cfg.backup.key) {
+            const b = cfg.backup;
+            return {
+                type: b.provider || b.type || 'openai',
+                url: String(b.url || '').trim(),
+                key: String(b.key || '').trim(),
+                model: String(b.model || '').trim(),
+                voiceId: String(b.voiceId || b.voice || '').trim(),
+                size: b.size || cfg.size || '1024x1024'
+            };
+        }
+        return null;
+    }
+
+    function isAutoRetry(cfg) {
+        return !!(cfg && (cfg.retry || cfg.autoRetry));
+    }
+
+    /* ---------------- 水小九全机自检快照（绝不泄露 Key） ---------------- */
+    function buildShuixiaojiuDiagnostics() {
+        const lines = [];
+        try {
+            const cfg = loadJSON(API_CONFIG_KEY, {}) || {};
+            const slotStatus = (k, label) => {
+                const m = extractPrimarySlot(cfg[k]);
+                if (!m) return `${label}:未配置`;
+                if (k === 'translate' && m.mode !== 'custom') return `${label}:${m.mode === 'free' ? '免费内置' : '复用LLM'}`;
+                const ok = !!(m.url && m.key);
+                return `${label}:${ok ? ('已配(' + (m.type || '') + '/' + (m.model || '未填模型') + ')') : '未配置'}`;
+            };
+            lines.push('API状态：' + [
+                slotStatus('llm', '语言'),
+                slotStatus('voice', '语音'),
+                slotStatus('image', '生图'),
+                slotStatus('translate', '翻译')
+            ].join(' | '));
+
+            const chars = (window.PhoneArchive && window.PhoneArchive.getChars) ? (window.PhoneArchive.getChars() || []) : [];
+            const books = (window.PhoneLorebook && window.PhoneLorebook.getBooks) ? (window.PhoneLorebook.getBooks() || []) : [];
+            const packs = loadJSON(STORAGE_STICKER_PACKS_KEY, []);
+            let bytes = 0;
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                bytes += ((k || '').length + (localStorage.getItem(k) || '').length) * 2;
+            }
+            const keepOn = localStorage.getItem('phone_app_keep_alive_v1') === '1' ? '开' : '关';
+            const ver = localStorage.getItem('phone_app_ver_sig_v1') || '未知';
+            lines.push(`本机概览：版本 ${ver} | 档案 ${chars.length} 个 | 世界书 ${books.length} 本 | 表情分组 ${Array.isArray(packs) ? packs.length : 0} 组 | 本地占用 ${(bytes / 1024).toFixed(1)}KB | 后台保活:${keepOn}`);
+
+            const logs = loadJSON(API_LOGS_KEY, []);
+            if (Array.isArray(logs) && logs.length) {
+                const recent = logs.slice(0, 6).map(l =>
+                    `[${l.time || ''}] ${l.module || ''} ${l.ok ? '成功' : '失败'} (${l.source || ''})：${String(l.raw || '').slice(0, 110)}` +
+                    (!l.ok && l.analysis ? ` -> ${l.analysis}` : '')
+                );
+                lines.push('最近API日志：\n' + recent.join('\n'));
+            } else {
+                lines.push('最近API日志：暂无记录');
+            }
+        } catch (e) {}
+        return lines.length ? ('【小手机实时体检与真实日志（仅水小九可见，排查问题请以此为准，不要编造）】\n' + lines.join('\n')) : '';
+    }
+
+    /* ---------------- 表情包工具 ---------------- */
+    function getAllStickerPacks() {
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getStickerPacks === 'function') return window.PhoneChatMe.getStickerPacks() || [];
+        } catch (e) {}
+        return loadJSON(STORAGE_STICKER_PACKS_KEY, []);
+    }
+
+    function getMountedStickers(charId, details) {
+        const out = [], seen = new Set();
+        const pushList = (arr) => (arr || []).forEach(st => {
+            if (!st || !st.name) return;
+            const key = st.id || st.dbKey || st.name;
+            if (seen.has(key)) return;
+            seen.add(key);
+            out.push({ id: st.id || '', name: String(st.name).trim(), tag: st.tag ? String(st.tag).trim() : '', dbKey: st.dbKey || '' });
+        });
+        if (details && details.stickerCharRead) {
+            const packIds = Array.isArray(details.stickerPackIds) ? details.stickerPackIds : [];
+            getAllStickerPacks().forEach(pack => {
+                if (pack && (packIds.includes(pack.id) || packIds.includes(pack.name))) pushList(pack.items || pack.stickers);
+            });
+        }
+        if (charId && details && details.stickerAllowSteal) {
+            pushList((loadJSON(STORAGE_CHAR_STOLEN_STICKERS, {}) || {})[charId]);
+        }
+        return out.slice(0, 80);
+    }
+
+    async function getStickerDataUrl(dbKey) {
+        if (!dbKey) return '';
+        try {
+            if (window.PhoneChatMe && typeof window.PhoneChatMe.getStickerImage === 'function') return (await window.PhoneChatMe.getStickerImage(dbKey)) || '';
+            if (window.PhoneDB && typeof window.PhoneDB.get === 'function') return (await window.PhoneDB.get(dbKey)) || '';
+        } catch (e) {}
+        return '';
+    }
+
+    function parseDataUrl(dataUrl) {
+        const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/i);
+        return m ? { mimeType: m[1] || 'image/png', base64: m[2], dataUrl } : null;
+    }
+
+    function stealLatestUserSticker(threadId, charId) {
+        if (!threadId || !charId) return null;
+        const msgs = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+        for (let i = msgs.length - 1; i >= 0; i--) {
+            const m = msgs[i];
+            if (m && m.sender === 'me' && m.type === 'sticker' && (m.stickerDbKey || m.stickerName)) {
+                const stolenMap = loadJSON(STORAGE_CHAR_STOLEN_STICKERS, {});
+                const list = Array.isArray(stolenMap[charId]) ? stolenMap[charId] : [];
+                const exists = list.some(item => (m.stickerDbKey && item.dbKey === m.stickerDbKey) || (m.stickerId && item.id === m.stickerId));
+                if (!exists) {
+                    list.unshift({ id: m.stickerId || ('st_' + Date.now()), name: m.stickerName || '表情包', tag: '', dbKey: m.stickerDbKey || '', stolenAt: Date.now() });
+                    stolenMap[charId] = list.slice(0, 60);
+                    saveJSON(STORAGE_CHAR_STOLEN_STICKERS, stolenMap);
+                }
+                return { name: m.stickerName || '表情包', isNew: !exists };
+            }
+        }
+        return null;
+    }
+
+    /* ---------------- 世界书（三分类）/ 预设 / 记忆 / 真实环境 ---------------- */
+    function matchLoreEntries(haystackText, charId, overrideBookIds, category) {
+        const res = { before: [], after: [], depth: [] };
+        if (!window.PhoneLorebook) return res;
+        let matched = [];
+        if (Array.isArray(overrideBookIds)) {
+            if (!overrideBookIds.length) return res;
+            const books = typeof window.PhoneLorebook.getBooks === 'function' ? window.PhoneLorebook.getBooks() : [];
+            const haystack = String(haystackText || '').toLowerCase();
+            books.forEach(b => {
+                if (!b || !overrideBookIds.includes(b.id)) return;
+                (b.entries || []).forEach(e => {
+                    if (!e || !e.enabled || !e.content) return;
+                    if (e.constant) { matched.push(e); return; }
+                    const keys = String(e.keys || '').split(/[,，\n]+/).map(k => k.trim().toLowerCase()).filter(Boolean);
+                    if (keys.some(k => haystack.indexOf(k) !== -1)) matched.push(e);
+                });
+            });
+        } else if (typeof window.PhoneLorebook.matchContext === 'function') {
+            matched = window.PhoneLorebook.matchContext(haystackText, {
+                charId: charId || '',
+                scene: 'online',
+                category: category || 'general'
+            }) || [];
+        }
+        matched.forEach(e => {
+            if (!e || !e.content) return;
+            const pos = e.position || 'after';
+            if (pos === 'before') res.before.push(e.content);
+            else if (pos === 'depth') res.depth.push({ depth: Number(e.depth) || 4, content: e.content });
+            else res.after.push(e.content);
+        });
+        return res;
+    }
+
+    function flattenLoreText(loreRes) {
+        if (!loreRes) return '';
+        const list = [].concat(loreRes.before || [], loreRes.after || [], (loreRes.depth || []).map(d => d.content));
+        return Array.from(new Set(list.filter(Boolean))).join('\n');
+    }
+
+    function getEffectivePresetObj(threadId) {
+        try {
+            if (window.PhoneChatDetails && typeof window.PhoneChatDetails.getEffectivePreset === 'function') {
+                const p = window.PhoneChatDetails.getEffectivePreset(threadId);
+                if (p) return p;
+            }
+            if (window.PhonePresets && typeof window.PhonePresets.getActivePreset === 'function') {
+                return window.PhonePresets.getActivePreset('online');
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    async function getRelevantMemoriesText(queryText, charId) {
+        if (!window.PhoneMemory || typeof window.PhoneMemory.search !== 'function') return '';
+        try {
+            const cfg = typeof window.PhoneMemory.getConfig === 'function' ? window.PhoneMemory.getConfig() : {};
+            const list = await window.PhoneMemory.search(queryText || '', { charId: charId || '', topK: Number(cfg.topK) || 4 });
+            return (Array.isArray(list) && list.length) ? ('【长期记忆】\n' + list.map(m => `- ${m.content}`).join('\n')) : '';
+        } catch (e) { return ''; }
+    }
+
+    async function getRealEnvText(threadId, details) {
+        if (!details || (!details.realTime && !details.realWeather && !details.realLocation)) return '';
+        try {
+            if (window.PhoneChatDetails && typeof window.PhoneChatDetails.getRealContext === 'function') {
+                const ctx = await window.PhoneChatDetails.getRealContext(threadId);
+                if (!ctx) return '';
+                const lines = [];
+                if (ctx.timeText) lines.push(`当前真实时间：${ctx.timeText}`);
+                if (ctx.weatherText) lines.push(`当前真实天气：${ctx.weatherText}`);
+                if (ctx.locationText) lines.push(`当前真实地点：${ctx.locationText}`);
+                return lines.length ? ('【当前真实环境】\n' + lines.join('\n')) : '';
+            }
+        } catch (e) {}
+        return '';
+    }
+
+    function hasImageApiConfigured() {
+        try {
+            const imgCfg = window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function' ? window.PhoneAPI.getConfig('image') : null;
+            const slot = extractPrimarySlot(imgCfg);
+            return !!(slot && slot.url && slot.key);
+        } catch (e) { return false; }
+    }
+
+    /* ---------------- 系统提示词构建 ---------------- */
+    function buildCoreRules(ctx) {
+        const { isGroup, members, charId, charObj, userCtx, details, mountedStickers, hasUserSticker, memoriesText, realEnvText, voiceLoreText, imageLoreText, canGenerateImage } = ctx;
+        const showCot = !!(details && details.cotShow);
+        const customCot = (details && details.cotCustom) ? String(details.cotCustom).trim() : '';
+        const outLang = (details && details.charOutputLang && details.charOutputLang !== '跟随预设') ? details.charOutputLang : '';
+        const secLang = (details && details.charSecondLang && details.charSecondLang !== '无') ? details.charSecondLang : '';
+        const transLang = (details && details.translateLang) || '简体中文';
+        const transMode = (details && details.translateMode) || 'bundled';
+        const voiceOn = !!(details && details.voiceEnabled);
+        const isNine = !isGroup && isShuixiaojiuChar(charId, charObj);
+
+        let block = '';
+        if (isGroup) {
+            const memberDescs = members.map(m => `- 成员「${m.name || m.nickname || '成员'}」：${m.persona || m.bio || m.setting || '性格自然真实'}`).join('\n');
+            block += `你正在一个微信群聊里和大家聊天。请完全沉浸在群聊成员的日常氛围中回复，绝对不要用 AI 助手腔调。\n\n【群成员设定】\n${memberDescs}\n\n【User（我方）信息】\n网名：${userCtx.name}` + (userCtx.persona ? `\n人设/身份：${userCtx.persona}` : '') + '\n\n';
+        } else {
+            const charName = (charObj && (charObj.name || charObj.nickname)) || (isNine ? '水小九' : '对方');
+            const charPersona = (charObj && (charObj.persona || charObj.bio || charObj.setting)) || (isNine ? '你是小手机里的常驻技术小管家水小九，熟悉小手机各项功能，说话温柔直接、能根据实时体检日志帮主人排查报错。' : '性格自然真实、有自己生活节奏的普通人');
+            const currentRemark = charObj ? getCurrentRemark(charObj.id) : '';
+            block += `你正在手机微信里和对方聊天。请完全以「${charName}」的身份自然回复` + (isNine ? '。' : '，绝对不要跳出角色或用 AI 助手腔调说话。') +
+                `\n\n【你的设定】\n姓名：${charName}\n人设：${charPersona}\n\n【对方（User）信息】\n网名：${userCtx.name}` +
+                (userCtx.persona ? `\n对方人设/身份：${userCtx.persona}` : '') +
+                (currentRemark ? `\n你目前在微信里给对方的备注是：${currentRemark}` : '') + '\n\n';
+        }
+
+        if (isNine) {
+            const diag = buildShuixiaojiuDiagnostics();
+            if (diag) block += diag + '\n\n';
+        }
+        if (memoriesText) block += memoriesText + '\n\n';
+        if (realEnvText) block += realEnvText + '\n\n';
+        if (voiceLoreText) block += `【语音语气参考】\n${voiceLoreText}\n\n`;
+        if (imageLoreText && canGenerateImage) block += `【生图画风与外貌参考】\n${imageLoreText}\n\n`;
+
+        block += `【聊天规则（务必遵守）】\n1. 用真实微信聊天的口吻打字，不要写小说旁白或 *动作描写*。\n`;
+        block += isGroup
+            ? `2. 请让 1~3 位合适的群成员自然接话。每条消息开头必须标注发言人格式：[SPEAKER:成员精确姓名]台词内容，多条消息之间严格用 ||| 分隔。\n`
+            : `2. 根据人设和当下情绪决定一次发几条消息：话多或碎碎念时可连发多条短句，高冷时发 1~2 条即可。多条消息之间严格用 ||| 分隔（不要加编号）。\n`;
+
+        if (outLang) block += `3. 输出语言要求：请主要使用「${outLang}」进行回复` + (secLang ? `，必要时可自然夹杂「${secLang}」` : '') + '。\n';
+        else if (secLang) block += `3. 语言习惯：必要时可自然夹杂第二语言「${secLang}」。\n`;
+        if (transMode !== 'api') block += `4. 如果某条台词主要是外语或方言，请在该条末尾紧接 [TRANS:对应的自然${transLang}翻译]，没有则不要加。\n`;
+
+        if (!isGroup) {
+            block += `5. 想悄悄修改微信里对对方的备注时，可在回复最后附带一行 [REMARK:新备注]。\n`;
+            block += `6. 真实打字犹豫（平时不要用）：欲言又止重打时在正文前加 [RETYPE]（或 [RETYPE:2]）；彻底放弃发送则只输出 [GIVEUP]。\n`;
+            if (isCharPasscodeChangeAllowed()) block += `7. 只有当人设或情绪真的促使你想换微信密码时，才在最后附带 [PASSCODE:6到16位字母或数字]。\n`;
+            block += `8. 反向顶号（平时不要随便用）：只有当情绪真的促使你登录对方账号踢下线时，才在最后附带 [TAKEOVER:短句1|短句2|...]（6~12句）。\n`;
+        }
+        if (mountedStickers && mountedStickers.length) {
+            block += `• 发送表情包：可用列表【${mountedStickers.map(s => (s.tag ? `${s.name}(${s.tag})` : s.name)).join('、')}】，合适时用 ||| 隔开发 1 张 [STICKER:精确名称]。\n`;
+        }
+        if (!isGroup && details && details.stickerAllowSteal && hasUserSticker) block += `• 偷表情包：喜欢对方刚发的表情包想存下来，可在最后附带 [STEAL_STICKER]。\n`;
+        if (voiceOn) block += `• 发送语音条：适合发语音时，可用 ||| 隔开并输出 [VOICE:纯口语台词]` + (details.voiceEmotionTag ? `（可加简短语气标签如 (轻笑)）` : '') + `。\n`;
+        if (canGenerateImage) block += `• 发送配图：当场景或对方要求看照片/自拍/风景时，可用 ||| 隔开并输出 [IMAGE:具体画面描述（包含人物外貌、穿搭、环境与光线）]，每次最多发 1 张。\n`;
+
+        if (showCot && !isGroup) {
+            block += `\n【通用思考过程格式（每轮必须输出）】\n` +
+                (customCot
+                    ? `回复最开头必须先用 [COT]...[/COT] 写内心思考（纯文本，禁止 **、# 等 Markdown），要求：${customCot}\n`
+                    : `回复最开头必须先用 [COT]...[/COT] 写一段简短真实的第一人称内心想法（纯文本，禁止 Markdown 符号）。\n`) +
+                `示例：\n[COT]她怎么突然这么问，有点开心。[/COT]\n怎么啦|||突然问这个干嘛`;
+        }
+        return block;
+    }
+
+    function assembleSystemPromptWithPreset(preset, coreBlock, loreRes) {
+        const beforeText = (loreRes && loreRes.before && loreRes.before.length) ? ('【世界设定（前置）】\n' + loreRes.before.join('\n\n')) : '';
+        const afterText = (loreRes && loreRes.after && loreRes.after.length) ? ('【世界设定（补充）】\n' + loreRes.after.join('\n\n')) : '';
+        if (!preset || !Array.isArray(preset.entries) || !preset.entries.some(e => e.enabled)) {
+            return [beforeText, coreBlock, afterText].filter(Boolean).join('\n\n');
+        }
+        const preParts = [], postParts = [];
+        let seenHistory = false, injectedChar = false, injectedBefore = false, injectedAfter = false;
+        preset.entries.forEach(entry => {
+            if (!entry || !entry.enabled) return;
+            const target = seenHistory ? postParts : preParts;
+            if (entry.slot === 'history') seenHistory = true;
+            else if (entry.slot === 'char') { target.push(coreBlock); injectedChar = true; }
+            else if (entry.slot === 'lore_before') { if (beforeText) target.push(beforeText); injectedBefore = true; }
+            else if (entry.slot === 'lore_after') { if (afterText) target.push(afterText); injectedAfter = true; }
+            else if (entry.slot === 'text' && entry.content) target.push(entry.content);
+        });
+        if (!injectedBefore && beforeText) preParts.unshift(beforeText);
+        if (!injectedChar) preParts.push(coreBlock);
+        if (!injectedAfter && afterText) preParts.push(afterText);
+        if (postParts.length) preParts.push('【补充指令】\n' + postParts.join('\n\n'));
+        return preParts.filter(Boolean).join('\n\n');
+    }
+
+    /* ---------------- 历史消息格式化 ---------------- */
+    function formatMessageForAI(m, isGroup) {
+        if (!m) return '';
+        let text = '';
+        if (m.type === 'voice') text = m.transcript ? `[语音] ${m.transcript}` : `[语音 ${m.duration || 1}秒]`;
+        else if (m.type === 'sticker') text = `[发送了表情包：${m.stickerName || '表情包'}]`;
+        else if (m.type === 'image') text = m.text ? `[发送了图片：${m.text}]` : '[发送了图片]';
+        else if (m.type === 'transfer') {
+            const st = m.status === 'accepted' ? '（已收款）' : (m.status === 'returned' ? '（已退回）' : '');
+            text = `[转账 ¥${Number(m.amount || 0).toFixed(2)}${m.note ? '：' + m.note : ''}${st}]`;
+        } else if (m.type === 'gift') text = `[送出礼物：${m.title || m.text || '心意礼物'}]`;
+        else if (m.type === 'listen') text = `[邀请一起听歌：${m.songTitle || m.text || '音乐'}]`;
+        else text = m.text || '';
+
+        text = String(text).trim();
+        if (!text) return '';
+        if (m.quote && m.quote.text) text = `[引用 ${m.quote.senderName || ''}：${m.quote.text}]\n${text}`;
+        if (isGroup && m.sender !== 'me' && m.charId) {
+            const c = getArchiveChar(m.charId);
+            text = `[${(c && (c.name || c.nickname)) || '群成员'}]：${text}`;
+        }
+        return text;
+    }
+
+    async function buildHistoryMessages(threadId, details, isGroup, depthEntries) {
+        const raw = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+        if (!Array.isArray(raw)) return { history: [], hasUserSticker: false, recentPlainText: '' };
+        const limit = Math.max(8, Number((details && details.memoryContextLimit) || DEFAULT_MAX_HISTORY));
+        const showCot = !!(details && details.cotShow);
+        const allowVision = !!(details && details.stickerVision);
+        const recent = raw.slice(-limit);
+        const out = [], plainTexts = [], visionIndices = new Set();
+        let hasUserSticker = false, count = 0;
+
+        for (let i = recent.length - 1; i >= 0 && count < 2; i--) {
+            const m = recent[i];
+            if (!m || m.sender !== 'me') continue;
+            if ((allowVision && m.type === 'sticker' && m.stickerDbKey) || (m.type === 'image' && (m.imageDataUrl || m.dbKey))) {
+                visionIndices.add(i);
+                count++;
+            }
+        }
+
+        for (let i = 0; i < recent.length; i++) {
+            const m = recent[i];
+            if (!m) continue;
+            if (m.sender === 'me' && m.type === 'sticker') hasUserSticker = true;
+            const text = formatMessageForAI(m, isGroup);
+            if (!text) continue;
+            if (i >= recent.length - 6) plainTexts.push(text);
+            const role = m.sender === 'me' ? 'user' : 'assistant';
+            let imgPayload = null;
+            if (visionIndices.has(i)) {
+                const rawUrl = m.imageDataUrl || await getStickerDataUrl(m.stickerDbKey || m.dbKey);
+                imgPayload = parseDataUrl(rawUrl);
+            }
+            if (out.length && out[out.length - 1].role === role) {
+                out[out.length - 1].content += (role === 'assistant' ? '\n|||\n' : '\n') + text;
+                if (imgPayload) { out[out.length - 1].images = out[out.length - 1].images || []; out[out.length - 1].images.push(imgPayload); }
+            } else {
+                const item = { role, content: text };
+                if (imgPayload) item.images = [imgPayload];
+                out.push(item);
+            }
+        }
+
+        if (Array.isArray(depthEntries) && depthEntries.length && out.length) {
+            depthEntries.forEach(d => {
+                const idx = Math.max(0, out.length - 1 - (Number(d.depth) || 4));
+                out[idx].content = `【补充设定】${d.content}\n\n` + out[idx].content;
+            });
+        }
+        if (!out.length) out.push({ role: 'user', content: '（对方点开了聊天窗口，请你自然主动发一句开场白）' });
+        else if (out[out.length - 1].role === 'assistant') out.push({ role: 'user', content: '（对方还没回消息，你可以顺着刚才的话题自然再继续说一两句）' });
+
+        const takeoverCtx = loadJSON(STORAGE_TAKEOVER_CTX_PREFIX + threadId, null);
+        if (takeoverCtx && out.length && out[out.length - 1].role === 'user') {
+            const summary = takeoverCtx.outcome === 'reclaimed'
+                ? `（背景事件：刚刚你登录了 User 的账号把 User 踢下线，经过「${(takeoverCtx.clashHistory || []).join('；') || '重新登录博弈'}」，User 最终强行重新登录把你顶下了线，现在回到聊天窗口。）`
+                : `（背景事件：刚刚你登录了 User 的账号把 User 踢下线，User 最终点了「退出」放弃抢号，现在重新回到聊天窗口。）`;
+            out[out.length - 1].content += '\n\n' + summary;
+        }
+        if (showCot && !isGroup && out.length && out[out.length - 1].role === 'user') {
+            out[out.length - 1].content += '\n\n(系统提醒：请在回复最开头先用 [COT]...[/COT] 写简短纯文本内心思考，不要用 Markdown 符号，再换行写微信回复正文)';
+        }
+        return { history: out, hasUserSticker, recentPlainText: plainTexts.join('\n') };
+    }
+
+    function stripImagesFromHistory(history) { return (history || []).map(h => ({ role: h.role, content: h.content })); }
+    function cleanCotText(str) {
+        return String(str || '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/__([^_]+)__/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    /* ---------------- LLM / 生图 / TTS 请求 ---------------- */
+    function resolveBundleSlot(bundleId) {
+        if (!bundleId) return null;
+        let bundles = loadJSON(API_BUNDLES_KEY, []);
+        if (!Array.isArray(bundles) || !bundles.length) {
+            const rawCfg = loadJSON(API_CONFIG_KEY, null);
+            bundles = (rawCfg && (rawCfg.bundles || rawCfg.presets)) || [];
+        }
+        const found = Array.isArray(bundles) ? bundles.find(b => b && b.id === bundleId) : null;
+        if (!found) return null;
+        const rawSlot = (found.modules && found.modules.llm && found.modules.llm.primary) || found.primary || found.llm || found;
+        const slot = extractPrimarySlot(rawSlot);
+        return (slot && slot.url && slot.key && slot.model) ? slot : null;
+    }
+
+    function getEffectiveLlmSlot(bundleId) {
+        try {
+            if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return null;
+            const cfg = window.PhoneAPI.getConfig('llm');
+            const customPrimary = bundleId ? resolveBundleSlot(bundleId) : null;
+            const slot = customPrimary || extractPrimarySlot(cfg);
+            if (slot && slot.url && slot.key && slot.model) return slot;
+        } catch (e) {}
+        return null;
+    }
+
+    function hasLlmConfig(bundleId) {
+        return !!getEffectiveLlmSlot(bundleId);
+    }
+
+    function normalizeBaseUrl(raw, type) {
+        let u = String(raw || '').trim().replace(/\/+$/, '');
+        if (!u) return '';
+        if ((type === 'openai' || type === 'custom') && !/\/v\d+$/i.test(u) && u.indexOf('/v1/') === -1) u += '/v1';
+        return u;
+    }
+
+    function createHttpError(r) {
+        return r.text().then(txt => {
+            const e = new Error(`HTTP ${r.status}${txt ? ' - ' + String(txt).replace(/\s+/g, ' ').trim().slice(0, 180) : ''}`);
+            e.status = r.status;
+            return e;
+        }).catch(() => {
+            const e = new Error(`HTTP ${r.status}`);
+            e.status = r.status;
+            return e;
+        });
+    }
+
+    function createScopedSignal(externalSignal, timeoutMs) {
+        if (typeof AbortController === 'undefined') return { signal: externalSignal, isTimedOut: () => false, cleanup: () => {} };
+        const ctrl = new AbortController();
+        let timedOut = false;
+        let timer = null;
+        const onExtAbort = () => { try { ctrl.abort(); } catch (e) {} };
+        if (externalSignal) {
+            if (externalSignal.aborted) onExtAbort();
+            else externalSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+        if (timeoutMs > 0) {
+            timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+        }
+        return {
+            signal: ctrl.signal,
+            isTimedOut: () => timedOut,
+            cleanup: () => {
+                if (timer) clearTimeout(timer);
+                if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
+            }
+        };
+    }
+
+    async function callSingleSlot(slot, temperature, systemPrompt, history, opts) {
+        opts = opts || {};
+        const base = normalizeBaseUrl(slot.url, slot.type);
+        if (!base || !slot.key) throw new Error('尚未在「API配置」填写语言模型地址或 Key');
+        if (!slot.model) throw new Error('尚未在「API配置」填写语言模型名称');
+
+        const signal = opts.signal;
+        if (slot.type === 'google' && !/\/openai$/i.test(base)) {
+            const gRoot = /\/v\d+(?:beta)?$/i.test(base) ? base : `${base}/v1beta`;
+            const url = `${gRoot}/models/${encodeURIComponent(slot.model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
+            const contents = history.map(h => {
+                const parts = [{ text: h.content }];
+                (h.images || []).forEach(img => parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } }));
+                return { role: h.role === 'assistant' ? 'model' : 'user', parts };
+            });
+            const genCfg = { temperature };
+            if (Number(opts.maxTokens) > 0) genCfg.maxOutputTokens = Number(opts.maxTokens);
+            if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) genCfg.topP = Number(opts.topP);
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig: genCfg }), signal });
+            if (!res.ok) throw await createHttpError(res);
+            const data = await res.json();
+            const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+            let text = '', cot = '';
+            parts.forEach(p => {
+                if (p.thought === true) cot += (p.text || '');
+                else if (typeof p.thought === 'string') cot += p.thought;
+                else text += (p.text || '');
+            });
+            return { text: text.trim(), cot: cot.trim() };
+        }
+
+        if (slot.type === 'anthropic') {
+            const formattedMessages = history.map(h => {
+                if (Array.isArray(h.images) && h.images.length) {
+                    const blocks = [{ type: 'text', text: h.content }];
+                    h.images.forEach(img => blocks.push({ type: 'image', source: { type: 'base64', media_type: img.mimeType, data: img.base64 } }));
+                    return { role: h.role, content: blocks };
+                }
+                return { role: h.role, content: h.content };
+            });
+            const body = { model: slot.model, max_tokens: Number(opts.maxTokens) > 0 ? Number(opts.maxTokens) : 1536, temperature, system: systemPrompt, messages: formattedMessages };
+            if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) body.top_p = Number(opts.topP);
+            const aRoot = /\/v\d+$/i.test(base) ? base : `${base}/v1`;
+            const res = await fetch(`${aRoot}/messages`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-api-key': slot.key, 'anthropic-version': '2023-06-01' },
+                body: JSON.stringify(body),
+                signal
+            });
+            if (!res.ok) throw await createHttpError(res);
+            const data = await res.json();
+            let text = '', cot = '';
+            (Array.isArray(data.content) ? data.content : []).forEach(b => {
+                if (b.type === 'thinking' || b.type === 'reasoning') cot += (b.thinking || b.reasoning || b.text || '');
+                else if (b.type === 'text') text += (b.text || '');
+            });
+            return { text: text.trim(), cot: cot.trim() };
+        }
+
+        const formattedMessages = history.map(h => {
+            if (Array.isArray(h.images) && h.images.length) {
+                const blocks = [{ type: 'text', text: h.content }];
+                h.images.forEach(img => blocks.push({ type: 'image_url', image_url: { url: img.dataUrl } }));
+                return { role: h.role, content: blocks };
+            }
+            return { role: h.role, content: h.content };
+        });
+        const body = { model: slot.model, messages: [{ role: 'system', content: systemPrompt }].concat(formattedMessages), temperature, stream: false };
+        if (Number(opts.maxTokens) > 0) body.max_tokens = Number(opts.maxTokens);
+        if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) body.top_p = Number(opts.topP);
+        const res = await fetch(`${base}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${slot.key}` },
+            body: JSON.stringify(body),
+            signal
+        });
+        if (!res.ok) throw await createHttpError(res);
+        const data = await res.json();
+        const choice = (data.choices && data.choices[0]) || {}, msg = choice.message || {};
+        let text = '', cot = String(msg.reasoning_content || msg.reasoning || msg.thinking || msg.thought || choice.reasoning_content || '').trim();
+        if (Array.isArray(msg.content)) {
+            msg.content.forEach(b => {
+                if (!b) return;
+                if (b.type === 'thinking' || b.type === 'reasoning') cot += (cot ? '\n' : '') + String(b.thinking || b.reasoning || b.text || '').trim();
+                else if (b.type === 'text' || typeof b.text === 'string') text += b.text || '';
+            });
+        } else text = String(msg.content || '');
+        return { text: text.trim(), cot: cot.trim() };
+    }
+
+    async function callWithVisionFallback(slot, temperature, systemPrompt, history, opts) {
+        const hasImages = Array.isArray(history) && history.some(h => Array.isArray(h.images) && h.images.length > 0);
+        try { return await callSingleSlot(slot, temperature, systemPrompt, history, opts); }
+        catch (err) {
+            if (err && err.name === 'AbortError') throw err;
+            if (hasImages) return await callSingleSlot(slot, temperature, systemPrompt, stripImagesFromHistory(history), opts);
+            throw err;
+        }
+    }
+
+    async function requestLLM(systemPrompt, history, details, presetObj, opts) {
+        opts = opts || {};
+        const logSource = opts.source || 'Chat 对话回复';
+        if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') throw new Error('PhoneAPI 未就绪');
+        const cfg = window.PhoneAPI.getConfig('llm');
+        const customPrimary = details && details.apiBundleId ? resolveBundleSlot(details.apiBundleId) : null;
+        const primarySlot = customPrimary || extractPrimarySlot(cfg);
+        if (!primarySlot || !primarySlot.url || !primarySlot.key) {
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, raw: '未找到语言模型配置' });
+            throw new Error('尚未在「API配置」填写语言模型地址或 Key');
+        }
+        const temp = (presetObj && typeof presetObj.temperature === 'number') ? presetObj.temperature : (cfg && typeof cfg.temperature === 'number' ? cfg.temperature : 0.8);
+        const timeoutMs = Number(opts.timeoutMs) > 0
+            ? Number(opts.timeoutMs)
+            : (Number(cfg && cfg.timeout) > 0 ? Math.max(5000, Math.min(120000, Number(cfg.timeout) * 1000)) : 45000);
+        const slotOpts = { maxTokens: opts.maxTokens || (cfg && cfg.maxTokens), topP: opts.topP || (cfg && cfg.topP) };
+
+        const runAttempt = async (slot) => {
+            const scoped = createScopedSignal(opts.signal, timeoutMs);
+            try {
+                return await callWithVisionFallback(slot, temp, systemPrompt, history, Object.assign({}, slotOpts, { signal: scoped.signal }));
+            } catch (err) {
+                if (scoped.isTimedOut()) {
+                    const te = new Error('请求超时');
+                    te.timedOut = true;
+                    throw te;
+                }
+                throw err;
+            } finally {
+                scoped.cleanup();
+            }
+        };
+
+        try {
+            const out = await runAttempt(primarySlot);
+            if (opts.logSuccess) {
+                window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: true, endpoint: primarySlot.url, raw: `模型 ${primarySlot.model} 回复成功` });
+            }
+            return { out, model: primarySlot.model, retried: false, usedCustomBundle: !!customPrimary };
+        } catch (err) {
+            if (err && err.name === 'AbortError' && !err.timedOut) throw err;
+            const backupSlot = extractBackupSlot(cfg);
+            if (isAutoRetry(cfg)) {
+                const retrySlot = backupSlot || primarySlot;
+                try {
+                    const out2 = await runAttempt(retrySlot);
+                    if (opts.logSuccess) {
+                        window.PhoneAPI.addLog({ module: 'LLM', source: backupSlot ? `${logSource}（副 API 重试）` : `${logSource}（自动重试）`, ok: true, endpoint: retrySlot.url, raw: `模型 ${retrySlot.model} 回复成功` });
+                    }
+                    return { out: out2, model: retrySlot.model, retried: true, usedBackup: !!backupSlot, usedCustomBundle: !!customPrimary };
+                } catch (err2) {
+                    if (err2 && err2.name === 'AbortError' && !err2.timedOut) throw err2;
+                    window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, endpoint: retrySlot.url, status: err2.status, raw: err2.message || String(err2) });
+                    throw err2;
+                }
+            }
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, endpoint: primarySlot.url, status: err.status, raw: err.message || String(err) });
+            throw err;
+        }
+    }
+
+    /* ---------------- 聊天角色生图（压缩存入 PhoneDB） ---------------- */
+    function compressDataUrl(rawUrl, maxEdge) {
+        return new Promise(resolve => {
+            if (!rawUrl || !rawUrl.startsWith('data:')) return resolve(rawUrl || '');
+            const img = new Image();
+            img.onerror = () => resolve(rawUrl);
+            img.onload = () => {
+                const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, lim = maxEdge || 960;
+                if (!w || !h) return resolve(rawUrl);
+                const r = Math.min(lim / w, lim / h, 1), cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+                const c = document.createElement('canvas');
+                c.width = cw; c.height = ch;
+                c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+                try { resolve(c.toDataURL('image/jpeg', 0.84)); } catch (e) { resolve(rawUrl); }
+            };
+            img.src = rawUrl;
+        });
+    }
+
+    function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result || '');
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function callImageSlot(slot, fullPrompt) {
+        const base = normalizeBaseUrl(slot.url, slot.type);
+        if (!base || !slot.key) throw new Error('生图模型未填写地址或 Key');
+        const size = slot.size || '1024x1024';
+
+        if (slot.type === 'google') {
+            const model = slot.model || 'imagen-3.0-generate-002';
+            const isImagen = /imagen/i.test(model);
+            const gRoot = /\/v\d+(?:beta)?$/i.test(base) ? base : `${base}/v1beta`;
+            const url = isImagen
+                ? `${gRoot}/models/${encodeURIComponent(model)}:predict?key=${encodeURIComponent(slot.key)}`
+                : `${gRoot}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
+            const body = isImagen
+                ? { instances: [{ prompt: fullPrompt }], parameters: { sampleCount: 1 } }
+                : { contents: [{ role: 'user', parts: [{ text: fullPrompt }] }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } };
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!res.ok) throw await createHttpError(res);
+            const data = await res.json();
+            if (isImagen) {
+                const b64 = data && data.predictions && data.predictions[0] && data.predictions[0].bytesBase64Encoded;
+                if (!b64) throw new Error('Google Imagen 未返回图片数据');
+                return await compressDataUrl('data:image/png;base64,' + b64, 960);
+            }
+            const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+            const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+            if (!imgPart) throw new Error('Google 生图模型未返回图片');
+            return await compressDataUrl(`data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`, 960);
+        }
+
+        if (slot.type === 'flux') {
+            const url = slot.url.trim();
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${slot.key}` },
+                body: JSON.stringify({ prompt: fullPrompt, image_size: size === '1024x1536' ? 'portrait_4_3' : (size === '1536x1024' ? 'landscape_4_3' : 'square_hd') })
+            });
+            if (!res.ok) throw await createHttpError(res);
+            const data = await res.json();
+            const imgUrl = (data.images && data.images[0] && data.images[0].url) || (data.data && data.data[0] && data.data[0].url) || '';
+            const b64 = (data.data && data.data[0] && data.data[0].b64_json) || '';
+            if (b64) return await compressDataUrl('data:image/png;base64,' + b64, 960);
+            if (!imgUrl) throw new Error('Flux 接口未返回图片地址');
+            try { return await compressDataUrl(await blobToDataUrl(await (await fetch(imgUrl)).blob()), 960); }
+            catch (e) { return imgUrl; }
+        }
+
+        const res = await fetch(`${base}/images/generations`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${slot.key}` },
+            body: JSON.stringify({ model: slot.model || 'gpt-image-1', prompt: fullPrompt, size, n: 1 })
+        });
+        if (!res.ok) throw await createHttpError(res);
+        const data = await res.json();
+        const item = (data.data && data.data[0]) || {};
+        if (item.b64_json) return await compressDataUrl('data:image/png;base64,' + item.b64_json, 960);
+        if (item.url) {
+            try { return await compressDataUrl(await blobToDataUrl(await (await fetch(item.url)).blob()), 960); }
+            catch (e) { return item.url; }
+        }
+        throw new Error('生图接口未返回有效图片');
+    }
+
+    async function generateChatImage(rawPrompt, imageLoreText) {
+        if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return '';
+        const cfg = window.PhoneAPI.getConfig('image');
+        const primarySlot = extractPrimarySlot(cfg);
+        if (!primarySlot || !primarySlot.url || !primarySlot.key) return '';
+        const fullPrompt = [imageLoreText, rawPrompt].filter(Boolean).join('\n').trim();
+        try {
+            const out = await callImageSlot(primarySlot, fullPrompt);
+            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: true, endpoint: primarySlot.url, raw: `生图成功（${primarySlot.model || primarySlot.type}）` });
+            return out;
+        } catch (err) {
+            const backupSlot = extractBackupSlot(cfg);
+            if (isAutoRetry(cfg)) {
+                const retrySlot = backupSlot || primarySlot;
+                try {
+                    const out2 = await callImageSlot(retrySlot, fullPrompt);
+                    window.PhoneAPI.addLog({ module: 'IMAGE', source: backupSlot ? 'Chat 角色生图（副 API 重试）' : 'Chat 角色生图（重试）', ok: true, endpoint: retrySlot.url, raw: '生图重试成功' });
+                    return out2;
+                } catch (err2) {
+                    window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, endpoint: retrySlot.url, status: err2.status, raw: err2.message || String(err2) });
+                    showAiToast('生图失败：' + (err2.message || '请查看 API 日志'));
+                    return '';
+                }
+            }
+            window.PhoneAPI.addLog({ module: 'IMAGE', source: 'Chat 角色生图', ok: false, endpoint: primarySlot.url, status: err.status, raw: err.message || String(err) });
+            showAiToast('生图失败：' + (err.message || '请查看 API 日志'));
+            return '';
+        }
+    }
+
+    /* ---------------- TTS 语音合成（兼容单聊配置与全局 API 语音槽位） ---------------- */
+    function hexToBytes(hex) {
+        const clean = String(hex || '').trim(), bytes = new Uint8Array(clean.length / 2);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+        return bytes;
+    }
+
+    function resolveVoiceDetails(details, opts) {
+        if (details && details.voiceEnabled && details.voiceApiUrl && details.voiceApiKey) return details;
+        if (opts && opts.useGlobalVoice) {
+            try {
+                const vCfg = window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function' ? window.PhoneAPI.getConfig('voice') : null;
+                const p = extractPrimarySlot(vCfg);
+                if (p && p.url && p.key) {
+                    return {
+                        voiceEnabled: true,
+                        voiceProvider: p.type || 'openai',
+                        voiceApiUrl: p.url,
+                        voiceApiKey: p.key,
+                        voiceModel: p.model || 'tts-1',
+                        voiceVoiceId: p.voiceId || '',
+                        voiceGroupId: p.groupId || '',
+                        voiceSpeed: p.speed || '1.0'
+                    };
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+
+    async function synthesizeTTS(text, details, opts) {
+        opts = opts || {};
+        const v = resolveVoiceDetails(details, opts);
+        if (!v) return '';
+        const provider = v.voiceProvider || 'minimax';
+        const speed = Math.min(2.0, Math.max(0.5, parseFloat(v.voiceSpeed || '1.0') || 1.0));
+        const cleanText = String(text || '').trim();
+        if (!cleanText) return '';
+        const logSrc = opts.source || '语音合成';
+        const logVoice = (ok, ep, raw, status) => {
+            try { if (window.PhoneAPI && typeof window.PhoneAPI.addLog === 'function') window.PhoneAPI.addLog({ module: 'VOICE', source: logSrc, ok, endpoint: ep, status, raw }); } catch (e) {}
+        };
+        let ep = String(v.voiceApiUrl || '').trim().replace(/\/+$/, '');
+        try {
+            if (provider === 'minimax') {
+                if (!/\/(?:t2a_v2|text_to_speech)/i.test(ep)) ep += '/t2a_v2';
+                const url = v.voiceGroupId ? `${ep}${ep.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(v.voiceGroupId)}` : ep;
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` },
+                    body: JSON.stringify({ model: v.voiceModel || 'speech-02-hd', text: cleanText, voice_setting: { voice_id: v.voiceVoiceId || 'male-qn-qingse', speed, vol: 1, pitch: 0 }, audio_setting: { format: 'mp3', sample_rate: 32000 } })
+                });
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, url, e.message, res.status); return ''; }
+                const hex = (await res.json())?.data?.audio;
+                if (!hex) { logVoice(false, url, 'MiniMax 未返回音频数据'); return ''; }
+                logVoice(true, url, `语音合成成功（${v.voiceModel || 'speech-02-hd'}）`);
+                return await blobToDataUrl(new Blob([hexToBytes(hex)], { type: 'audio/mpeg' }));
+            }
+            if (provider === 'elevenlabs') {
+                const vid = encodeURIComponent(v.voiceVoiceId || '21m00Tcm4TlvDq8ikWAM');
+                const url = ep.includes('{voice_id}') ? ep.replace('{voice_id}', vid) : (/\/text-to-speech\//i.test(ep) ? ep : `${ep}/text-to-speech/${vid}`);
+                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': v.voiceApiKey }, body: JSON.stringify({ text: cleanText, model_id: v.voiceModel || 'eleven_multilingual_v2' }) });
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, url, e.message, res.status); return ''; }
+                logVoice(true, url, `语音合成成功（${v.voiceModel || 'eleven_multilingual_v2'}）`);
+                return await blobToDataUrl(await res.blob());
+            }
+            if (provider === 'fish') {
+                if (!/\/tts$/i.test(ep)) ep += '/tts';
+                const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ text: cleanText, reference_id: v.voiceVoiceId || undefined, format: 'mp3' }) });
+                if (!res.ok) { const e = await createHttpError(res); logVoice(false, ep, e.message, res.status); return ''; }
+                logVoice(true, ep, '语音合成成功（Fish Audio）');
+                return await blobToDataUrl(await res.blob());
+            }
+            if (!/\/audio\/speech$/i.test(ep)) ep += /\/v\d+$/i.test(ep) ? '/audio/speech' : '/v1/audio/speech';
+            const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ model: v.voiceModel || 'tts-1', input: cleanText, voice: v.voiceVoiceId || 'alloy', speed }) });
+            if (!res.ok) { const e = await createHttpError(res); logVoice(false, ep, e.message, res.status); return ''; }
+            logVoice(true, ep, `语音合成成功（${v.voiceModel || 'tts-1'}）`);
+            return await blobToDataUrl(await res.blob());
+        } catch (e) {
+            logVoice(false, ep, (e && e.message) || String(e), e && e.status);
+            return '';
+        }
+    }
+
+    /* ---------------- 回复解析 ---------------- */
+    function matchStickerByName(rawName, mountedStickers) {
+        const target = String(rawName || '').trim().toLowerCase();
+        if (!target || !Array.isArray(mountedStickers) || !mountedStickers.length) return null;
+        return mountedStickers.find(s => s.name.toLowerCase() === target) ||
+            mountedStickers.find(s => s.name.toLowerCase().includes(target) || target.includes(s.name.toLowerCase())) || null;
+    }
+
+    function resolveMemberByName(rawName, members) {
+        const target = String(rawName || '').trim().toLowerCase();
+        if (!Array.isArray(members) || !members.length) return '';
+        const hit = members.find(m => (m.name && m.name.toLowerCase() === target) || (m.nickname && m.nickname.toLowerCase() === target)) ||
+            members.find(m => (m.name && target.includes(m.name.toLowerCase())) || (m.name && m.name.toLowerCase().includes(target)));
+        return hit ? hit.id : members[0].id;
+    }
+
+    function parseReplyPayload(rawText, initialCot, charId, mountedStickers, isGroup, members) {
+        let text = String(rawText || '').trim(), tagCot = '', retypeCount = 0, giveUp = false, takeover = false, takeoverLines = [], stealSticker = false;
+
+        text = text.replace(/[\[【]COT[\]】]([\s\S]*?)[\[【]\s*[\/／]\s*COT[\]】]/gi, (_, inner) => {
+            const c = String(inner || '').trim(); if (c) tagCot = tagCot ? (tagCot + '\n' + c) : c; return '';
+        }).replace(/<(think|thinking|thought|cot)>([\s\S]*?)<\/\1>/gi, (_, _t, inner) => {
+            const c = String(inner || '').trim(); if (c) tagCot = tagCot ? (tagCot + '\n' + c) : c; return '';
+        }).trim();
+
+        const orphanEnd = text.match(/^([\s\S]*?)(?:[\[【]\s*[\/／]\s*COT[\]】]|<\/(?:think|thinking|thought|cot)>)\s*/i);
+        if (orphanEnd) {
+            const c = String(orphanEnd[1] || '').replace(/^[\[【]COT[\]】]/i, '').trim();
+            if (c) tagCot = tagCot ? (tagCot + '\n' + c) : c;
+            text = text.slice(orphanEnd[0].length).trim();
+        }
+        if (/^[\[【]COT[\]】]/i.test(text)) {
+            const nl = text.indexOf('\n');
+            if (nl !== -1) {
+                const head = text.slice(0, nl).replace(/^[\[【]COT[\]】]/i, '').trim();
+                if (head) tagCot = tagCot ? (tagCot + '\n' + head) : head;
+                text = text.slice(nl + 1).trim();
+            } else text = text.replace(/^[\[【]COT[\]】]/i, '').trim();
+        }
+
+        const cot = cleanCotText(tagCot || String(initialCot || '').trim());
+        text = text.replace(/\[RETYPE(?::(\d+))?\]/gi, (_, n) => { retypeCount = Math.min(3, retypeCount + (n ? Math.min(3, Math.max(1, parseInt(n, 10) || 1)) : 1)); return ''; });
+        if (/\[GIVEUP\]/i.test(text)) { giveUp = true; text = text.replace(/\[GIVEUP\]/gi, ''); }
+        if (/\[STEAL_STICKER\]/i.test(text)) { stealSticker = true; text = text.replace(/\[STEAL_STICKER\]/gi, ''); }
+        text = text.replace(/\[TAKEOVER(?::([^\]]*))?\]/gi, (_, body) => { takeover = true; if (body) takeoverLines = String(body).split('|').map(s => s.trim()).filter(Boolean); return ''; });
+        text = text.replace(/\[REMARK:([^\]]+)\]/gi, (_, val) => { if (!isGroup && charId && val) setCharRemark(charId, val.trim()); return ''; });
+        text = text.replace(/\[PASSCODE:([^\]]+)\]/gi, (_, val) => {
+            const pwd = String(val || '').trim();
+            if (!isGroup && charId && pwd && isCharPasscodeChangeAllowed() && window.PhoneChatMe && typeof window.PhoneChatMe.setCharPasscode === 'function') {
+                window.PhoneChatMe.setCharPasscode(charId, pwd, true);
+            }
+            return '';
+        });
+
+        const parts = text.split('|||').map(s => s.trim()).filter(Boolean);
+        const rawSegments = (parts.length ? parts : [text.trim()]).filter(Boolean);
+        const bubbles = [];
+
+        rawSegments.forEach(seg => {
+            let speakerCharId = charId;
+            if (isGroup) {
+                const spMatch = seg.match(/^\[SPEAKER:([^\]]+)\]\s*/i);
+                if (spMatch) { speakerCharId = resolveMemberByName(spMatch[1], members); seg = seg.slice(spMatch[0].length).trim(); }
+                else speakerCharId = members[0] ? members[0].id : charId;
+            }
+            const voiceMatch = seg.match(/^\[VOICE:([\s\S]+?)\]$/i);
+            if (voiceMatch) {
+                const vText = String(voiceMatch[1] || '').trim();
+                if (vText) bubbles.push({ type: 'voice', charId: speakerCharId, text: vText, duration: Math.max(2, Math.min(60, Math.round(vText.length / 4))) });
+                return;
+            }
+            const imgMatch = seg.match(/^\[IMAGE:([\s\S]+?)\]$/i);
+            if (imgMatch) {
+                const pText = String(imgMatch[1] || '').trim();
+                if (pText) bubbles.push({ type: 'image', charId: speakerCharId, prompt: pText, text: pText });
+                return;
+            }
+
+            const stickerRegex = /\[STICKER:([^\]]+)\]/gi;
+            let lastIdx = 0, match, hasTag = false;
+            const pushText = (rawSeg) => {
+                let tr = '';
+                const clean = rawSeg.replace(/\[TRANS:([^\]]+)\]/gi, (_, t) => { tr = String(t || '').trim(); return ''; }).trim();
+                if (clean) bubbles.push({ type: 'text', charId: speakerCharId, text: clean, translation: tr });
+            };
+            while ((match = stickerRegex.exec(seg)) !== null) {
+                hasTag = true;
+                const before = seg.slice(lastIdx, match.index).trim();
+                if (before) pushText(before);
+                const st = matchStickerByName(match[1], mountedStickers);
+                if (st) bubbles.push({ type: 'sticker', charId: speakerCharId, sticker: st, text: `[表情:${st.name}]` });
+                lastIdx = match.index + match[0].length;
+            }
+            const tail = hasTag ? seg.slice(lastIdx).trim() : seg;
+            if (tail) pushText(tail);
+        });
+
+        return { cot, bubbles, retypeCount, giveUp, takeover, takeoverLines, stealSticker };
+    }
+
+    /* ---------------- 气泡上屏与记忆自动归档 ---------------- */
+    async function appendCharBubble(threadId, fallbackCharId, bubble, cotText, details, imageLoreText) {
+        const msgs = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+        const nowTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        const msgId = 'm-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+        const msgObj = { id: msgId, sender: 'char', charId: bubble.charId || fallbackCharId, text: bubble.text, time: nowTime, ts: Date.now() };
+
+        if (bubble.type === 'sticker' && bubble.sticker) {
+            msgObj.type = 'sticker';
+            msgObj.stickerId = bubble.sticker.id || '';
+            msgObj.stickerName = bubble.sticker.name || '表情包';
+            msgObj.stickerDbKey = bubble.sticker.dbKey || '';
+            msgObj.text = `[表情:${msgObj.stickerName}]`;
+        } else if (bubble.type === 'image') {
+            const imgUrl = await generateChatImage(bubble.prompt || bubble.text, imageLoreText);
+            if (imgUrl) {
+                msgObj.type = 'image';
+                msgObj.text = bubble.text || '图片';
+                if (window.PhoneDB && typeof window.PhoneDB.set === 'function') {
+                    const dbKey = 'chat_img_' + msgId;
+                    await window.PhoneDB.set(dbKey, imgUrl);
+                    msgObj.dbKey = dbKey;
+                } else {
+                    msgObj.imageDataUrl = imgUrl;
+                }
+            } else {
+                msgObj.text = `[图片] ${bubble.text}`;
+            }
+        } else if (bubble.type === 'voice') {
+            msgObj.type = 'voice';
+            msgObj.transcript = bubble.text;
+            msgObj.duration = bubble.duration || 3;
+            const audioDataUrl = await synthesizeTTS(bubble.text, details);
+            if (audioDataUrl && window.PhoneDB && typeof window.PhoneDB.set === 'function') {
+                const dbKey = 'chat_voice_' + msgId;
+                await window.PhoneDB.set(dbKey, audioDataUrl);
+                msgObj.audioDbKey = dbKey;
+            }
+        } else {
+            if (bubble.translation) msgObj.translation = bubble.translation;
+            else if (details && details.translateMode === 'api' && window.PhoneAPI && typeof window.PhoneAPI.translate === 'function') {
+                if (/[a-zA-Z]{4,}|[\u3040-\u30ff\uac00-\ud7af]/.test(bubble.text)) {
+                    try { const tr = await window.PhoneAPI.translate(bubble.text, details.translateLang || '简体中文'); if (tr) msgObj.translation = tr; } catch (e) {}
+                }
+            }
+        }
+
+        if (cotText) msgObj.cot = cotText;
+        msgs.push(msgObj);
+        saveJSON(STORAGE_MSGS_PREFIX + threadId, msgs);
+
+        const threads = loadJSON(STORAGE_THREADS_KEY, []);
+        const idx = threads.findIndex(t => t.id === threadId);
+        if (idx !== -1) {
+            threads[idx].lastMsg = msgObj.type === 'voice' ? `[语音] ${msgObj.transcript}` : (msgObj.type === 'image' ? '[图片]' : msgObj.text);
+            threads[idx].lastTime = nowTime;
+            saveJSON(STORAGE_THREADS_KEY, threads);
+        }
+        if (window.PhoneChat && window.PhoneChat.getCurrentThreadId && window.PhoneChat.getCurrentThreadId() === threadId && typeof window.PhoneChat.refreshMessages === 'function') {
+            window.PhoneChat.refreshMessages();
+        }
+    }
+
+    async function maybeAutoCaptureMemory(threadId, charId, charObj, details, isGroup) {
+        if (isGroup || !window.PhoneMemory || typeof window.PhoneMemory.autoCapture !== 'function') return;
+        const memCfg = typeof window.PhoneMemory.getConfig === 'function' ? window.PhoneMemory.getConfig() : {};
+        if (!((details && details.memoryAutoSummary) || memCfg.autoEnabled)) return;
+        const every = Number((details && details.memoryAutoSummary && details.memoryAutoEvery) || memCfg.autoEvery || 20);
+        const msgs = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+        const lastIdx = Number(localStorage.getItem(STORAGE_MEM_SUM_IDX_PREFIX + threadId) || '0') || 0;
+        if (msgs.length - lastIdx < every) return;
+        const slice = msgs.slice(lastIdx).map(m => ({ role: m.sender === 'me' ? 'user' : 'assistant', content: formatMessageForAI(m, false) })).filter(m => m.content);
+        if (!slice.length) return;
+        try {
+            localStorage.setItem(STORAGE_MEM_SUM_IDX_PREFIX + threadId, String(msgs.length));
+            await window.PhoneMemory.autoCapture({
+                charId,
+                charName: (charObj && (charObj.name || charObj.nickname)) || '对方',
+                messages: slice,
+                callLLM: async (prompt) => (await requestLLM('你是精准提炼对话长期记忆的助手。', [{ role: 'user', content: prompt }], details, null)).out.text
+            });
+        } catch (e) {}
+    }
+
+    function waitMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+    function randRange(min, max) { return Math.round(min + Math.random() * (max - min)); }
+
+    /* ---------------- 主流程与重roll ---------------- */
+    async function runReplyForThread(threadId) {
+        if (!threadId || runningThreads.has(threadId)) return;
+        if (window.PhoneChatMe && typeof window.PhoneChatMe.getActiveAccount === 'function') {
+            const acc = window.PhoneChatMe.getActiveAccount();
+            if (acc && acc.type === 'char') return;
+        }
+        const threads = loadJSON(STORAGE_THREADS_KEY, []);
+        const t = threads.find(item => item.id === threadId);
+        const isGroup = !!(t && t.type === 'group');
+        let charId = '', members = [];
+        if (isGroup) {
+            members = (Array.isArray(t.memberIds) ? t.memberIds : []).map(id => getArchiveChar(id)).filter(Boolean);
+            if (!members.length) { showAiToast('群聊暂无角色成员'); return; }
+            charId = members[0].id;
+        } else if (t) charId = t.charId || '';
+        else if (threadId.indexOf('dm-') === 0) charId = threadId.slice(3);
+        if (!charId) { showAiToast('未识别到聊天对象'); return; }
+
+        const runToken = Date.now() + '_' + Math.random();
+        activeRuns[threadId] = runToken;
+        runningThreads.add(threadId);
+        setRoomTyping(threadId, true);
+
+        try {
+            const details = getThreadDetails(threadId);
+            const charObj = isGroup ? null : getArchiveChar(charId);
+            const userCtx = getUserContext();
+            const mountedStickers = isGroup ? [] : getMountedStickers(charId, details);
+            const canGenerateImage = hasImageApiConfigured();
+
+            const overrideLoreIds = (window.PhoneChatDetails && typeof window.PhoneChatDetails.getEffectiveLorebookIds === 'function')
+                ? window.PhoneChatDetails.getEffectiveLorebookIds(threadId) : null;
+            const voiceLoreIds = (window.PhoneChatDetails && typeof window.PhoneChatDetails.getEffectiveVoiceLorebookIds === 'function')
+                ? window.PhoneChatDetails.getEffectiveVoiceLorebookIds(threadId) : [];
+
+            const rawMsgs = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+            const probeText = (Array.isArray(rawMsgs) ? rawMsgs.slice(-6) : []).map(m => formatMessageForAI(m, isGroup)).join('\n');
+
+            // 1) 通用世界书
+            const loreRes = matchLoreEntries(probeText, charId, overrideLoreIds, 'general');
+            // 2) 语音世界书（优先单聊指定 + 开启语音时自动叠加「语音」分类）
+            const voiceLoreTexts = [];
+            if (voiceLoreIds.length) voiceLoreTexts.push(flattenLoreText(matchLoreEntries(probeText, charId, voiceLoreIds, 'voice')));
+            if (details && details.voiceEnabled) voiceLoreTexts.push(flattenLoreText(matchLoreEntries(probeText, charId, null, 'voice')));
+            const voiceLoreText = Array.from(new Set(voiceLoreTexts.filter(Boolean))).join('\n');
+            // 3) 生图世界书（配置生图模型时自动匹配「生图」分类）
+            const imageLoreText = canGenerateImage ? flattenLoreText(matchLoreEntries(probeText, charId, null, 'image')) : '';
+
+            const [histPack, memoriesText, realEnvText] = await Promise.all([
+                buildHistoryMessages(threadId, details, isGroup, loreRes.depth),
+                isGroup ? Promise.resolve('') : getRelevantMemoriesText(probeText, charId),
+                getRealEnvText(threadId, details)
+            ]);
+            if (activeRuns[threadId] !== runToken) return;
+
+            const presetObj = getEffectivePresetObj(threadId);
+            const coreBlock = buildCoreRules({
+                isGroup, members, charId, charObj, userCtx, details, mountedStickers,
+                hasUserSticker: histPack.hasUserSticker, memoriesText, realEnvText,
+                voiceLoreText, imageLoreText, canGenerateImage
+            });
+            const systemPrompt = assembleSystemPromptWithPreset(presetObj, coreBlock, loreRes);
+
+            const req = await requestLLM(systemPrompt, histPack.history, details, presetObj);
+            if (activeRuns[threadId] !== runToken) return;
+
+            const parsed = parseReplyPayload(req.out.text, req.out.cot, charId, mountedStickers, isGroup, members);
+            try { localStorage.removeItem(STORAGE_TAKEOVER_CTX_PREFIX + threadId); } catch (e) {}
+
+            if (window.PhoneAPI && typeof window.PhoneAPI.addLog === 'function') {
+                const cotTag = details.cotShow ? (parsed.cot ? ' · 已提取思维链' : ' · 模型未返回思维链') : ' · 思维链开关未开';
+                window.PhoneAPI.addLog({
+                    module: 'LLM',
+                    source: req.retried ? (req.usedBackup ? 'Chat 对话（副 API 重试）' : 'Chat 对话（自动重试）') : (req.usedCustomBundle ? 'Chat 对话（独立 API）' : 'Chat 对话回复'),
+                    ok: true,
+                    raw: `模型 ${req.model} 回复成功${cotTag}`
+                });
+            }
+
+            if (!isGroup && parsed.stealSticker && details.stickerAllowSteal) {
+                const stolen = stealLatestUserSticker(threadId, charId);
+                if (stolen && stolen.isNew) showAiToast(`对方偷走了你的表情包「${stolen.name}」`);
+            }
+
+            for (let r = 0; r < parsed.retypeCount; r++) {
+                if (activeRuns[threadId] !== runToken) return;
+                setRoomTyping(threadId, false);
+                await waitMs(randRange(1100, 2300));
+                if (activeRuns[threadId] !== runToken) return;
+                setRoomTyping(threadId, true);
+                await waitMs(randRange(950, 1950));
+            }
+            if (parsed.giveUp && !parsed.bubbles.length && !parsed.takeover) { setRoomTyping(threadId, false); return; }
+
+            for (let i = 0; i < parsed.bubbles.length; i++) {
+                if (activeRuns[threadId] !== runToken) break;
+                if (i > 0) {
+                    await waitMs(Math.min(1300, randRange(420, 680) + (parsed.bubbles[i].text || '').length * 22));
+                    if (activeRuns[threadId] !== runToken) break;
+                }
+                await appendCharBubble(threadId, charId, parsed.bubbles[i], (!isGroup && i === 0) ? parsed.cot : '', details, imageLoreText);
+            }
+
+            maybeAutoCaptureMemory(threadId, charId, charObj, details, isGroup);
+
+            if (!isGroup && parsed.takeover && window.PhoneChatTakeover && typeof window.PhoneChatTakeover.trigger === 'function') {
+                setRoomTyping(threadId, false);
+                await waitMs(280);
+                window.PhoneChatTakeover.trigger({ charId, threadId, initialLines: parsed.takeoverLines });
+            }
+        } catch (err) {
+            showAiToast(formatApiError(err, !!(err && err.timedOut)));
+        } finally {
+            runningThreads.delete(threadId);
+            if (activeRuns[threadId] === runToken) setRoomTyping(threadId, false);
+        }
+    }
+
+    async function rerollThread(threadId) {
+        if (!threadId || runningThreads.has(threadId)) return;
+        const msgs = loadJSON(STORAGE_MSGS_PREFIX + threadId, []);
+        if (!Array.isArray(msgs) || !msgs.length) return;
+        let removed = false;
+        while (msgs.length && msgs[msgs.length - 1].sender === 'char') { msgs.pop(); removed = true; }
+        if (!removed) return;
+        saveJSON(STORAGE_MSGS_PREFIX + threadId, msgs);
+        const threads = loadJSON(STORAGE_THREADS_KEY, []);
+        const idx = threads.findIndex(t => t.id === threadId);
+        if (idx !== -1) {
+            const last = msgs[msgs.length - 1];
+            threads[idx].lastMsg = last ? (last.text || '') : '';
+            threads[idx].lastTime = last ? (last.time || '') : '';
+            saveJSON(STORAGE_THREADS_KEY, threads);
+        }
+        if (window.PhoneChat && typeof window.PhoneChat.refreshMessages === 'function') window.PhoneChat.refreshMessages();
+        await runReplyForThread(threadId);
+    }
+
+    window.addEventListener('phone:chat-takeover-ended', (e) => {
+        const d = (e && e.detail) || {};
+        if (d.threadId) saveJSON(STORAGE_TAKEOVER_CTX_PREFIX + d.threadId, { outcome: d.outcome || 'reclaimed', clashHistory: Array.isArray(d.clashHistory) ? d.clashHistory : [], lastModalText: d.lastModalText || '', at: Date.now() });
     });
-    return res;
-  }
-  function loadBundles() { const cur = readJSON(BUNDLE_KEY, null); if (Array.isArray(cur)) return cur; const leg = readJSON(LEGACY_BUNDLE_KEY, []); return Array.isArray(leg) ? leg : []; }
-  function loadActive() { const a = readJSON(ACTIVE_KEY, {}); return { mod: (a && a.mod) || {}, bundle: (a && a.bundle) || '' }; }
-  function loadLogs() { const arr = readJSON(LOG_KEY, []); return Array.isArray(arr) ? arr.slice(0, MAX_LOGS) : []; }
-
-  const savedActive = loadActive();
-  let state = {
-    cfg: loadCfg(), modPresets: loadModPresets(), bundles: loadBundles(), logs: loadLogs(),
-    tab: 'config', openCard: '', advOpen: false, logFilter: 'all',
-    series: { llm: '全部', image: '全部' }, activeModPreset: savedActive.mod, activeBundle: savedActive.bundle
-  };
-  let rootEl = null;
-
-  function saveCfg() { writeJSON(CFG_KEY, state.cfg); }
-  function saveModPresets() { writeJSON(MOD_PRESET_KEY, state.modPresets); }
-  function saveBundles() { writeJSON(BUNDLE_KEY, state.bundles); }
-  function saveActive() { writeJSON(ACTIVE_KEY, { mod: state.activeModPreset, bundle: state.activeBundle }); }
-  function saveLogs() { writeJSON(LOG_KEY, state.logs.slice(0, MAX_LOGS)); }
-  function getTimeoutSec() { return clampTimeout(state.cfg.llm && state.cfg.llm.timeout); }
-
-  function cleanUrl(u) {
-    let s = String(u || '').trim().replace(/\s+/g, '');
-    if (!s) return '';
-    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
-    return s.replace(/\/+$/, '');
-  }
-  function ensureV1(base, provider) {
-    if (!base) return '';
-    if ((provider === 'openai' || provider === 'custom' || !provider) && !/\/v\d+(?:beta)?(?:\/|$)/i.test(base)) return base + '/v1';
-    return base;
-  }
-  function cleanKey(k) { return String(k || '').trim().replace(/[\r\n\s]+/g, ''); }
-  function maskUrl(u) { return String(u || '').replace(/([?&](?:key|api_key|token)=)[^&]+/gi, '$1***'); }
-  function providerLabel(mod, id) { const hit = (PROVIDERS[mod] || []).find(p => p.id === id); return hit ? hit.label : (id || '未配置'); }
-  function isBuiltinUrl(mod, url) { const u = cleanUrl(url); return (PROVIDERS[mod] || []).some(p => p.url && cleanUrl(p.url) === u); }
-  function nowTime() { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':'); }
-
-  function diagnoseError(errText, status) {
-    const raw = String(errText || '未知错误').trim(), low = raw.toLowerCase();
-    if (status === 401 || /401|unauthorized|invalid.*key|incorrect api key/i.test(low)) return { raw, reason: 'API Key 无效、已过期或格式有误。', advice: '重新核对并粘贴正确的密钥，确认前后未夹杂多余空格。' };
-    if (status === 402 || /402|insufficient.*(balance|credit|quota)|payment required|余额不足/i.test(low)) return { raw, reason: '当前账号余额不足或额度已用尽。', advice: '前往服务商后台核对余额或切换至备用接口。' };
-    if (status === 403 || /403|forbidden|permission/i.test(low)) return { raw, reason: '当前密钥没有该接口或所选模型的访问权限。', advice: '检查账号权限、地区限制，或更换为已开通的模型名称。' };
-    if (status === 404 || /404|not found/i.test(low)) return { raw, reason: '接口路径不存在或所选模型名称无法匹配。', advice: '检查接口地址是否缺少或多余 /v1 后缀，并核对模型名称。' };
-    if (status === 429 || /429|rate limit|too many requests|quota/i.test(low)) return { raw, reason: '请求频率超限或当前账号额度不足。', advice: '稍后重试，或前往服务商后台检查额度与并发限制。' };
-    if ((status >= 500 && status < 600) || /\b50[0234]\b|bad gateway|service unavailable|internal server error/i.test(low)) return { raw, reason: '服务端暂时不可用或网关响应异常。', advice: '稍后重试，或开启副 API 自动重试。' };
-    if (/abort|timeout|超时/i.test(low)) return { raw, reason: `请求超过 ${getTimeoutSec()} 秒未收到响应，连接已超时。`, advice: '检查网络线路是否稳定，或在高级参数中适当调大超时时间。' };
-    if (/load failed|failed to fetch|networkerror|cors/i.test(low)) return { raw, reason: '浏览器无法访问该地址，或中转站未开启跨域（CORS）许可。', advice: '确认地址以 https:// 开头且可正常访问；若浏览器能打开仍报错，需联系服务方开启跨域支持。' };
-    return { raw, reason: '接口返回异常状态，请结合原始报错排查。', advice: '核对接口类型、地址、密钥与模型名称后重新测试。' };
-  }
-
-  function addLog(entry) {
-    const e = entry || {}, ok = !!e.ok, rawMsg = e.raw || e.rawError || e.msg || '';
-    const diag = ok ? { raw: rawMsg || '连接正常', reason: e.reason || '', advice: e.advice || '' }
-      : (e.reason ? { raw: rawMsg, reason: e.reason, advice: e.advice || '' } : diagnoseError(rawMsg, e.status));
-    state.logs = loadLogs();
-    state.logs.unshift({
-      id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      module: String(e.module || 'API').toUpperCase(), ok, source: e.source || '接口调用',
-      endpoint: e.endpoint ? maskUrl(e.endpoint) : '', raw: diag.raw, reason: diag.reason, advice: diag.advice, time: nowTime()
+    window.addEventListener('phone:chat-request-reply', (e) => { const d = (e && e.detail) || {}; if (d.threadId) runReplyForThread(d.threadId); });
+    window.addEventListener('phone:chat-reroll', (e) => {
+        const d = (e && e.detail) || {};
+        const tid = d.threadId || (window.PhoneChat && window.PhoneChat.getCurrentThreadId && window.PhoneChat.getCurrentThreadId());
+        if (tid) rerollThread(tid);
     });
-    if (state.logs.length > MAX_LOGS) state.logs = state.logs.slice(0, MAX_LOGS);
-    saveLogs();
-    renderLogs();
-  }
 
-  async function fetchWithTimeout(url, options) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), getTimeoutSec() * 1000);
-    try { return await fetch(url, Object.assign({}, options || {}, { signal: ctrl.signal })); }
-    finally { clearTimeout(timer); }
-  }
-
-  function buildModelsUrl(url, provider, key) {
-    const base = ensureV1(cleanUrl(url), provider);
-    if (!base) return '';
-    if (provider === 'google' && !/\/openai$/i.test(base)) {
-      const root = /\/v\d+(?:beta)?$/i.test(base) ? base : (base + '/v1beta');
-      return root + '/models?key=' + encodeURIComponent(key || '');
-    }
-    return base + '/models';
-  }
-
-  function buildHeaders(provider, key) {
-    const h = { 'Content-Type': 'application/json' };
-    if (!key) return h;
-    if (provider === 'anthropic') { h['x-api-key'] = key; h['anthropic-version'] = '2023-06-01'; }
-    else if (provider === 'elevenlabs') h['xi-api-key'] = key;
-    else h['Authorization'] = 'Bearer ' + key;
-    return h;
-  }
-
-  function detectSeries(id) {
-    const s = String(id || '').toLowerCase();
-    if (/claude/.test(s)) return 'Claude';
-    if (/gpt|o1|o3|o4|chatgpt/.test(s)) return 'GPT';
-    if (/gemini|imagen|veo/.test(s)) return 'Gemini';
-    if (/deepseek/.test(s)) return 'DeepSeek';
-    if (/qwen|qwq/.test(s)) return 'Qwen';
-    if (/flux|dall|midjourney|sdxl|stable/.test(s)) return '图像';
-    return '其他';
-  }
-
-  function modSummary(mod) {
-    const c = state.cfg[mod];
-    if (mod === 'translate') return { text: providerLabel('translate', c.mode) + ' · ' + ((LANGS.find(l => l[0] === c.targetLang) || LANGS[0])[1]), ok: true };
-    const configured = mod === 'voice' ? !!(c.key || c.voiceId) : !!c.key;
-    if (!configured) return { text: '未配置', ok: false };
-    return { text: [providerLabel(mod, c.provider), c.model || c.voiceId].filter(Boolean).join(' · '), ok: true };
-  }
-  function presetMeta(mod, data) {
-    if (!data) return '';
-    if (mod === 'translate') return providerLabel('translate', data.mode) + ' · ' + ((LANGS.find(l => l[0] === data.targetLang) || LANGS[0])[1]);
-    return [providerLabel(mod, data.provider), data.model || data.voiceId || '未选模型'].filter(Boolean).join(' · ');
-  }
-
-  function fSeg(label, mod, field, items, cur) {
-    const btns = items.map(p => `<button type="button" class="api-seg-btn${String(cur) === String(p.id) ? ' active' : ''}" data-act="seg" data-mod="${mod}" data-field="${field}" data-val="${esc(p.id)}">${esc(p.label)}</button>`).join('');
-    return `<div class="api-field"><span class="api-field-label">${label}</span><div class="api-seg">${btns}</div></div>`;
-  }
-  function fInput(label, mod, field, val, ph, extra) {
-    return `<div class="api-field"><span class="api-field-label">${label}</span><div class="api-input-box"><input class="api-input" data-mod="${mod}" data-field="${field}" value="${esc(val)}" placeholder="${esc(ph)}" ${NO_AUTO} />${extra || ''}</div></div>`;
-  }
-  function fPwd(label, mod, field, val, ph) {
-    return `<div class="api-field"><span class="api-field-label">${label}</span><div class="api-input-box"><input class="api-input" type="password" data-mod="${mod}" data-field="${field}" value="${esc(val)}" placeholder="${esc(ph)}" ${NO_AUTO} /><button type="button" class="api-icon-btn" data-act="toggle-eye" aria-label="显示或隐藏密钥">${SVG.eye}</button></div></div>`;
-  }
-  function renderSwitchRow(mod, field, title, sub, on) {
-    return `<div class="api-switch-row"><div><div class="api-switch-text">${esc(title)}</div><div class="api-switch-sub">${esc(sub)}</div></div><button type="button" class="api-switch${on ? ' on' : ''}" data-act="switch" data-mod="${mod}" data-field="${field}" aria-pressed="${on ? 'true' : 'false'}"><span class="api-switch-thumb"></span></button></div>`;
-  }
-
-  function renderModPresetsHTML(mod) {
-    const list = state.modPresets[mod] || [], activeId = state.activeModPreset[mod] || '';
-    const rows = list.map(p => {
-      const isAct = p.id === activeId;
-      return `<div class="api-preset-row${isAct ? ' active' : ''}" data-act="mp-use" data-mod="${mod}" data-id="${esc(p.id)}"><div class="api-preset-info"><div class="api-preset-name">${esc(p.name)}</div><div class="api-preset-meta">${esc(presetMeta(mod, p.data))}</div></div><div class="api-preset-btns"><span class="api-preset-btn${isAct ? ' is-active' : ''}">${isAct ? '已启用' : '启用'}</span><button type="button" class="api-icon-btn" data-act="mp-del" data-mod="${mod}" data-id="${esc(p.id)}" aria-label="删除方案">${SVG.close}</button></div></div>`;
-    }).join('');
-    return `<div class="api-section"><div class="api-section-head"><span class="api-field-label">已存方案（${list.length}）</span></div>${rows ? `<div class="api-preset-list">${rows}</div>` : ''}<div class="api-preset-save-row"><div class="api-input-box" style="flex:1"><input class="api-input" data-mp-name="${mod}" placeholder="输入方案名称" ${NO_AUTO} /></div><button type="button" class="api-preset-save-btn" data-act="mp-save" data-mod="${mod}">保存方案</button></div><div class="api-mp-msg" data-mp-msg="${mod}"></div></div>`;
-  }
-
-  function renderPulledHTML(mod, c) {
-    const list = Array.isArray(c.modelsCache) ? c.modelsCache : [];
-    let chipsHTML = '', filtered = list;
-    if (list.length > 25) {
-      const groups = ['全部'];
-      ['Claude', 'GPT', 'Gemini', 'DeepSeek', 'Qwen', '图像', '其他'].forEach(g => { if (list.some(id => detectSeries(id) === g)) groups.push(g); });
-      const curSeries = groups.includes(state.series[mod]) ? state.series[mod] : '全部';
-      state.series[mod] = curSeries;
-      if (curSeries !== '全部') filtered = list.filter(id => detectSeries(id) === curSeries);
-      chipsHTML = `<div class="api-seg">${groups.map(g => `<button type="button" class="api-seg-btn${g === curSeries ? ' active' : ''}" data-act="series" data-mod="${mod}" data-val="${esc(g)}">${esc(g)}</button>`).join('')}</div>`;
-    }
-    const opts = filtered.map(id => `<option value="${esc(id)}"${id === c.model ? ' selected' : ''}>${esc(id)}</option>`).join('');
-    return `<div class="api-pulled-box${list.length ? ' show' : ''}" data-pulled="${mod}"><span class="api-pulled-label">快速选用已拉取模型（${filtered.length}）</span>${chipsHTML}<div class="api-select-wrap"><select class="api-select" data-act="pick-model" data-mod="${mod}">${opts}</select>${SVG.select}</div></div>`;
-  }
-
-  function renderSubApiHTML(mod, c) {
-    return `<div class="api-sub-section${c.useSub ? ' open' : ''}" data-sub-box="${mod}"><div class="api-sub-badge">备用接口</div>${fSeg('接口类型', mod, 'subProvider', PROVIDERS[mod], c.subProvider)}${fInput('接口地址', mod, 'subUrl', c.subUrl, 'https://example.com/v1')}${fPwd('API Key', mod, 'subKey', c.subKey, '输入备用密钥')}${mod === 'voice' ? fInput('音色 ID', mod, 'subVoiceId', c.subVoiceId, '输入备用音色 ID') : ''}${fInput('模型名称', mod, 'subModel', c.subModel, '输入备用模型名称')}</div>`;
-  }
-
-  function renderLLMBody() {
-    const c = state.cfg.llm, pct = Math.max(0, Math.min(100, (Number(c.temperature || 0.8) / 2) * 100));
-    const topPVal = clampTopP(c.topP), topPPct = Math.max(0, Math.min(100, ((topPVal - 0.1) / 0.9) * 100));
-    const advSum = `${c.maxTokens ? '上限 ' + c.maxTokens : '长度默认'} · 超时 ${clampTimeout(c.timeout)}s · Top P ${topPVal.toFixed(2)}`;
-    return `${renderModPresetsHTML('llm')}<div class="api-section">${fSeg('接口类型', 'llm', 'provider', PROVIDERS.llm, c.provider)}${fInput('接口地址', 'llm', 'url', c.url, 'https://example.com/v1')}${fPwd('API Key', 'llm', 'key', c.key, '输入 API Key')}<div class="api-field"><span class="api-field-label">模型名称</span><div class="api-input-box"><input class="api-input" data-mod="llm" data-field="model" value="${esc(c.model)}" placeholder="手动输入或点击拉取" ${NO_AUTO} /><button type="button" class="api-mini-action" data-act="pull" data-mod="llm">拉取</button></div>${renderPulledHTML('llm', c)}</div></div><div class="api-section"><div class="api-field"><div class="api-range-head"><span class="api-field-label">温度（Temperature）</span><span class="api-range-val" data-temp-val>${Number(c.temperature).toFixed(1)}</span></div><input class="api-range" type="range" min="0" max="2" step="0.1" value="${c.temperature}" style="--pct:${pct}%" data-act="temp" /><span class="api-field-hint">越低越稳定，越高越发散（推荐 0.7–1.0）</span></div><div class="api-switch-list">${renderSwitchRow('llm', 'stream', '流式输出', '开启后回复内容实时逐字显示', c.stream)}${renderSwitchRow('llm', 'useSub', '副 API', '开启后展开备用接口配置', c.useSub)}${renderSwitchRow('llm', 'retry', '失败自动重试', '主接口异常时自动重试 1 次（优先切副 API）', c.retry)}</div>${renderSubApiHTML('llm', c)}<button type="button" class="api-adv-toggle${state.advOpen ? ' open' : ''}" data-act="toggle-adv"><div class="api-adv-left"><span class="api-adv-title">高级参数</span><span class="api-adv-summary">${esc(advSum)}</span></div>${SVG.advChev}</button><div class="api-adv-box${state.advOpen ? ' open' : ''}"><div class="api-grid-2"><div class="api-field"><span class="api-field-label">最大回复长度</span><div class="api-input-box"><input class="api-input" type="number" inputmode="numeric" min="0" max="128000" data-mod="llm" data-field="maxTokens" value="${esc(c.maxTokens)}" placeholder="默认不限" autocomplete="off" /></div></div><div class="api-field"><span class="api-field-label">请求超时（秒）</span><div class="api-input-box"><input class="api-input" type="number" inputmode="numeric" min="5" max="120" data-mod="llm" data-field="timeout" value="${esc(clampTimeout(c.timeout))}" placeholder="15" autocomplete="off" /></div></div></div><div class="api-field"><div class="api-range-head"><span class="api-field-label">核采样（Top P）</span><span class="api-range-val" data-topp-val>${topPVal.toFixed(2)}</span></div><input class="api-range" type="range" min="0.1" max="1" step="0.05" value="${topPVal}" style="--pct:${topPPct}%" data-act="top-p" /><span class="api-field-hint">常规对话保持 1.00 即可；调低可收敛用词范围</span></div></div><div class="api-test-msg" data-msg="llm"></div><div class="api-actions"><button type="button" class="api-btn-secondary" data-act="test" data-mod="llm">测试连接</button><button type="button" class="api-btn-secondary" data-act="quota" data-mod="llm">查询额度</button><button type="button" class="api-btn-primary" data-act="save" data-mod="llm">保存配置</button></div></div>`;
-  }
-
-  function renderVoiceBody() {
-    const c = state.cfg.voice;
-    const speeds = ['0.85', '1.0', '1.15'].map(s => ({ id: s, label: s + 'x' }));
-    return `${renderModPresetsHTML('voice')}<div class="api-section">${fSeg('接口类型', 'voice', 'provider', PROVIDERS.voice, c.provider)}${fInput('接口地址', 'voice', 'url', c.url, 'https://api.minimax.chat/v1')}${fPwd('API Key', 'voice', 'key', c.key, '输入 API Key')}${c.provider === 'minimax' ? fInput('Group ID（选填）', 'voice', 'groupId', c.groupId, 'MiniMax 分组 ID') : ''}${fInput('音色 ID', 'voice', 'voiceId', c.voiceId, '输入音色 ID')}${fInput('语音模型', 'voice', 'model', c.model, '例如 speech-02-hd')}${fSeg('语速', 'voice', 'speed', speeds, c.speed)}</div><div class="api-section"><div class="api-switch-list">${renderSwitchRow('voice', 'useSub', '副 API', '开启后展开备用接口配置', c.useSub)}${renderSwitchRow('voice', 'retry', '失败自动重试', '主接口异常时自动重试 1 次（优先切副 API）', c.retry)}</div>${renderSubApiHTML('voice', c)}<div class="api-test-msg" data-msg="voice"></div><div class="api-actions"><button type="button" class="api-btn-secondary" data-act="test" data-mod="voice">测试连接</button><button type="button" class="api-btn-primary" data-act="save" data-mod="voice">保存配置</button></div></div>`;
-  }
-
-  function renderImageBody() {
-    const c = state.cfg.image;
-    const sizes = ['1024x1024', '1024x1536', '1536x1024'].map(s => ({ id: s, label: s }));
-    return `${renderModPresetsHTML('image')}<div class="api-section">${fSeg('接口类型', 'image', 'provider', PROVIDERS.image, c.provider)}${fInput('接口地址', 'image', 'url', c.url, 'https://example.com/v1')}${fPwd('API Key', 'image', 'key', c.key, '输入 API Key')}<div class="api-field"><span class="api-field-label">模型名称</span><div class="api-input-box"><input class="api-input" data-mod="image" data-field="model" value="${esc(c.model)}" placeholder="手动输入或点击拉取" ${NO_AUTO} /><button type="button" class="api-mini-action" data-act="pull" data-mod="image">拉取</button></div>${renderPulledHTML('image', c)}</div>${fSeg('默认尺寸', 'image', 'size', sizes, c.size)}</div><div class="api-section"><div class="api-switch-list">${renderSwitchRow('image', 'useSub', '副 API', '开启后展开备用接口配置', c.useSub)}${renderSwitchRow('image', 'retry', '失败自动重试', '主接口异常时自动重试 1 次（优先切副 API）', c.retry)}</div>${renderSubApiHTML('image', c)}<div class="api-test-msg" data-msg="image"></div><div class="api-actions"><button type="button" class="api-btn-secondary" data-act="test" data-mod="image">测试连接</button><button type="button" class="api-btn-primary" data-act="save" data-mod="image">保存配置</button></div></div>`;
-  }
-
-  function renderTranslateBody() {
-    const c = state.cfg.translate;
-    const langOpts = LANGS.map(([code, name]) => `<option value="${code}"${c.targetLang === code ? ' selected' : ''}>${esc(name)}</option>`).join('');
-    return `${renderModPresetsHTML('translate')}<div class="api-section">${fSeg('翻译方式', 'translate', 'mode', PROVIDERS.translate, c.mode)}<div class="api-field"><span class="api-field-label">目标语言</span><div class="api-select-wrap"><select class="api-select" data-mod="translate" data-field="targetLang">${langOpts}</select>${SVG.select}</div></div>${c.mode === 'custom' ? fInput('接口地址', 'translate', 'url', c.url, 'https://example.com/v1') + fPwd('API Key', 'translate', 'key', c.key, '输入 API Key') + fInput('模型名称', 'translate', 'model', c.model, '输入翻译模型名称') : ''}<div class="api-test-msg" data-msg="translate"></div><div class="api-actions"><button type="button" class="api-btn-secondary" data-act="test-tr">翻译测试</button><button type="button" class="api-btn-primary" data-act="save" data-mod="translate">保存配置</button></div></div>`;
-  }
-
-  function renderBundlesBody() {
-    const rows = state.bundles.map(b => {
-      const isAct = b.id === state.activeBundle;
-      const tags = [b.llm && b.llm.model ? 'LLM' : '', b.voice && b.voice.key ? '语音' : '', b.image && b.image.key ? '生图' : '', b.translate ? '翻译' : ''].filter(Boolean).join(' · ') || '已打包配置';
-      return `<div class="api-preset-row${isAct ? ' active' : ''}" data-act="b-use" data-id="${esc(b.id)}"><div class="api-preset-info"><div class="api-preset-name">${esc(b.name)}</div><div class="api-preset-meta">${esc(tags)}</div></div><div class="api-preset-btns"><span class="api-preset-btn${isAct ? ' is-active' : ''}">${isAct ? '已启用' : '启用'}</span><button type="button" class="api-icon-btn" data-act="b-del" data-id="${esc(b.id)}" aria-label="删除配置组">${SVG.close}</button></div></div>`;
-    }).join('');
-    return `<div class="api-section">${rows ? `<div class="api-preset-list">${rows}</div>` : '<div class="api-field-hint">可将当前语言、语音、生图与翻译配置打包为一组，点击即切换。</div>'}<div class="api-preset-save-row"><div class="api-input-box" style="flex:1"><input class="api-input" data-bundle-name placeholder="输入配置组名称" ${NO_AUTO} /></div><button type="button" class="api-preset-save-btn" data-act="b-save">保存配置组</button></div><div class="api-mp-msg" data-mp-msg="bundles"></div></div><div class="api-section"><div class="api-section-head"><span class="api-field-label">配置导入与导出</span></div><div class="api-field-hint">脱敏复制会自动清空所有密钥，适合分享或留档；导入脱敏配置时保留本地已有密钥。</div><div class="api-transfer-row"><button type="button" class="api-btn-secondary" data-act="export-masked">脱敏复制</button><button type="button" class="api-btn-secondary" data-act="open-import">导入配置</button></div><div class="api-mp-msg" data-mp-msg="transfer"></div></div>`;
-  }
-
-  function renderConfigList() {
-    if (!rootEl) return;
-    const listEl = rootEl.querySelector('#apiConfigList');
-    if (!listEl) return;
-    const defs = [
-      { id: 'llm', title: '语言模型', tag: 'LLM', sub: modSummary('llm'), body: renderLLMBody },
-      { id: 'voice', title: '语音模型', tag: 'VOICE', sub: modSummary('voice'), body: renderVoiceBody },
-      { id: 'image', title: '生图模型', tag: 'IMAGE', sub: modSummary('image'), body: renderImageBody },
-      { id: 'translate', title: '翻译模型', tag: 'TRANSLATE', sub: modSummary('translate'), body: renderTranslateBody },
-      { id: 'bundles', title: '已保存配置组', tag: 'PRESETS', sub: { text: state.bundles.length ? `已保存 ${state.bundles.length} 组配置` : '暂无配置组', ok: state.bundles.length > 0 }, body: renderBundlesBody }
-    ];
-    listEl.innerHTML = defs.map(d => {
-      const open = state.openCard === d.id;
-      return `<div class="api-card${open ? ' open' : ''}" data-card="${d.id}"><div class="api-card-head" data-act="toggle-card" data-card="${d.id}"><div class="api-card-main"><div class="api-card-title-row"><span class="api-card-title">${d.title}</span><span class="api-card-tag">${d.tag}</span></div><div class="api-card-sub${d.sub.ok ? ' configured' : ''}">${esc(d.sub.text)}</div></div>${SVG.chev}</div><div class="api-card-body">${open ? d.body() : ''}</div></div>`;
-    }).join('');
-  }
-
-  function renderLogs() {
-    if (!rootEl) return;
-    const filterEl = rootEl.querySelector('#apiLogFilters'), el = rootEl.querySelector('#apiLogList');
-    if (filterEl) filterEl.innerHTML = LOG_FILTERS.map(([id, label]) => `<button type="button" class="api-seg-btn${state.logFilter === id ? ' active' : ''}" data-act="log-filter" data-val="${id}">${label}</button>`).join('');
-    if (!el) return;
-    if (!state.logs.length) { el.innerHTML = '<div class="api-log-empty">暂无调用日志</div>'; return; }
-    const list = state.logs.filter(l => state.logFilter === 'all' ? true : (state.logFilter === 'err' ? !l.ok : String(l.module || '').toUpperCase() === state.logFilter));
-    if (!list.length) { el.innerHTML = '<div class="api-log-empty">当前筛选下暂无日志</div>'; return; }
-    el.innerHTML = list.map(l => `<div class="api-log-card"><div class="api-log-top"><span class="api-log-status${l.ok ? '' : ' err'}">${esc(l.module)} · ${l.ok ? '成功' : '失败'}</span><div class="api-log-meta"><span class="api-log-time">${esc(l.time)}</span><button type="button" class="api-copy-btn" data-act="copy-log" data-id="${esc(l.id)}">${SVG.copy}<span>复制</span></button></div></div><div class="api-log-src">来源：${esc(l.source)}${l.endpoint ? ` · ${esc(l.endpoint)}` : ''}</div><div class="api-log-raw">${l.ok ? '返回信息：' : '原始错误：'}${esc(l.raw)}</div>${l.reason ? `<div class="api-log-line"><strong>原因说明：</strong>${esc(l.reason)}</div>` : ''}${l.advice ? `<div class="api-log-line"><strong>处理建议：</strong>${esc(l.advice)}</div>` : ''}</div>`).join('');
-  }
-
-  function showMsg(mod, text, isErr) {
-    const el = rootEl && rootEl.querySelector(`[data-msg="${mod}"]`);
-    if (el) { el.textContent = text; el.className = 'api-test-msg show' + (isErr ? ' err' : ''); }
-  }
-  function showPresetMsg(mod, text, isErr) {
-    const el = rootEl && rootEl.querySelector(`[data-mp-msg="${mod}"]`);
-    if (el) { el.textContent = text; el.className = 'api-mp-msg show' + (isErr ? ' err' : ''); }
-  }
-
-  function syncCardInputs(mod) {
-    if (!rootEl || !mod || !state.cfg[mod]) return;
-    rootEl.querySelectorAll(`[data-mod="${mod}"][data-field]`).forEach(el => {
-      const f = el.dataset.field;
-      if (el.tagName === 'INPUT' || el.tagName === 'SELECT') {
-        let v = el.value;
-        if (f === 'url' || f === 'subUrl') v = cleanUrl(v);
-        if (f === 'key' || f === 'subKey') v = cleanKey(v);
-        if (f === 'timeout') v = clampTimeout(v);
-        if (f === 'maxTokens') v = cleanMaxTokens(v);
-        state.cfg[mod][f] = v;
-      }
-    });
-  }
-
-  function exportMaskedConfig() {
-    ['llm', 'voice', 'image', 'translate'].forEach(syncCardInputs);
-    const data = clone(state.cfg);
-    Object.keys(data).forEach(k => {
-      if (data[k] && typeof data[k] === 'object') {
-        if ('key' in data[k]) data[k].key = '';
-        if ('subKey' in data[k]) data[k].subKey = '';
-        if ('modelsCache' in data[k]) data[k].modelsCache = [];
-      }
-    });
-    copyText(JSON.stringify({ app: 'XiaoShouJiAPI', version: 2, masked: true, config: data }, null, 2), null, () => showPresetMsg('transfer', '已复制脱敏配置（已隐藏全部密钥）'));
-  }
-
-  function openImportModal() {
-    if (!rootEl) return;
-    const mask = rootEl.querySelector('#apiImportMask'), ta = rootEl.querySelector('#apiImportInput'), msg = rootEl.querySelector('[data-mp-msg="import"]');
-    if (ta) ta.value = '';
-    if (msg) { msg.textContent = ''; msg.className = 'api-mp-msg'; }
-    if (mask) mask.classList.add('open');
-  }
-  function closeImportModal() { const mask = rootEl && rootEl.querySelector('#apiImportMask'); if (mask) mask.classList.remove('open'); }
-
-  function applyImportedConfig() {
-    if (!rootEl) return;
-    const raw = String((rootEl.querySelector('#apiImportInput') || {}).value || '').trim();
-    if (!raw) return showPresetMsg('import', '请先粘贴 JSON 配置内容', true);
-    let parsed = null;
-    try { parsed = JSON.parse(raw); } catch (e) { return showPresetMsg('import', 'JSON 格式无效，请检查内容是否完整', true); }
-    const src = (parsed && parsed.config && typeof parsed.config === 'object') ? parsed.config : parsed;
-    if (!src || typeof src !== 'object') return showPresetMsg('import', '未识别到有效的配置结构', true);
-    const mods = ['llm', 'voice', 'image', 'translate'].filter(m => src[m] && typeof src[m] === 'object');
-    if (!mods.length) return showPresetMsg('import', '未找到可用的模块配置（llm / voice / image / translate）', true);
-
-    let keptKey = false;
-    mods.forEach(m => {
-      const incoming = src[m], cur = state.cfg[m];
-      Object.keys(DEFAULT_CFG[m]).forEach(f => {
-        if (incoming[f] === undefined) return;
-        if ((f === 'key' || f === 'subKey') && !cleanKey(incoming[f])) { if (cur[f]) keptKey = true; return; }
-        if (f === 'url' || f === 'subUrl') cur[f] = cleanUrl(incoming[f]);
-        else if (f === 'key' || f === 'subKey') cur[f] = cleanKey(incoming[f]);
-        else if (f === 'timeout') cur[f] = clampTimeout(incoming[f]);
-        else if (f === 'topP') cur[f] = clampTopP(incoming[f]);
-        else if (f === 'maxTokens') cur[f] = cleanMaxTokens(incoming[f]);
-        else cur[f] = clone(incoming[f]);
-      });
-      state.activeModPreset[m] = '';
-    });
-    state.activeBundle = '';
-    saveCfg(); saveActive(); closeImportModal(); renderConfigList();
-    showPresetMsg('transfer', keptKey ? `已导入 ${mods.length} 项模块配置（本地密钥已保留）` : `已导入 ${mods.length} 项模块配置`);
-  }
-
-  async function pullModels(mod) {
-    syncCardInputs(mod);
-    const c = state.cfg[mod], url = buildModelsUrl(c.url, c.provider, c.key);
-    if (!url) return showMsg(mod, '请先填写接口地址', true);
-    if (!c.key) return showMsg(mod, '请先填写 API Key', true);
-    showMsg(mod, '正在拉取模型列表…');
-    try {
-      const res = await fetchWithTimeout(url, { method: 'GET', headers: buildHeaders(c.provider, c.key) });
-      const text = await res.text();
-      if (!res.ok) throw Object.assign(new Error(text.slice(0, 200) || `HTTP ${res.status}`), { status: res.status });
-      const json = JSON.parse(text), rawArr = Array.isArray(json.data) ? json.data : (Array.isArray(json.models) ? json.models : []);
-      const ids = Array.from(new Set(rawArr.map(x => (typeof x === 'string' ? x : (x.id || x.name || ''))).map(s => s.replace(/^models\//, '')).filter(Boolean)));
-      if (!ids.length) throw new Error('接口未返回可用模型列表');
-      c.modelsCache = ids; if (!c.model) c.model = ids[0];
-      saveCfg(); renderConfigList();
-      showMsg(mod, `已拉取 ${ids.length} 个模型`);
-      addLog({ module: mod, ok: true, source: '拉取模型列表', endpoint: url, raw: `共获取 ${ids.length} 个模型` });
-    } catch (err) {
-      const d = diagnoseError(err.message, err.status);
-      showMsg(mod, `拉取失败：${d.reason}`, true);
-      addLog({ module: mod, ok: false, source: '拉取模型列表', endpoint: url, raw: d.raw, reason: d.reason, advice: d.advice });
-    }
-  }
-
-  async function testConnection(mod) {
-    syncCardInputs(mod);
-    const c = state.cfg[mod];
-    if (!cleanUrl(c.url)) return showMsg(mod, '请先填写接口地址', true);
-    if (!c.key) return showMsg(mod, '请先填写 API Key', true);
-    if ((mod === 'voice' && ['minimax', 'fish'].includes(c.provider)) || (mod === 'image' && ['flux', 'fal'].includes(c.provider))) {
-      return showMsg(mod, `${providerLabel(mod, c.provider)} 不提供通用模型列表校验，请保存后直接发起调用测试`);
-    }
-    const url = buildModelsUrl(c.url, c.provider, c.key);
-    showMsg(mod, '正在测试连接…');
-    try {
-      const res = await fetchWithTimeout(url, { method: 'GET', headers: buildHeaders(c.provider, c.key) });
-      const text = await res.text();
-      if (!res.ok) throw Object.assign(new Error(text.slice(0, 200) || `HTTP ${res.status}`), { status: res.status });
-      showMsg(mod, '连接正常（仅校验接口，不产生模型调用费用）');
-      addLog({ module: mod, ok: true, source: '测试连接', endpoint: url, raw: `HTTP ${res.status} 连接正常` });
-    } catch (err) {
-      const d = diagnoseError(err.message, err.status);
-      showMsg(mod, `连接失败：${d.reason}`, true);
-      addLog({ module: mod, ok: false, source: '测试连接', endpoint: url, raw: d.raw, reason: d.reason, advice: d.advice });
-    }
-  }
-
-  async function queryQuota() {
-    syncCardInputs('llm');
-    const c = state.cfg.llm, base = cleanUrl(c.url).replace(/\/v1$/i, '');
-    if (!base || !c.key) return showMsg('llm', '请先填写接口地址与 API Key', true);
-    const url = base + '/v1/dashboard/billing/subscription';
-    showMsg('llm', '正在查询额度…');
-    try {
-      const res = await fetchWithTimeout(url, { method: 'GET', headers: buildHeaders(c.provider, c.key) });
-      const text = await res.text();
-      if (!res.ok) throw Object.assign(new Error(text.slice(0, 180) || `HTTP ${res.status}`), { status: res.status });
-      const j = JSON.parse(text), limit = j.hard_limit_usd != null ? `$${Number(j.hard_limit_usd).toFixed(2)}` : '接口已返回额度信息';
-      showMsg('llm', `总额度：${limit}`);
-      addLog({ module: 'LLM', ok: true, source: '查询额度', endpoint: url, raw: `总额度 ${limit}` });
-    } catch (err) {
-      const d = diagnoseError(err.message, err.status);
-      const unsupported = err && (err.status === 404 || err.status === 405 || err.status === 501);
-      showMsg('llm', unsupported ? '该中转站不支持标准额度接口，请前往后台查看' : `查询失败：${d.reason}`, true);
-      addLog({ module: 'LLM', ok: false, source: '查询额度', endpoint: url, raw: d.raw, reason: d.reason, advice: d.advice });
-    }
-  }
-
-  async function translateText(text, targetLang) {
-    const c = state.cfg.translate, to = targetLang || c.targetLang || 'zh-CN', src = String(text || '').trim();
-    if (!src) return '';
-    if (c.mode === 'free') {
-      try {
-        const res = await fetchWithTimeout(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(to)}&dt=t&q=${encodeURIComponent(src)}`);
-        if (res.ok) { const data = await res.json(); if (Array.isArray(data && data[0])) return data[0].map(x => x[0]).join(''); }
-      } catch (e) {}
-      const r2 = await fetchWithTimeout(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(src)}&langpair=auto|${encodeURIComponent(to)}`);
-      if (!r2.ok) throw Object.assign(new Error(`HTTP ${r2.status}`), { status: r2.status });
-      const d2 = await r2.json();
-      return (d2.responseData && d2.responseData.translatedText) || src;
-    }
-    const use = c.mode === 'llm' ? state.cfg.llm : c, prov = use.provider || 'openai', rawBase = cleanUrl(use.url);
-    if (!rawBase || !use.key) throw new Error('未配置翻译接口地址或密钥');
-    const sys = `Translate the following text into ${to}. Output only the translation.`;
-    if (prov === 'anthropic') {
-      const ep = (/\/v\d+$/i.test(rawBase) ? rawBase : rawBase + '/v1') + '/messages';
-      const res = await fetchWithTimeout(ep, { method: 'POST', headers: buildHeaders('anthropic', use.key), body: JSON.stringify({ model: use.model || 'claude-3-5-haiku-latest', max_tokens: 1024, system: sys, messages: [{ role: 'user', content: src }] }) });
-      const raw = await res.text();
-      if (!res.ok) throw Object.assign(new Error(raw.slice(0, 200) || `HTTP ${res.status}`), { status: res.status });
-      const j = JSON.parse(raw);
-      return (Array.isArray(j.content) ? j.content.filter(b => b.type === 'text').map(b => b.text).join('') : '').trim();
-    }
-    const base = ensureV1(rawBase, prov);
-    const res = await fetchWithTimeout(base + '/chat/completions', {
-      method: 'POST', headers: buildHeaders(prov, use.key),
-      body: JSON.stringify({ model: use.model || 'gpt-4o-mini', messages: [{ role: 'system', content: sys }, { role: 'user', content: src }] })
-    });
-    const raw = await res.text();
-    if (!res.ok) throw Object.assign(new Error(raw.slice(0, 200) || `HTTP ${res.status}`), { status: res.status });
-    const j = JSON.parse(raw);
-    return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').trim();
-  }
-
-  function copyText(str, btn, onDone) {
-    const done = () => {
-      const span = btn && btn.querySelector('span');
-      if (span) { span.textContent = '已复制'; setTimeout(() => { span.textContent = '复制'; }, 1200); }
-      if (typeof onDone === 'function') onDone();
+    window.PhoneChatAI = {
+        triggerReply: runReplyForThread,
+        reroll: rerollThread,
+        hasLlmConfig,
+        getEffectiveLlmSlot,
+        requestLLM,
+        synthesizeTTS,
+        formatApiError
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(str).then(done).catch(() => fallbackCopy(str, done));
-    else fallbackCopy(str, done);
-  }
-  function fallbackCopy(str, done) {
-    const ta = document.createElement('textarea');
-    ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
-    ta.remove(); done();
-  }
-
-  function switchTab(tab) {
-    if (state.openCard && state.cfg[state.openCard]) syncCardInputs(state.openCard);
-    state.tab = tab;
-    if (!rootEl) return;
-    const shell = rootEl.querySelector('.api-shell'), title = rootEl.querySelector('#apiHeaderTitle'), dock = rootEl.querySelector('#apiDock');
-    shell.classList.toggle('is-subtab', tab === 'logs');
-    dock.classList.toggle('tab-logs', tab === 'logs');
-    title.textContent = tab === 'logs' ? 'API 调用日志' : 'API 配置';
-    rootEl.querySelectorAll('.api-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
-    rootEl.querySelectorAll('.api-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    if (tab === 'logs') { state.logs = loadLogs(); renderLogs(); }
-  }
-
-  function bindTouchPress(container) {
-    const sel = '.api-back,.api-btn-primary,.api-btn-secondary,.api-seg-btn,.api-mini-action,.api-preset-row,.api-preset-save-btn,.api-icon-btn,.api-clear-top,.api-copy-btn,.api-tab-btn,.api-card-head,.api-adv-toggle,.api-modal-close';
-    let active = null, sx = 0, sy = 0, downAt = 0;
-    const clear = () => { if (!active) return; const el = active; active = null; setTimeout(() => el.classList.remove('is-pressed'), Math.max(0, 90 - (Date.now() - downAt))); };
-    container.addEventListener('touchstart', e => { const t = e.target.closest(sel); if (!t || !e.touches[0]) return; active = t; sx = e.touches[0].clientX; sy = e.touches[0].clientY; downAt = Date.now(); t.classList.add('is-pressed'); }, { passive: true });
-    container.addEventListener('touchmove', e => { if (!active || !e.touches[0]) return; if (Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) { active.classList.remove('is-pressed'); active = null; } }, { passive: true });
-    container.addEventListener('touchend', clear, { passive: true });
-    container.addEventListener('touchcancel', clear, { passive: true });
-  }
-
-  function bindViewport() {
-    if (!window.visualViewport || !rootEl) return;
-    const shell = rootEl.querySelector('.api-shell');
-    window.visualViewport.addEventListener('resize', () => { shell.classList.toggle('api-kb-open', (window.innerHeight - window.visualViewport.height) > 140); });
-  }
-
-  function handleClick(e) {
-    if (e.target && e.target.id === 'apiImportMask') return closeImportModal();
-    const btn = e.target.closest('[data-act], [data-tab]');
-    if (!btn) return;
-    if (btn.dataset.tab) return switchTab(btn.dataset.tab);
-    const act = btn.dataset.act, mod = btn.dataset.mod;
-
-    if (act === 'back') { if (typeof window.closeApp === 'function') window.closeApp(); else if (rootEl) rootEl.classList.remove('active', 'open'); return; }
-    if (act === 'clear-logs') { state.logs = []; saveLogs(); renderLogs(); return; }
-    if (act === 'log-filter') { state.logFilter = btn.dataset.val || 'all'; state.logs = loadLogs(); renderLogs(); return; }
-    if (act === 'toggle-card') { if (state.openCard && state.cfg[state.openCard]) syncCardInputs(state.openCard); state.openCard = state.openCard === btn.dataset.card ? '' : btn.dataset.card; renderConfigList(); return; }
-    if (act === 'toggle-adv') { syncCardInputs('llm'); state.advOpen = !state.advOpen; renderConfigList(); return; }
-    if (act === 'toggle-eye') { const inp = btn.parentElement.querySelector('input'); if (!inp) return; const isPwd = inp.type === 'password'; inp.type = isPwd ? 'text' : 'password'; btn.innerHTML = isPwd ? SVG.eyeOff : SVG.eye; return; }
-    if (act === 'seg') {
-      syncCardInputs(mod);
-      const field = btn.dataset.field, val = btn.dataset.val;
-      state.cfg[mod][field] = val;
-      if (field === 'provider' || field === 'subProvider') {
-        const urlKey = field === 'provider' ? 'url' : 'subUrl';
-        const hit = (PROVIDERS[mod] || []).find(p => p.id === val);
-        if (hit && hit.url) state.cfg[mod][urlKey] = hit.url;
-        else if (val === 'custom' && isBuiltinUrl(mod, state.cfg[mod][urlKey])) state.cfg[mod][urlKey] = '';
-      }
-      saveCfg(); renderConfigList(); return;
-    }
-    if (act === 'switch') { syncCardInputs(mod); state.cfg[mod][btn.dataset.field] = !state.cfg[mod][btn.dataset.field]; saveCfg(); renderConfigList(); return; }
-    if (act === 'series') { syncCardInputs(mod); state.series[mod] = btn.dataset.val; renderConfigList(); return; }
-    if (act === 'pull') return pullModels(mod);
-    if (act === 'test') return testConnection(mod);
-    if (act === 'quota') return queryQuota();
-    if (act === 'export-masked') return exportMaskedConfig();
-    if (act === 'open-import') return openImportModal();
-    if (act === 'close-import') return closeImportModal();
-    if (act === 'do-import') return applyImportedConfig();
-    if (act === 'test-tr') {
-      syncCardInputs('translate'); showMsg('translate', '正在执行翻译测试…');
-      translateText('Hello, world!', state.cfg.translate.targetLang).then(res => {
-        showMsg('translate', `翻译结果：${res}`);
-        addLog({ module: 'TRANSLATE', ok: true, source: '翻译测试', raw: res });
-      }).catch(err => {
-        const d = diagnoseError(err.message, err.status);
-        showMsg('translate', `翻译失败：${d.reason}`, true);
-        addLog({ module: 'TRANSLATE', ok: false, source: '翻译测试', raw: d.raw, reason: d.reason, advice: d.advice });
-      });
-      return;
-    }
-    if (act === 'save') {
-      syncCardInputs(mod); saveCfg();
-      let syncedName = '';
-      const actId = state.activeModPreset[mod];
-      if (actId) { const hit = state.modPresets[mod].find(p => p.id === actId); if (hit) { hit.data = clone(state.cfg[mod]); hit.updatedAt = Date.now(); syncedName = hit.name; saveModPresets(); } }
-      renderConfigList();
-      showMsg(mod, syncedName ? `配置已保存并同步至「${syncedName}」` : '配置已保存');
-      return;
-    }
-    if (act === 'mp-save') {
-      syncCardInputs(mod);
-      const inp = rootEl.querySelector(`[data-mp-name="${mod}"]`);
-      const name = (inp && inp.value.trim()) || `${providerLabel(mod, state.cfg[mod].provider || state.cfg[mod].mode)} ${state.modPresets[mod].length + 1}`;
-      const exist = state.modPresets[mod].find(p => p.name === name);
-      if (exist) { exist.data = clone(state.cfg[mod]); exist.updatedAt = Date.now(); state.activeModPreset[mod] = exist.id; }
-      else { const item = { id: 'mp_' + Date.now(), name, data: clone(state.cfg[mod]), updatedAt: Date.now() }; state.modPresets[mod].unshift(item); state.activeModPreset[mod] = item.id; }
-      saveCfg(); saveModPresets(); saveActive(); renderConfigList();
-      showPresetMsg(mod, exist ? `已更新方案「${name}」` : `已保存方案「${name}」`);
-      return;
-    }
-    if (act === 'mp-use') {
-      const hit = state.modPresets[mod].find(p => p.id === btn.dataset.id);
-      if (!hit) return;
-      state.cfg[mod] = Object.assign({}, DEFAULT_CFG[mod], extractPresetData(mod, hit));
-      state.activeModPreset[mod] = hit.id;
-      saveCfg(); saveActive(); renderConfigList();
-      showPresetMsg(mod, `已启用方案「${hit.name}」`);
-      return;
-    }
-    if (act === 'mp-del') {
-      syncCardInputs(mod);
-      state.modPresets[mod] = state.modPresets[mod].filter(p => p.id !== btn.dataset.id);
-      if (state.activeModPreset[mod] === btn.dataset.id) { state.activeModPreset[mod] = ''; saveActive(); }
-      saveModPresets(); renderConfigList(); return;
-    }
-    if (act === 'b-save') {
-      ['llm', 'voice', 'image', 'translate'].forEach(syncCardInputs);
-      const inp = rootEl.querySelector('[data-bundle-name]'), name = (inp && inp.value.trim()) || `配置组 ${state.bundles.length + 1}`;
-      const exist = state.bundles.find(b => b.name === name);
-      if (exist) { exist.llm = clone(state.cfg.llm); exist.voice = clone(state.cfg.voice); exist.image = clone(state.cfg.image); exist.translate = clone(state.cfg.translate); exist.updatedAt = Date.now(); state.activeBundle = exist.id; }
-      else { const item = { id: 'bd_' + Date.now(), name, llm: clone(state.cfg.llm), voice: clone(state.cfg.voice), image: clone(state.cfg.image), translate: clone(state.cfg.translate), updatedAt: Date.now() }; state.bundles.unshift(item); state.activeBundle = item.id; }
-      saveBundles(); saveActive(); renderConfigList();
-      showPresetMsg('bundles', exist ? `已更新配置组「${name}」` : `已保存配置组「${name}」`);
-      return;
-    }
-    if (act === 'b-use') {
-      const hit = state.bundles.find(b => b.id === btn.dataset.id);
-      if (!hit) return;
-      if (hit.llm) state.cfg.llm = Object.assign({}, DEFAULT_CFG.llm, clone(hit.llm));
-      if (hit.voice) state.cfg.voice = Object.assign({}, DEFAULT_CFG.voice, clone(hit.voice));
-      if (hit.image) state.cfg.image = Object.assign({}, DEFAULT_CFG.image, clone(hit.image));
-      if (hit.translate) state.cfg.translate = Object.assign({}, DEFAULT_CFG.translate, clone(hit.translate));
-      state.activeBundle = hit.id; saveCfg(); saveActive(); renderConfigList();
-      showPresetMsg('bundles', `已启用配置组「${hit.name}」`);
-      return;
-    }
-    if (act === 'b-del') {
-      state.bundles = state.bundles.filter(b => b.id !== btn.dataset.id);
-      if (state.activeBundle === btn.dataset.id) { state.activeBundle = ''; saveActive(); }
-      saveBundles(); renderConfigList(); return;
-    }
-    if (act === 'copy-log') {
-      const hit = state.logs.find(l => l.id === btn.dataset.id);
-      if (!hit) return;
-      copyText([`${hit.module} · ${hit.ok ? '成功' : '失败'} (${hit.time})`, `来源：${hit.source}${hit.endpoint ? ' · ' + hit.endpoint : ''}`, `${hit.ok ? '返回信息' : '原始错误'}：${hit.raw}`, hit.reason ? `原因说明：${hit.reason}` : '', hit.advice ? `处理建议：${hit.advice}` : ''].filter(Boolean).join('\n'), btn);
-    }
-  }
-
-  function handleInput(e) {
-    const t = e.target;
-    if (t.dataset.act === 'temp') {
-      const v = Number(t.value); state.cfg.llm.temperature = v; t.style.setProperty('--pct', `${(v / 2) * 100}%`);
-      const el = rootEl.querySelector('[data-temp-val]'); if (el) el.textContent = v.toFixed(1);
-      saveCfg(); return;
-    }
-    if (t.dataset.act === 'top-p') {
-      const v = clampTopP(t.value); state.cfg.llm.topP = v; t.style.setProperty('--pct', `${((v - 0.1) / 0.9) * 100}%`);
-      const el = rootEl.querySelector('[data-topp-val]'); if (el) el.textContent = v.toFixed(2);
-      saveCfg(); return;
-    }
-    if (t.dataset.act === 'pick-model') {
-      const mod = t.dataset.mod; state.cfg[mod].model = t.value;
-      const inp = rootEl.querySelector(`input[data-mod="${mod}"][data-field="model"]`); if (inp) inp.value = t.value;
-      saveCfg(); return;
-    }
-    if (t.dataset.mod && t.dataset.field && t.tagName === 'SELECT') { state.cfg[t.dataset.mod][t.dataset.field] = t.value; saveCfg(); renderConfigList(); }
-  }
-
-  function mount() {
-    rootEl = document.getElementById('app-api');
-    if (!rootEl) return;
-    rootEl.innerHTML = `<div class="api-shell"><div class="api-header"><div class="api-header-left"><button type="button" class="app-back api-back" data-close-app data-act="back" aria-label="返回">${SVG.back}</button><div class="api-header-title" id="apiHeaderTitle">API 配置</div></div><button type="button" class="api-clear-top" data-act="clear-logs">清空</button></div><div class="api-body"><div class="api-panel active" data-panel="config"><div class="api-list" id="apiConfigList"></div></div><div class="api-panel" data-panel="logs"><div class="api-log-filters" id="apiLogFilters"></div><div class="api-log-list" id="apiLogList"></div></div></div><div class="api-dock lg-bottom-bar" id="apiDock"><div class="api-tab-indicator"></div><button type="button" class="api-tab-btn active" data-tab="config">${SVG.tabCfg}<span>配置</span></button><button type="button" class="api-tab-btn" data-tab="logs">${SVG.tabLog}<span>日志</span></button></div><div class="api-modal-mask" id="apiImportMask"><div class="api-modal-card"><div class="api-modal-head"><span class="api-modal-title">导入配置</span><button type="button" class="api-modal-close" data-act="close-import" aria-label="关闭">${SVG.close}</button></div><div class="api-field-hint">支持完整或脱敏 JSON；若导入内容未含密钥，将自动保留本地已有密钥。</div><textarea class="api-textarea" id="apiImportInput" placeholder="粘贴 API 配置 JSON" ${NO_AUTO}></textarea><div class="api-mp-msg" data-mp-msg="import"></div><div class="api-modal-actions"><button type="button" class="api-btn-secondary" data-act="close-import">取消</button><button type="button" class="api-btn-primary" data-act="do-import">确认导入</button></div></div></div></div>`;
-    renderConfigList();
-    renderLogs();
-    rootEl.addEventListener('click', handleClick);
-    rootEl.addEventListener('input', handleInput);
-    rootEl.addEventListener('change', handleInput);
-    bindTouchPress(rootEl);
-    bindViewport();
-    new MutationObserver(() => { if (rootEl.classList.contains('open')) { state.logs = loadLogs(); renderLogs(); } }).observe(rootEl, { attributes: true, attributeFilter: ['class'] });
-  }
-
-  window.PhoneAPI = {
-    getConfig(moduleKey) { state.cfg = loadCfg(); return moduleKey ? clone(state.cfg[moduleKey] || {}) : clone(state.cfg); },
-    addLog,
-    translate: translateText
-  };
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
-  else mount();
 })();
