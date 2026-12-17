@@ -160,7 +160,7 @@ window.applyAppIcon = function (appId, url) {
         if (svg) svg.style.display = 'none';
         el.classList.add('has-custom-icon');
       } else {
-        el.style.background = '#ffffff';
+        el.style.background = '';
         if (svg) svg.style.display = '';
         el.classList.remove('has-custom-icon');
       }
@@ -187,7 +187,12 @@ window.applyHomeScreenIcon = function (url) {
   PhoneDB.get('home_screen_icon').then(function (url) {
     if (url) window.applyHomeScreenIcon(url);
   });
-  ['appearance', 'api', 'books', 'offline', 'archive', 'presets', 'lorebook', 'beautify', 'memory', 'takeout', 'appstore', 'games', 'shopping', 'chat', 'netflix', 'converter', 'mask', 'imessage', 'photos', 'music', 'settings'].forEach(function (id) {
+  [
+    'appearance', 'api', 'books', 'offline', 'archive', 'presets', 'lorebook',
+    'beautify', 'memory', 'takeout', 'appstore', 'games', 'shopping', 'chat',
+    'netflix', 'converter', 'mask', 'imessage', 'photos', 'music', 'settings',
+    'call', 'schedule', 'couple', 'files', 'checkphone'
+  ].forEach(function (id) {
     PhoneDB.get('icon_' + id).then(function (url) {
       if (url) window.applyAppIcon(id, url);
     });
@@ -253,7 +258,12 @@ window.applyHomeScreenIcon = function (url) {
     netflix: 'Netflix',
     settings: '设置',
     appearance: '外观',
-    imessage: 'iMessage'
+    imessage: 'iMessage',
+    call: '通话',
+    schedule: '日程',
+    couple: '情侣空间',
+    files: '文件',
+    checkphone: '查手机'
   };
 
   if (!document.getElementById('phone-drag-style')) {
@@ -283,18 +293,18 @@ window.applyHomeScreenIcon = function (url) {
         'background: rgba(255, 255, 255, 0.92); color: #6e6e73;' +
         'box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);' +
         'display: flex; align-items: center; justify-content: center;' +
-        'opacity: 0; pointer-events: none; transform: scale(0.4);' +
-        'transition: transform 0.22s cubic-bezier(0.32,0.72,0,1), opacity 0.2s ease;' +
+        'opacity: 0; visibility: hidden; pointer-events: none; transform: scale(0.4);' +
+        'transition: transform 0.22s cubic-bezier(0.32,0.72,0,1), opacity 0.2s ease, visibility 0.2s ease;' +
       '}' +
-      '.home.is-editing .app-minus-badge { opacity: 1; pointer-events: auto; transform: scale(1); }' +
+      '.home.is-editing .app-minus-badge { opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1); }' +
       '.app-minus-badge.is-pressed { transform: scale(0.82) !important; }' +
       '.home-edit-bar {' +
         'position: absolute; top: calc(env(safe-area-inset-top, 0px) + 4px); left: 16px; right: 16px;' +
         'z-index: 40; display: flex; align-items: center; justify-content: space-between;' +
-        'opacity: 0; pointer-events: none; transform: translateY(-8px) scale(0.95);' +
-        'transition: transform 0.26s cubic-bezier(0.32,0.72,0,1), opacity 0.22s ease;' +
+        'opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-8px) scale(0.95);' +
+        'transition: transform 0.26s cubic-bezier(0.32,0.72,0,1), opacity 0.22s ease, visibility 0.22s ease;' +
       '}' +
-      '.home.is-editing .home-edit-bar { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }' +
+      '.home.is-editing .home-edit-bar { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0) scale(1); }' +
       '.home-edit-pill {' +
         'width: 54px; height: 26px; padding: 0; border-radius: 999px;' +
         'border: 1px solid rgba(255,255,255,0.85);' +
@@ -311,10 +321,10 @@ window.applyHomeScreenIcon = function (url) {
         'border: 1px solid rgba(255,255,255,0.88);' +
         'background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(245,245,248,0.88) 100%);' +
         'box-shadow: 0 16px 36px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.95);' +
-        'transform-origin: top left; transform: scale(0.84); opacity: 0; pointer-events: none;' +
-        'transition: transform 0.26s cubic-bezier(0.32,0.72,0,1), opacity 0.22s ease;' +
+        'transform-origin: top left; transform: scale(0.84); opacity: 0; visibility: hidden; pointer-events: none;' +
+        'transition: transform 0.26s cubic-bezier(0.32,0.72,0,1), opacity 0.22s ease, visibility 0.22s ease;' +
       '}' +
-      '.home-edit-menu.is-open { transform: scale(1); opacity: 1; pointer-events: auto; }' +
+      '.home-edit-menu.is-open { transform: scale(1); opacity: 1; visibility: visible; pointer-events: auto; }' +
       '.home-edit-menu-item {' +
         'width: 100%; height: 45px; padding: 0 16px; border: none;' +
         'border-bottom: 1px solid rgba(0,0,0,0.06); background: transparent;' +
@@ -328,10 +338,11 @@ window.applyHomeScreenIcon = function (url) {
         'position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 46px);' +
         'transform: translateX(-50%) translateY(-8px) scale(0.95);' +
         'padding: 8px 16px; border-radius: 999px; background: rgba(17,17,17,0.88); color: #ffffff;' +
-        'font-size: calc(var(--app-font-size, 15px) - 2px); font-weight: 500; z-index: 9999; opacity: 0; pointer-events: none;' +
-        'transition: transform 0.24s cubic-bezier(0.32,0.72,0,1), opacity 0.24s ease;' +
+        'font-size: calc(var(--app-font-size, 15px) - 2px); font-weight: 500; z-index: 9999;' +
+        'opacity: 0; visibility: hidden; pointer-events: none;' +
+        'transition: transform 0.24s cubic-bezier(0.32,0.72,0,1), opacity 0.24s ease, visibility 0.24s ease;' +
       '}' +
-      '.home-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }' +
+      '.home-toast.is-show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0) scale(1); }' +
       '.app-drag-ghost { position: fixed; z-index: 9999; pointer-events: none; transform: scale(1.14); filter: drop-shadow(0 14px 24px rgba(0,0,0,0.26)); transition: transform 0.18s cubic-bezier(0.32,0.72,0,1); }' +
       '.dock .app-name { display: none; }';
     document.head.appendChild(st);
