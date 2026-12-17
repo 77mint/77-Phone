@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=6)
+   小手机 · 通话应用 (apps/call.js ?v=7)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
    ============================================================ */
 (function () {
@@ -7,7 +7,7 @@
 
   var STORAGE_KEY = 'phone_call_records_v1';
   var MAX_RECORDS = 120;
-  var PRESS_SEL = '.call-back,.call-icon-btn,.call-pill-btn,.call-redial-btn,.call-dock-search,.call-dock-tab,.call-search-close,.call-search-clear,.call-search-head-action,.call-row-del,.call-row-main,.call-send-btn,.call-ctrl-btn,.call-sub-tool-btn,.call-detail-act-btn,.call-modal-btn';
+  var PRESS_SEL = '.call-back,.call-icon-btn,.call-pill-btn,.call-redial-btn,.call-dock-search,.call-dock-tab,.call-search-close,.call-search-clear,.call-search-head-action,.call-row-check,.call-row-main,.call-send-btn,.call-ctrl-btn,.call-sub-tool-btn,.call-detail-act-btn,.call-modal-btn';
 
   var SVG = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -30,6 +30,7 @@
     send: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>',
     trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>',
+    trash2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
     refresh: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>'
   };
 
@@ -37,7 +38,7 @@
   if (!screen) return;
 
   var state = {
-    mounted: false, activeTab: 'recents', filter: 'all', editing: false,
+    mounted: false, activeTab: 'recents', filter: 'all', editing: false, selectedIds: {},
     searchOpen: false, searchQuery: '', composing: false, records: [], chars: [],
     detailId: null, activeCall: null, callTimer: null, ringTimer: null,
     muted: false, speaker: false, busy: false, abortCtrl: null,
@@ -142,7 +143,7 @@
             '<h1 class="call-title">通话</h1>' +
           '</div>' +
           '<div class="call-topbar-right">' +
-            '<button type="button" class="call-pill-btn is-danger" data-act="clear-all" hidden>清空</button>' +
+            '<button type="button" class="call-icon-btn" data-act="clear-all" aria-label="删除或清空" hidden>' + SVG.trash2 + '</button>' +
             '<button type="button" class="call-icon-btn" data-act="toggle-edit" aria-label="编辑">' + SVG.edit + '</button>' +
             '<div class="call-filter-wrap" data-role="filter-wrap">' +
               '<span class="call-icon-btn" aria-hidden="true">' + SVG.filter + '<span class="call-filter-badge" hidden>0</span></span>' +
@@ -253,10 +254,11 @@
 
   function rowHtml(g, editable) {
     var r = g.lead, missed = r.dir === 'missed';
+    var allSel = editable && g.ids.length > 0 && g.ids.every(function (id) { return !!state.selectedIds[id]; });
     var sub = (r.sub || dirLabel(r.dir)) + (!missed && r.duration > 0 ? ' · ' + fmtDur(r.duration) : '');
     return '<div class="call-row' + (editable ? ' is-editing' : '') + '">' +
-      (editable ? '<button type="button" class="call-row-del" data-act="del-group" data-ids="' + esc(g.ids.join(',')) + '" aria-label="删除">' + SVG.minus + '</button>' : '') +
-      '<button type="button" class="call-row-main" data-act="open-detail" data-record-id="' + esc(r.id) + '">' +
+      (editable ? '<button type="button" class="call-row-check' + (allSel ? ' is-selected' : '') + '" data-act="toggle-select" data-ids="' + esc(g.ids.join(',')) + '" aria-label="选择">' + SVG.check + '</button>' : '') +
+      '<button type="button" class="call-row-main" data-act="open-detail" data-record-id="' + esc(r.id) + '" data-ids="' + esc(g.ids.join(',')) + '">' +
         avatarHtml(r.charId, r.avatar) +
         '<span class="call-row-info">' +
           '<span class="call-row-title-line">' + (g.unread ? '<span class="call-unread-dot"></span>' : '') +
@@ -307,7 +309,6 @@
     els.title.textContent = onR ? '通话' : '联络人';
     els.editBtn.hidden = !onR;
     els.editBtn.innerHTML = state.editing ? SVG.check : SVG.edit;
-    els.editBtn.classList.toggle('is-active', state.editing);
     els.editBtn.setAttribute('aria-label', state.editing ? '完成' : '编辑');
     els.clearBtn.hidden = !(onR && state.editing && state.records.length);
     els.filterWrap.hidden = !onR || state.editing;
@@ -316,7 +317,7 @@
 
   function switchTab(tab) {
     state.activeTab = tab;
-    if (tab !== 'recents') state.editing = false;
+    if (tab !== 'recents') { state.editing = false; state.selectedIds = {}; }
     els.dockPill.setAttribute('data-active-tab', tab);
     var tabs = els.dockPill.querySelectorAll('.call-dock-tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-tab') === tab);
@@ -638,19 +639,30 @@
   function handleAction(act, btn) {
     if (act === 'toggle-edit') {
       if (!state.editing && !state.records.length) { toast('暂无通话记录'); return; }
-      state.editing = !state.editing; renderTopbar(); renderRecents();
-    } else if (act === 'clear-all') openConfirm('清空通话记录', '清空后将无法恢复全部历史记录与字幕。', '清空', function () {
-      state.records = []; state.editing = false; saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已清空通话记录');
-    });
-    else if (act === 'open-search') openSearch();
+      state.editing = !state.editing; state.selectedIds = {}; renderTopbar(); renderRecents();
+    } else if (act === 'clear-all') {
+      var selCount = state.records.filter(function (r) { return !!state.selectedIds[r.id]; }).length;
+      if (selCount > 0) {
+        openConfirm('删除所选记录', '确认删除选中的 ' + selCount + ' 条通话记录？', '删除', function () {
+          state.records = state.records.filter(function (r) { return !state.selectedIds[r.id]; });
+          state.selectedIds = {}; if (!state.records.length) state.editing = false;
+          saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已删除所选记录');
+        });
+      } else {
+        openConfirm('清空通话记录', '清空后将无法恢复全部历史记录与字幕。', '清空', function () {
+          state.records = []; state.selectedIds = {}; state.editing = false;
+          saveRecords(); updateBadges(); renderTopbar(); renderRecents(); toast('已清空通话记录');
+        });
+      }
+    } else if (act === 'open-search') openSearch();
     else if (act === 'close-search' || act === 'search-view-all') closeSearch();
     else if (act === 'search-clear') { state.searchQuery = ''; els.searchInput.value = ''; renderSearchResults(); els.searchInput.focus(); }
-    else if (act === 'del-group') {
-      var idSet = {}; String(btn.getAttribute('data-ids') || '').split(',').forEach(function (id) { if (id) idSet[id] = true; });
-      state.records = state.records.filter(function (r) { return !idSet[r.id]; });
-      if (!state.records.length) state.editing = false;
-      saveRecords(); updateBadges(); renderTopbar(); renderRecents();
-    } else if (act === 'open-detail') { if (!state.editing) openDetail(btn.getAttribute('data-record-id')); }
+    else if (act === 'toggle-select' || (act === 'open-detail' && state.editing)) {
+      var ids = String(btn.getAttribute('data-ids') || '').split(',').filter(Boolean);
+      var allSelected = ids.length > 0 && ids.every(function (id) { return !!state.selectedIds[id]; });
+      ids.forEach(function (id) { if (allSelected) delete state.selectedIds[id]; else state.selectedIds[id] = true; });
+      renderRecents();
+    } else if (act === 'open-detail') { openDetail(btn.getAttribute('data-record-id')); }
     else if (act === 'close-detail') closeDetail();
     else if (act === 'share-detail') shareDetailText();
     else if (act === 'del-detail') openConfirm('删除此条记录', '删除后无法恢复该通电话的字幕记录。', '删除', function () {
