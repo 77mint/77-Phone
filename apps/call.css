@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用样式 (apps/call.css ?v=1)
+   小手机 · 通话应用样式 (apps/call.css ?v=2)
    规范：三态深色、34px 返回键、52px 分体液态玻璃底栏、常驻字幕
    ============================================================ */
 
@@ -14,7 +14,9 @@
   --cl-sep: rgba(0, 0, 0, 0.08);
   --cl-border: rgba(0, 0, 0, 0.06);
   --cl-accent: #007aff;
-  --cl-accent-soft: rgba(0, 122, 255, 0.12);
+  --cl-accent-soft: rgba(0, 122, 255, 0.11);
+  --cl-redial-bg: rgba(0, 122, 255, 0.11);
+  --cl-redial-fg: #007aff;
   --cl-danger: #ff3b30;
   --cl-danger-soft: rgba(255, 59, 48, 0.12);
   --cl-ok: #34c759;
@@ -52,6 +54,8 @@ html[data-theme="dark"] #app-call {
   --cl-border: rgba(255, 255, 255, 0.1);
   --cl-accent: #0a84ff;
   --cl-accent-soft: rgba(10, 132, 255, 0.22);
+  --cl-redial-bg: #2c2c2e;
+  --cl-redial-fg: #0a84ff;
   --cl-danger: #ff453a;
   --cl-danger-soft: rgba(255, 69, 58, 0.2);
   --cl-ok: #30d158;
@@ -83,6 +87,8 @@ html[data-theme="dark"] #app-call {
     --cl-border: rgba(255, 255, 255, 0.1);
     --cl-accent: #0a84ff;
     --cl-accent-soft: rgba(10, 132, 255, 0.22);
+    --cl-redial-bg: #2c2c2e;
+    --cl-redial-fg: #0a84ff;
     --cl-danger: #ff453a;
     --cl-danger-soft: rgba(255, 69, 58, 0.2);
     --cl-ok: #30d158;
@@ -102,26 +108,25 @@ html[data-theme="dark"] #app-call {
   }
 }
 
-#app-call *,
-#app-call *::before,
-#app-call *::after {
+#app-call [hidden] {
+  display: none !important;
+}
+
+:where(#app-call *, #app-call *::before, #app-call *::after) {
   box-sizing: border-box;
 }
 
-#app-call button,
-#app-call input,
-#app-call textarea {
+:where(#app-call button, #app-call input, #app-call textarea) {
   font-family: inherit;
   color: inherit;
   outline: none;
 }
 
-#app-call input,
-#app-call textarea {
+:where(#app-call input, #app-call textarea) {
   font-size: max(16px, var(--app-font-size, 15px));
 }
 
-#app-call button {
+:where(#app-call button) {
   border: none;
   background: none;
   padding: 0;
@@ -217,25 +222,26 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 
 .call-pill-btn {
   height: 34px;
-  padding: 0 13px;
+  padding: 0 14px;
   border-radius: 999px;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: calc(var(--app-font-size, 15px) - 1px);
   font-weight: 500;
   white-space: nowrap;
-  background: var(--cl-card) !important;
-  border: 0.5px solid var(--cl-border) !important;
+  background: var(--cl-card);
+  border: 0.5px solid var(--cl-border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   color: var(--cl-text);
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, color 0.15s ease;
 }
 
 .call-pill-btn.is-active {
-  background: var(--cl-accent) !important;
-  color: #ffffff !important;
-  border-color: transparent !important;
+  background: var(--cl-accent);
+  color: #ffffff;
+  border-color: transparent;
 }
 
 .call-pill-btn.is-danger {
@@ -271,10 +277,6 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
-.call-filter-badge[hidden] {
-  display: none;
-}
-
 /* ---------- 滚动主体区 ---------- */
 .call-body {
   flex: 1 1 auto;
@@ -308,7 +310,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   color: var(--cl-muted);
 }
 
-/* ---------- 列表行（对齐截图视觉） ---------- */
+/* ---------- 列表行 ---------- */
 .call-row {
   position: relative;
   display: flex;
@@ -321,7 +323,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 .call-row + .call-row::before {
   content: "";
   position: absolute;
-  left: 66px;
+  left: 68px;
   right: 14px;
   top: 0;
   height: 0.5px;
@@ -333,7 +335,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-row.is-editing + .call-row::before {
-  left: 100px;
+  left: 102px;
 }
 
 .call-row-del {
@@ -366,6 +368,7 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   gap: 12px;
   text-align: left;
   padding: 2px 0;
+  border-radius: 10px;
 }
 
 .call-avatar {
@@ -468,13 +471,14 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   font-variant-numeric: tabular-nums;
 }
 
+/* 右侧圆润通话键（对齐 iOS 视觉） */
 .call-redial-btn {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   border-radius: 50%;
-  background: var(--cl-accent-soft);
-  color: var(--cl-accent);
+  background: var(--cl-redial-bg);
+  color: var(--cl-redial-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -483,8 +487,8 @@ html[data-theme="dark"] #app-call .call-icon-btn {
 }
 
 .call-redial-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   fill: currentColor;
 }
 
@@ -668,10 +672,6 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   text-align: center;
 }
 
-.call-tab-badge[hidden] {
-  display: none;
-}
-
 /* ---------- 筛选弹出菜单 ---------- */
 .call-menu-mask {
   position: absolute;
@@ -734,7 +734,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   fill: none;
 }
 
-/* ---------- 搜索覆盖层（对齐 IMG_3986.png） ---------- */
+/* ---------- 搜索覆盖层 ---------- */
 .call-search-overlay {
   position: absolute;
   inset: 0;
@@ -856,10 +856,6 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   flex-shrink: 0;
 }
 
-.call-search-clear[hidden] {
-  display: none;
-}
-
 .call-search-clear svg {
   width: 12px;
   height: 12px;
@@ -886,7 +882,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   stroke-linecap: round;
 }
 
-/* ---------- 通话详情页（记录回看 + 复制记录） ---------- */
+/* ---------- 通话详情页 ---------- */
 .call-detail-page {
   position: absolute;
   inset: 0;
@@ -951,6 +947,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 .call-detail-act-btn {
   flex: 1 1 50%;
   height: 42px;
+  padding: 0 12px;
   border-radius: 13px;
   background: var(--cl-input-bg);
   color: var(--cl-text);
@@ -983,6 +980,11 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   fill: none;
 }
 
+.call-detail-act-btn.is-primary svg {
+  fill: currentColor;
+  stroke: none;
+}
+
 .call-transcript-card {
   background: var(--cl-card);
   border-radius: 18px;
@@ -1001,7 +1003,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
   padding: 18px 0;
 }
 
-/* ---------- 全屏通话页（AI RP 常驻字幕核心） ---------- */
+/* ---------- 全屏通话页 ---------- */
 .call-stage {
   position: absolute;
   inset: 0;
@@ -1384,6 +1386,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 .call-modal-btn {
   flex: 1 1 50%;
   height: 40px;
+  padding: 0 12px;
   border-radius: 12px;
   background: var(--cl-card);
   border: 0.5px solid var(--cl-border);
