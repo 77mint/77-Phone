@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用样式 (apps/call.css ?v=4)
+   小手机 · 通话应用样式 (apps/call.css ?v=5)
    规范：三态深色、34px 返回键、52px 分体底栏、原生液态玻璃菜单、
    空态真居中、轻感卡片、语音转写字幕流、单层弹窗
    ============================================================ */
@@ -207,13 +207,6 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   }
 }
 
-#app-call .call-icon-btn.is-active {
-  background: var(--cl-accent) !important;
-  border-color: transparent !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
-}
-
 .call-back svg,
 .call-icon-btn svg {
   width: 16px;
@@ -378,26 +371,35 @@ html[data-theme="dark"] #app-call .call-icon-btn {
   left: 98px;
 }
 
-.call-row-del {
+.call-row-check {
   width: 22px;
   height: 22px;
   min-width: 22px;
   border-radius: 50%;
-  background: var(--cl-danger);
-  color: #ffffff;
+  background: transparent;
+  border: 1.5px solid var(--cl-muted);
+  color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.call-row-del svg {
-  width: 12px;
-  height: 12px;
-  stroke: #ffffff;
-  stroke-width: 2.6;
+.call-row-check.is-selected {
+  background: var(--cl-accent);
+  border-color: var(--cl-accent);
+  color: #ffffff;
+}
+
+.call-row-check svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-width: 2.8;
   stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
 }
 
 .call-row-main {
@@ -1438,7 +1440,7 @@ html[data-theme="dark"] #app-call .call-dock-indicator {
 #app-call .call-dock-search.is-pressed,
 #app-call .call-search-close.is-pressed,
 #app-call .call-search-clear.is-pressed,
-#app-call .call-row-del.is-pressed,
+#app-call .call-row-check.is-pressed,
 #app-call .call-send-btn.is-pressed,
 #app-call .call-ctrl-btn.is-pressed,
 #app-call .call-sub-tool-btn.is-pressed,
