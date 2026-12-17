@@ -5,6 +5,8 @@
    - 对接 PhoneChatDetails（真实环境、思维链、翻译、TTS语音、表情包、生图）
    - 内置水小九（assistant-shuixiaojiu）全机实时体检与真实报错日志透传
    - 支持群聊多角色回复、重roll、特殊消息理解、反向顶号与打字犹豫
+   - 对外暴露公共接口（供通话等模块复用）：
+     hasLlmConfig / getEffectiveLlmSlot / requestLLM / synthesizeTTS / formatApiError
    ========================================================= */
 
 (function () {
@@ -117,6 +119,24 @@
         const map = loadJSON(STORAGE_CHAR_REMARKS, {});
         map[charId] = String(newRemark).trim().slice(0, 24);
         saveJSON(STORAGE_CHAR_REMARKS, map);
+    }
+
+    /* ---------------- 统一错误分类（供 Chat 与通话等模块复用） ---------------- */
+    function formatApiError(err, timedOut) {
+        if (timedOut || (err && err.timedOut)) return '请求超时，请检查网络或调大超时时间';
+        const st = err && err.status;
+        if (st === 401 || st === 403) return `API 密钥无效或无权限（HTTP ${st}）`;
+        if (st === 404) return '接口地址不存在，请检查 API 地址（HTTP 404）';
+        if (st === 429) return '请求过于频繁或额度不足（HTTP 429）';
+        if (st >= 500 && st < 600) return `服务暂时不可用（HTTP ${st}）`;
+        if (st) return `请求失败（HTTP ${st}）`;
+        const msg = String((err && err.message) || '');
+        if (msg === '空回复') return '模型未返回有效内容，请重试';
+        if (/尚未|未找到|未就绪|未填写/.test(msg)) return msg;
+        if (err && err.name === 'AbortError') return '请求已取消';
+        return msg && !/^Failed to fetch|Load failed|NetworkError/i.test(msg)
+            ? msg
+            : '网络异常或接口被拦截，请检查地址与网络';
     }
 
     /* ---------------- 水小九全机自检快照（绝不泄露 Key） ---------------- */
@@ -511,6 +531,21 @@
         return (slot && slot.url && slot.key && slot.model) ? { type: slot.type || 'openai', url: slot.url, key: slot.key, model: slot.model } : null;
     }
 
+    function getEffectiveLlmSlot(bundleId) {
+        try {
+            if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') return null;
+            const cfg = window.PhoneAPI.getConfig('llm');
+            const customPrimary = bundleId ? resolveBundleSlot(bundleId) : null;
+            const slot = customPrimary || (cfg && cfg.primary);
+            if (slot && String(slot.url || '').trim() && String(slot.key || '').trim()) return slot;
+        } catch (e) {}
+        return null;
+    }
+
+    function hasLlmConfig(bundleId) {
+        return !!getEffectiveLlmSlot(bundleId);
+    }
+
     function normalizeBaseUrl(raw, type) {
         let u = String(raw || '').trim().replace(/\/+$/, '');
         if (!u) return '';
@@ -518,15 +553,48 @@
         return u;
     }
 
-    function readHttpError(r) {
-        return r.text().then(txt => `HTTP ${r.status}${txt ? ' - ' + String(txt).replace(/\s+/g, ' ').trim().slice(0, 180) : ''}`).catch(() => `HTTP ${r.status}`);
+    function createHttpError(r) {
+        return r.text().then(txt => {
+            const e = new Error(`HTTP ${r.status}${txt ? ' - ' + String(txt).replace(/\s+/g, ' ').trim().slice(0, 180) : ''}`);
+            e.status = r.status;
+            return e;
+        }).catch(() => {
+            const e = new Error(`HTTP ${r.status}`);
+            e.status = r.status;
+            return e;
+        });
     }
 
-    async function callSingleSlot(slot, temperature, systemPrompt, history) {
+    function createScopedSignal(externalSignal, timeoutMs) {
+        if (typeof AbortController === 'undefined') return { signal: externalSignal, isTimedOut: () => false, cleanup: () => {} };
+        const ctrl = new AbortController();
+        let timedOut = false;
+        let timer = null;
+        const onExtAbort = () => { try { ctrl.abort(); } catch (e) {} };
+        if (externalSignal) {
+            if (externalSignal.aborted) onExtAbort();
+            else externalSignal.addEventListener('abort', onExtAbort, { once: true });
+        }
+        if (timeoutMs > 0) {
+            timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+        }
+        return {
+            signal: ctrl.signal,
+            isTimedOut: () => timedOut,
+            cleanup: () => {
+                if (timer) clearTimeout(timer);
+                if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
+            }
+        };
+    }
+
+    async function callSingleSlot(slot, temperature, systemPrompt, history, opts) {
+        opts = opts || {};
         const base = normalizeBaseUrl(slot.url, slot.type);
         if (!base || !slot.key) throw new Error('尚未在「API配置」填写语言模型地址或 Key');
         if (!slot.model) throw new Error('尚未在「API配置」填写语言模型名称');
 
+        const signal = opts.signal;
         if (slot.type === 'google') {
             const url = `${base.replace(/\/+$/, '')}/v1beta/models/${encodeURIComponent(slot.model)}:generateContent?key=${encodeURIComponent(slot.key)}`;
             const contents = history.map(h => {
@@ -534,8 +602,11 @@
                 (h.images || []).forEach(img => parts.push({ inlineData: { mimeType: img.mimeType, data: img.base64 } }));
                 return { role: h.role === 'assistant' ? 'model' : 'user', parts };
             });
-            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig: { temperature } }) });
-            if (!res.ok) throw new Error(await readHttpError(res));
+            const genCfg = { temperature };
+            if (Number(opts.maxTokens) > 0) genCfg.maxOutputTokens = Number(opts.maxTokens);
+            if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) genCfg.topP = Number(opts.topP);
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig: genCfg }), signal });
+            if (!res.ok) throw await createHttpError(res);
             const data = await res.json();
             const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
             let text = '', cot = '';
@@ -556,12 +627,15 @@
                 }
                 return { role: h.role, content: h.content };
             });
+            const body = { model: slot.model, max_tokens: Number(opts.maxTokens) > 0 ? Number(opts.maxTokens) : 1536, temperature, system: systemPrompt, messages: formattedMessages };
+            if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) body.top_p = Number(opts.topP);
             const res = await fetch(`${base.replace(/\/+$/, '')}/v1/messages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-api-key': slot.key, 'anthropic-version': '2023-06-01' },
-                body: JSON.stringify({ model: slot.model, max_tokens: 1536, temperature, system: systemPrompt, messages: formattedMessages })
+                body: JSON.stringify(body),
+                signal
             });
-            if (!res.ok) throw new Error(await readHttpError(res));
+            if (!res.ok) throw await createHttpError(res);
             const data = await res.json();
             let text = '', cot = '';
             (Array.isArray(data.content) ? data.content : []).forEach(b => {
@@ -579,12 +653,16 @@
             }
             return { role: h.role, content: h.content };
         });
+        const body = { model: slot.model, messages: [{ role: 'system', content: systemPrompt }].concat(formattedMessages), temperature, stream: false };
+        if (Number(opts.maxTokens) > 0) body.max_tokens = Number(opts.maxTokens);
+        if (Number(opts.topP) > 0 && Number(opts.topP) <= 1) body.top_p = Number(opts.topP);
         const res = await fetch(`${base}/chat/completions`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${slot.key}` },
-            body: JSON.stringify({ model: slot.model, messages: [{ role: 'system', content: systemPrompt }].concat(formattedMessages), temperature, stream: false })
+            body: JSON.stringify(body),
+            signal
         });
-        if (!res.ok) throw new Error(await readHttpError(res));
+        if (!res.ok) throw await createHttpError(res);
         const data = await res.json();
         const choice = (data.choices && data.choices[0]) || {}, msg = choice.message || {};
         let text = '', cot = String(msg.reasoning_content || msg.reasoning || msg.thinking || msg.thought || choice.reasoning_content || '').trim();
@@ -598,41 +676,73 @@
         return { text: text.trim(), cot: cot.trim() };
     }
 
-    async function callWithVisionFallback(slot, temperature, systemPrompt, history) {
+    async function callWithVisionFallback(slot, temperature, systemPrompt, history, opts) {
         const hasImages = Array.isArray(history) && history.some(h => Array.isArray(h.images) && h.images.length > 0);
-        try { return await callSingleSlot(slot, temperature, systemPrompt, history); }
+        try { return await callSingleSlot(slot, temperature, systemPrompt, history, opts); }
         catch (err) {
-            if (hasImages) return await callSingleSlot(slot, temperature, systemPrompt, stripImagesFromHistory(history));
+            if (err && err.name === 'AbortError') throw err;
+            if (hasImages) return await callSingleSlot(slot, temperature, systemPrompt, stripImagesFromHistory(history), opts);
             throw err;
         }
     }
 
-    async function requestLLM(systemPrompt, history, details, presetObj) {
+    async function requestLLM(systemPrompt, history, details, presetObj, opts) {
+        opts = opts || {};
+        const logSource = opts.source || 'Chat 对话回复';
         if (!window.PhoneAPI || typeof window.PhoneAPI.getConfig !== 'function') throw new Error('PhoneAPI 未就绪');
         const cfg = window.PhoneAPI.getConfig('llm');
         const customPrimary = details && details.apiBundleId ? resolveBundleSlot(details.apiBundleId) : null;
         const primarySlot = customPrimary || (cfg && cfg.primary);
         if (!primarySlot) {
-            window.PhoneAPI.addLog({ module: 'LLM', source: 'Chat 对话回复', ok: false, rawError: '未找到语言模型配置' });
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: '未找到语言模型配置' });
             throw new Error('未找到语言模型配置');
         }
         const temp = (presetObj && typeof presetObj.temperature === 'number') ? presetObj.temperature : (cfg && typeof cfg.temperature === 'number' ? cfg.temperature : 0.8);
+        const timeoutMs = Number(opts.timeoutMs) > 0
+            ? Number(opts.timeoutMs)
+            : (Number(cfg && cfg.timeout) > 0 ? Math.max(5000, Math.min(120000, Number(cfg.timeout) * 1000)) : 45000);
+        const slotOpts = { maxTokens: opts.maxTokens || (cfg && cfg.maxTokens), topP: opts.topP || (cfg && cfg.topP) };
+
+        const runAttempt = async (slot) => {
+            const scoped = createScopedSignal(opts.signal, timeoutMs);
+            try {
+                return await callWithVisionFallback(slot, temp, systemPrompt, history, Object.assign({}, slotOpts, { signal: scoped.signal }));
+            } catch (err) {
+                if (scoped.isTimedOut()) {
+                    const te = new Error('请求超时');
+                    te.timedOut = true;
+                    throw te;
+                }
+                throw err;
+            } finally {
+                scoped.cleanup();
+            }
+        };
+
         try {
-            const out = await callWithVisionFallback(primarySlot, temp, systemPrompt, history);
+            const out = await runAttempt(primarySlot);
+            if (opts.logSuccess) {
+                window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: true, rawError: `模型 ${primarySlot.model} 回复成功` });
+            }
             return { out, model: primarySlot.model, retried: false, usedCustomBundle: !!customPrimary };
         } catch (err) {
+            if (err && err.name === 'AbortError' && !err.timedOut) throw err;
             const hasBackup = cfg && cfg.backupEnabled && cfg.backup && cfg.backup.url && cfg.backup.key;
             if (cfg && cfg.autoRetry) {
                 const retrySlot = hasBackup ? cfg.backup : primarySlot;
                 try {
-                    const out2 = await callWithVisionFallback(retrySlot, temp, systemPrompt, history);
+                    const out2 = await runAttempt(retrySlot);
+                    if (opts.logSuccess) {
+                        window.PhoneAPI.addLog({ module: 'LLM', source: hasBackup ? `${logSource}（副 API 重试）` : `${logSource}（自动重试）`, ok: true, rawError: `模型 ${retrySlot.model} 回复成功` });
+                    }
                     return { out: out2, model: retrySlot.model, retried: true, usedBackup: hasBackup, usedCustomBundle: !!customPrimary };
                 } catch (err2) {
-                    window.PhoneAPI.addLog({ module: 'LLM', source: 'Chat 对话回复', ok: false, rawError: err2.message || String(err2) });
+                    if (err2 && err2.name === 'AbortError' && !err2.timedOut) throw err2;
+                    window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: err2.message || String(err2) });
                     throw err2;
                 }
             }
-            window.PhoneAPI.addLog({ module: 'LLM', source: 'Chat 对话回复', ok: false, rawError: err.message || String(err) });
+            window.PhoneAPI.addLog({ module: 'LLM', source: logSource, ok: false, rawError: err.message || String(err) });
             throw err;
         }
     }
@@ -680,7 +790,7 @@
                 ? { instances: [{ prompt: fullPrompt }], parameters: { sampleCount: 1 } }
                 : { contents: [{ role: 'user', parts: [{ text: fullPrompt }] }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } };
             const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-            if (!res.ok) throw new Error(await readHttpError(res));
+            if (!res.ok) throw await createHttpError(res);
             const data = await res.json();
             if (isImagen) {
                 const b64 = data && data.predictions && data.predictions[0] && data.predictions[0].bytesBase64Encoded;
@@ -700,7 +810,7 @@
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${slot.key}` },
                 body: JSON.stringify({ prompt: fullPrompt, image_size: size === '1024x1536' ? 'portrait_4_3' : (size === '1536x1024' ? 'landscape_4_3' : 'square_hd') })
             });
-            if (!res.ok) throw new Error(await readHttpError(res));
+            if (!res.ok) throw await createHttpError(res);
             const data = await res.json();
             const imgUrl = (data.images && data.images[0] && data.images[0].url) || (data.data && data.data[0] && data.data[0].url) || '';
             const b64 = (data.data && data.data[0] && data.data[0].b64_json) || '';
@@ -715,7 +825,7 @@
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${slot.key}` },
             body: JSON.stringify({ model: slot.model || 'gpt-image-1', prompt: fullPrompt, size, n: 1 })
         });
-        if (!res.ok) throw new Error(await readHttpError(res));
+        if (!res.ok) throw await createHttpError(res);
         const data = await res.json();
         const item = (data.data && data.data[0]) || {};
         if (item.b64_json) return await compressDataUrl('data:image/png;base64,' + item.b64_json, 960);
@@ -755,41 +865,67 @@
         }
     }
 
-    /* ---------------- TTS 语音合成 ---------------- */
+    /* ---------------- TTS 语音合成（兼容单聊配置与全局 API 语音槽位） ---------------- */
     function hexToBytes(hex) {
         const clean = String(hex || '').trim(), bytes = new Uint8Array(clean.length / 2);
         for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
         return bytes;
     }
 
-    async function synthesizeTTS(text, details) {
-        if (!details || !details.voiceEnabled || !details.voiceApiUrl || !details.voiceApiKey) return '';
-        const provider = details.voiceProvider || 'minimax';
-        const speed = Math.min(2.0, Math.max(0.5, parseFloat(details.voiceSpeed || '1.0') || 1.0));
+    function resolveVoiceDetails(details, opts) {
+        if (details && details.voiceEnabled && details.voiceApiUrl && details.voiceApiKey) return details;
+        if (opts && opts.useGlobalVoice) {
+            try {
+                const vCfg = window.PhoneAPI && typeof window.PhoneAPI.getConfig === 'function' ? window.PhoneAPI.getConfig('voice') : null;
+                const p = vCfg && vCfg.primary;
+                if (p && p.url && p.key) {
+                    return {
+                        voiceEnabled: true,
+                        voiceProvider: p.type || 'openai',
+                        voiceApiUrl: p.url,
+                        voiceApiKey: p.key,
+                        voiceModel: p.model || 'tts-1',
+                        voiceVoiceId: p.voice || p.voiceId || '',
+                        voiceGroupId: p.groupId || '',
+                        voiceSpeed: p.speed || '1.0'
+                    };
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+
+    async function synthesizeTTS(text, details, opts) {
+        const v = resolveVoiceDetails(details, opts);
+        if (!v) return '';
+        const provider = v.voiceProvider || 'minimax';
+        const speed = Math.min(2.0, Math.max(0.5, parseFloat(v.voiceSpeed || '1.0') || 1.0));
         const cleanText = String(text || '').trim();
         if (!cleanText) return '';
         try {
             if (provider === 'minimax') {
-                const url = details.voiceGroupId ? `${details.voiceApiUrl}${details.voiceApiUrl.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(details.voiceGroupId)}` : details.voiceApiUrl;
+                const url = v.voiceGroupId ? `${v.voiceApiUrl}${v.voiceApiUrl.includes('?') ? '&' : '?'}GroupId=${encodeURIComponent(v.voiceGroupId)}` : v.voiceApiUrl;
                 const res = await fetch(url, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${details.voiceApiKey}` },
-                    body: JSON.stringify({ model: details.voiceModel || 'speech-02-hd', text: cleanText, voice_setting: { voice_id: details.voiceVoiceId || 'male-qn-qingse', speed, vol: 1, pitch: 0 }, audio_setting: { format: 'mp3', sample_rate: 32000 } })
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` },
+                    body: JSON.stringify({ model: v.voiceModel || 'speech-02-hd', text: cleanText, voice_setting: { voice_id: v.voiceVoiceId || 'male-qn-qingse', speed, vol: 1, pitch: 0 }, audio_setting: { format: 'mp3', sample_rate: 32000 } })
                 });
                 if (!res.ok) return '';
                 const hex = (await res.json())?.data?.audio;
                 return hex ? await blobToDataUrl(new Blob([hexToBytes(hex)], { type: 'audio/mpeg' })) : '';
             }
             if (provider === 'elevenlabs') {
-                const url = String(details.voiceApiUrl).replace('{voice_id}', encodeURIComponent(details.voiceVoiceId || '21m00Tcm4TlvDq8ikWAM'));
-                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': details.voiceApiKey }, body: JSON.stringify({ text: cleanText, model_id: details.voiceModel || 'eleven_multilingual_v2' }) });
+                const url = String(v.voiceApiUrl).replace('{voice_id}', encodeURIComponent(v.voiceVoiceId || '21m00Tcm4TlvDq8ikWAM'));
+                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'xi-api-key': v.voiceApiKey }, body: JSON.stringify({ text: cleanText, model_id: v.voiceModel || 'eleven_multilingual_v2' }) });
                 return res.ok ? await blobToDataUrl(await res.blob()) : '';
             }
             if (provider === 'fish') {
-                const res = await fetch(details.voiceApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${details.voiceApiKey}` }, body: JSON.stringify({ text: cleanText, reference_id: details.voiceVoiceId || undefined, format: 'mp3' }) });
+                const res = await fetch(v.voiceApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ text: cleanText, reference_id: v.voiceVoiceId || undefined, format: 'mp3' }) });
                 return res.ok ? await blobToDataUrl(await res.blob()) : '';
             }
-            const res = await fetch(details.voiceApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${details.voiceApiKey}` }, body: JSON.stringify({ model: details.voiceModel || 'tts-1', input: cleanText, voice: details.voiceVoiceId || 'alloy', speed }) });
+            let ep = String(v.voiceApiUrl).replace(/\/+$/, '');
+            if (!/\/audio\/speech$/i.test(ep)) ep += /\/v\d+$/i.test(ep) ? '/audio/speech' : '/v1/audio/speech';
+            const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${v.voiceApiKey}` }, body: JSON.stringify({ model: v.voiceModel || 'tts-1', input: cleanText, voice: v.voiceVoiceId || 'alloy', speed }) });
             return res.ok ? await blobToDataUrl(await res.blob()) : '';
         } catch (e) { return ''; }
     }
@@ -1093,7 +1229,7 @@
                 window.PhoneChatTakeover.trigger({ charId, threadId, initialLines: parsed.takeoverLines });
             }
         } catch (err) {
-            showAiToast(err.message || 'API 回复失败');
+            showAiToast(formatApiError(err, !!(err && err.timedOut)));
         } finally {
             runningThreads.delete(threadId);
             if (activeRuns[threadId] === runToken) setRoomTyping(threadId, false);
@@ -1131,5 +1267,13 @@
         if (tid) rerollThread(tid);
     });
 
-    window.PhoneChatAI = { triggerReply: runReplyForThread, reroll: rerollThread };
+    window.PhoneChatAI = {
+        triggerReply: runReplyForThread,
+        reroll: rerollThread,
+        hasLlmConfig,
+        getEffectiveLlmSlot,
+        requestLLM,
+        synthesizeTTS,
+        formatApiError
+    };
 })();
