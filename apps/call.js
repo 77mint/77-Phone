@@ -1,5 +1,5 @@
 /* ============================================================
-   小手机 · 通话应用 (apps/call.js ?v=3)
+   小手机 · 通话应用 (apps/call.js ?v=5)
    单文件 ≤ 800 行 | 常驻字幕 AI RP 通话 | 原生液态玻璃菜单与分享
    ============================================================ */
 (function () {
@@ -11,6 +11,8 @@
 
   var SVG = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
     filter: '<svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>',
@@ -19,6 +21,7 @@
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
     avatarFallback: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4.2"/><path d="M4.2 20.5a7.8 7.8 0 0 1 15.6 0"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>',
+    phoneSolid: '<svg viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></svg>',
     hangup: '<svg viewBox="0 0 24 24"><path d="M12 9c-3.8 0-7.2 1.2-9.6 3.2a1 1 0 0 0-.1 1.4l2 2.1a1 1 0 0 0 1.3.1l2.3-1.6a1 1 0 0 0 .4-.8v-2.1a12.5 12.5 0 0 1 7.4 0v2.1a1 1 0 0 0 .4.8l2.3 1.6a1 1 0 0 0 1.3-.1l2-2.1a1 1 0 0 0-.1-1.4C19.2 10.2 15.8 9 12 9z"/></svg>',
     dirIn: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M17 7L7 17M17 17H7V7"/></svg>',
     dirOut: '<svg class="call-dir-icon" viewBox="0 0 24 24"><path d="M7 17L17 7M7 7h10v10"/></svg>',
@@ -140,7 +143,7 @@
           '</div>' +
           '<div class="call-topbar-right">' +
             '<button type="button" class="call-pill-btn is-danger" data-act="clear-all" hidden>清空</button>' +
-            '<button type="button" class="call-pill-btn" data-act="toggle-edit">编辑</button>' +
+            '<button type="button" class="call-icon-btn" data-act="toggle-edit" aria-label="编辑">' + SVG.edit + '</button>' +
             '<div class="call-filter-wrap" data-role="filter-wrap">' +
               '<span class="call-icon-btn" aria-hidden="true">' + SVG.filter + '<span class="call-filter-badge" hidden>0</span></span>' +
               '<select class="call-filter-select" data-role="filter-select" aria-label="筛选通话">' +
@@ -264,7 +267,7 @@
         '</span>' +
       '</button>' +
       '<span class="call-row-time">' + esc(fmtRowTime(r.startedAt)) + '</span>' +
-      (editable ? '' : '<button type="button" class="call-redial-btn" data-act="redial" data-char-id="' + esc(r.charId) + '" aria-label="回拨">' + SVG.phone + '</button>') +
+      (editable ? '' : '<button type="button" class="call-redial-btn" data-act="redial" data-char-id="' + esc(r.charId) + '" aria-label="回拨">' + SVG.phoneSolid + '</button>') +
     '</div>';
   }
 
@@ -277,7 +280,7 @@
           (getCharSub(ch) ? '<span class="call-row-sub"><span>' + esc(getCharSub(ch)) + '</span></span>' : '') +
         '</span>' +
       '</button>' +
-      '<button type="button" class="call-redial-btn" data-act="dial-contact" data-char-id="' + esc(ch.id) + '" aria-label="拨打">' + SVG.phone + '</button>' +
+      '<button type="button" class="call-redial-btn" data-act="dial-contact" data-char-id="' + esc(ch.id) + '" aria-label="拨打">' + SVG.phoneSolid + '</button>' +
     '</div>';
   }
 
@@ -303,8 +306,8 @@
     var onR = state.activeTab === 'recents';
     els.title.textContent = onR ? '通话' : '联络人';
     els.editBtn.hidden = !onR;
-    els.editBtn.textContent = state.editing ? '完成' : '编辑';
-    els.editBtn.classList.toggle('is-active', state.editing);
+    els.editBtn.innerHTML = state.editing ? SVG.check : SVG.edit;
+    els.editBtn.setAttribute('aria-label', state.editing ? '完成' : '编辑');
     els.clearBtn.hidden = !(onR && state.editing && state.records.length);
     els.filterWrap.hidden = !onR;
     els.filterSelect.value = state.filter;
@@ -372,7 +375,7 @@
         '<div class="call-detail-name">' + esc(rec.name || '未知联络人') + '</div>' +
         '<div class="call-detail-meta">' + esc(dirLabel(rec.dir)) + ' · ' + esc(fmtFullTime(rec.startedAt)) + '<br>通话时长 ' + esc(fmtDur(rec.duration)) + '</div>' +
         '<div class="call-detail-actions">' +
-          '<button type="button" class="call-detail-act-btn is-primary" data-act="redial" data-char-id="' + esc(rec.charId) + '">' + SVG.phone + '<span>再次拨打</span></button>' +
+          '<button type="button" class="call-detail-act-btn is-primary" data-act="redial" data-char-id="' + esc(rec.charId) + '">' + SVG.phoneSolid + '<span>再次拨打</span></button>' +
           '<button type="button" class="call-detail-act-btn is-danger" data-act="del-detail">' + SVG.trash + '<span>删除记录</span></button>' +
         '</div>' +
       '</div><div class="call-section-label">字幕记录</div><div class="call-transcript-card">' + subsHtml + '</div>';
