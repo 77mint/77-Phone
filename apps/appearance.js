@@ -1,4 +1,4 @@
-/* apps/appearance.js ?v=6 - 外观（主题 / 图标 / 组件三栏底栏、26枚自选 Lucide 应用图标、三态深色与弹窗键盘适配） */
+/* apps/appearance.js ?v=7 - 外观（主题 / 图标 / 组件三栏底栏、40枚自选 Lucide 应用图标、三态深色与弹窗键盘适配） */
 (function () {
   'use strict';
   var root = document.getElementById('app-appearance');
@@ -38,10 +38,24 @@
     { id: 'netflix', name: 'Netflix', svg: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"/>' },
     { id: 'imessage', name: 'iMessage', svg: '<path d="M19.95 10.05a7 7 0 0 1 1.412 7.872 1 1 0 0 0-.058.787l.675 2.089a1 1 0 0 1-1.236 1.168l-2.155-.631a1 1 0 0 0-.745.06 7 7 0 0 1-7.793-1.445"/><path d="M2.696 12.708a1 1 0 0 0-.058-.785 7 7 0 1 1 3.518 3.473 1 1 0 0 0-.744-.061l-2.155.63a1 1 0 0 1-1.236-1.167z"/>' },
     { id: 'call', name: '通话', svg: '<path d="M13 2a9 9 0 0 1 9 9"/><path d="M13 6a5 5 0 0 1 5 5"/><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>' },
+    { id: 'facetime', name: 'FaceTime', svg: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>' },
     { id: 'schedule', name: '日程', svg: '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><rect x="3" y="4" width="6" height="6" rx="1"/>' },
     { id: 'couple', name: '情侣空间', svg: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>' },
     { id: 'files', name: '文件', svg: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>' },
-    { id: 'checkphone', name: '查手机', svg: '<path d="M10 18h.01"/><path d="M21 22a4 4 0 0 0-8 0"/><path d="M9 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4"/><circle cx="17" cy="15" r="3"/>' }
+    { id: 'checkphone', name: '查手机', svg: '<path d="M10 18h.01"/><path d="M21 22a4 4 0 0 0-8 0"/><path d="M9 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4"/><circle cx="17" cy="15" r="3"/>' },
+    { id: 'x', name: 'X', svg: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' },
+    { id: 'icity', name: 'iCity', svg: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>' },
+    { id: 'notes', name: '备忘录', svg: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/>' },
+    { id: 'mail', name: '邮件', svg: '<path d="M22 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.5C2 7 4 5 6.5 5H18c2.2 0 4 1.8 4 4z"/><polyline points="15,9 18,9 18,11"/><path d="M6.5 5C9 5 11 7 11 9.5V17a2 2 0 0 1-2 2"/><line x1="6" x2="7" y1="10" y2="10"/>' },
+    { id: 'wallet', name: '钱包', svg: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/><path d="M6 14h2"/>' },
+    { id: 'focus', name: '专注', svg: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>' },
+    { id: 'health', name: '健康', svg: '<path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7.828 13.07A3 3 0 0 1 12 8.764a3 3 0 0 1 4.172 4.306l-3.447 3.62a1 1 0 0 1-1.449 0z"/>' },
+    { id: 'lingo', name: '少邻国', svg: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>' },
+    { id: 'pet', name: '宠物', svg: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z"/>' },
+    { id: 'camera', name: '相机', svg: '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>' },
+    { id: 'radio', name: '电台', svg: '<path d="M16.247 7.761a6 6 0 0 1 0 8.478"/><path d="M19.075 4.933a10 10 0 0 1 0 14.134"/><path d="M4.925 19.067a10 10 0 0 1 0-14.134"/><path d="M7.753 16.239a6 6 0 0 1 0-8.478"/><circle cx="12" cy="12" r="2"/>' },
+    { id: 'tarot', name: '占卜', svg: '<path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/>' },
+    { id: 'parcel', name: '包裹', svg: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>' }
   ];
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   root.innerHTML =
@@ -326,7 +340,7 @@
     var file = this.files && this.files[0];
     if (!file) return;
     var objUrl = URL.createObjectURL(file);
-    compressIconDataUrl(objUrl, 192).then(function (compressed) {
+    compressIconDataUrl(objUrl, 192, false).then(function (compressed) {
       URL.revokeObjectURL(objUrl); if (!compressed) return;
       PhoneDB.set('home_screen_icon', compressed); if (window.applyHomeScreenIcon) window.applyHomeScreenIcon(compressed);
       syncHomeScreenIconUI(compressed);
@@ -371,7 +385,7 @@
     var file = this.files && this.files[0];
     if (!file || !editingAppId) return;
     var targetId = editingAppId, objUrl = URL.createObjectURL(file);
-    compressIconDataUrl(objUrl, 192).then(function (compressed) {
+    compressIconDataUrl(objUrl, 192, false).then(function (compressed) {
       URL.revokeObjectURL(objUrl); if (!compressed) return;
       PhoneDB.set('icon_' + targetId, compressed); if (window.applyAppIcon) window.applyAppIcon(targetId, compressed);
       var box = document.getElementById('gridIcon-' + targetId);
@@ -413,16 +427,18 @@
       img.src = src;
     });
   }
-  function compressIconDataUrl(url, size) {
+  function compressIconDataUrl(url, size, preferSmall) {
     return loadImage(url).then(function (img) {
       var c = document.createElement('canvas');
       c.width = size; c.height = size;
       var ctx = c.getContext('2d');
       var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
       var scale = Math.max(size / iw, size / ih), sw = size / scale, sh = size / scale;
+      if (preferSmall) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size); }
       ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, size, size);
       var webp = c.toDataURL('image/webp', 0.86);
-      return webp.indexOf('data:image/webp') === 0 ? webp : c.toDataURL('image/png');
+      if (webp.indexOf('data:image/webp') === 0) return webp;
+      return preferSmall ? c.toDataURL('image/jpeg', 0.82) : c.toDataURL('image/png');
     }).catch(function () { return ''; });
   }
   function makePackThumb(src) {
@@ -468,7 +484,7 @@
   }
   function buildStegoPayloadBytes(iconSize) {
     return Promise.all(APPS_LIST.map(function (app) {
-      return PhoneDB.get('icon_' + app.id).then(function (url) { return url ? compressIconDataUrl(url, iconSize) : ''; });
+      return PhoneDB.get('icon_' + app.id).then(function (url) { return url ? compressIconDataUrl(url, iconSize, true) : ''; });
     })).then(function (compressed) {
       var iconsMap = {};
       APPS_LIST.forEach(function (app, idx) { iconsMap[app.id] = compressed[idx] || ''; });
@@ -526,6 +542,7 @@
     var maxBytes = Math.floor((STEGO_W * STEGO_H * 3) / 4) - 8;
     return buildStegoPayloadBytes(144).then(function (b) { return b.length <= maxBytes ? b : buildStegoPayloadBytes(112); })
       .then(function (b) { return b.length <= maxBytes ? b : buildStegoPayloadBytes(88); })
+      .then(function (b) { return b.length <= maxBytes ? b : buildStegoPayloadBytes(64); })
       .then(function (bytes) {
         var imgData = ctx.getImageData(0, 0, STEGO_W, STEGO_H);
         encodeStegoIntoImageData(imgData, bytes); ctx.putImageData(imgData, 0, 0);
