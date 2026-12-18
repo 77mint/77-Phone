@@ -191,7 +191,9 @@ window.applyHomeScreenIcon = function (url) {
     'appearance', 'api', 'books', 'offline', 'archive', 'presets', 'lorebook',
     'beautify', 'memory', 'takeout', 'appstore', 'games', 'shopping', 'chat',
     'netflix', 'converter', 'mask', 'imessage', 'photos', 'music', 'settings',
-    'call', 'schedule', 'couple', 'files', 'checkphone'
+    'call', 'schedule', 'couple', 'files', 'checkphone',
+    'facetime', 'x', 'mail', 'wallet', 'notes', 'icity', 'focus',
+    'health', 'lingo', 'pet', 'camera', 'radio', 'tarot', 'parcel'
   ].forEach(function (id) {
     PhoneDB.get('icon_' + id).then(function (url) {
       if (url) window.applyAppIcon(id, url);
@@ -228,7 +230,7 @@ window.applyHomeScreenIcon = function (url) {
 })();
 
 (function initHomeJiggleAndDrag() {
-  var LAYOUT_KEY = 'phone_home_layout_v2';
+  var LAYOUT_KEY = 'phone_home_layout_v3';
   var pagesEl = document.getElementById('homePages');
   var homeEl = document.getElementById('home');
   var dockEl = document.querySelector('.dock');
@@ -263,7 +265,21 @@ window.applyHomeScreenIcon = function (url) {
     schedule: '日程',
     couple: '情侣空间',
     files: '文件',
-    checkphone: '查手机'
+    checkphone: '查手机',
+    facetime: 'FaceTime',
+    x: 'X',
+    mail: '邮件',
+    wallet: '钱包',
+    notes: '备忘录',
+    icity: 'iCity',
+    focus: '专注',
+    health: '健康',
+    lingo: '少邻国',
+    pet: '宠物',
+    camera: '相机',
+    radio: '电台',
+    tarot: '占卜',
+    parcel: '包裹'
   };
 
   if (!document.getElementById('phone-drag-style')) {
@@ -482,9 +498,14 @@ window.applyHomeScreenIcon = function (url) {
   function saveLayout() {
     try {
       var data = {
-        page0: Array.from(grids[0].querySelectorAll('.app[data-app]')).map(function (el) { return el.getAttribute('data-app'); }),
-        page1: Array.from(grids[1].querySelectorAll('.app[data-app]')).map(function (el) { return el.getAttribute('data-app'); }),
-        dock: Array.from(dockEl.querySelectorAll('.app[data-app]')).map(function (el) { return el.getAttribute('data-app'); })
+        pages: Array.from(grids).map(function (grid) {
+          return Array.from(grid.querySelectorAll('.app[data-app]')).map(function (el) {
+            return el.getAttribute('data-app');
+          });
+        }),
+        dock: Array.from(dockEl.querySelectorAll('.app[data-app]')).map(function (el) {
+          return el.getAttribute('data-app');
+        })
       };
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(data));
     } catch (e) {}
@@ -503,18 +524,24 @@ window.applyHomeScreenIcon = function (url) {
     } catch (e) {
       return;
     }
-    if (!data || !Array.isArray(data.page0) || !Array.isArray(data.page1) || !Array.isArray(data.dock)) return;
+    if (!data || !Array.isArray(data.dock)) return;
+
+    var pageLists = Array.isArray(data.pages)
+      ? data.pages
+      : (Array.isArray(data.page0) && Array.isArray(data.page1) ? [data.page0, data.page1] : null);
+    if (!pageLists) return;
 
     var allMap = {};
     var defaultGridMap = {};
     homeEl.querySelectorAll('.app[data-app]').forEach(function (el) {
       var id = el.getAttribute('data-app');
       allMap[id] = el;
-      defaultGridMap[id] = el.closest('.grid') || grids[1];
+      defaultGridMap[id] = el.closest('.grid') || grids[grids.length - 1];
     });
 
     var used = {};
     function placeList(list, target) {
+      if (!Array.isArray(list) || !target) return;
       list.forEach(function (id) {
         var el = allMap[id];
         if (el && !used[id]) {
@@ -525,13 +552,14 @@ window.applyHomeScreenIcon = function (url) {
       });
     }
 
-    placeList(data.page0, grids[0]);
-    placeList(data.page1, grids[1]);
+    for (var p = 0; p < grids.length; p++) {
+      placeList(pageLists[p], grids[p]);
+    }
     placeList(data.dock, dockEl);
 
     Object.keys(allMap).forEach(function (id) {
       if (!used[id]) {
-        var targetGrid = defaultGridMap[id] || grids[1];
+        var targetGrid = defaultGridMap[id] || grids[grids.length - 1];
         targetGrid.appendChild(allMap[id]);
         syncAppNameVisibility(allMap[id]);
       }
@@ -593,7 +621,7 @@ window.applyHomeScreenIcon = function (url) {
           appScreen.classList.add('open');
         }
       } else if (act === 'pages') {
-        showHomeToast('当前共 2 页桌面');
+        showHomeToast('当前共 ' + grids.length + ' 页桌面');
       }
     });
   });
@@ -610,10 +638,14 @@ window.applyHomeScreenIcon = function (url) {
     currentEdge = 0;
   }
 
-  function currentPageGrid() {
+  function currentPageIndex() {
     var w = pagesEl.clientWidth || 1;
     var idx = Math.round(pagesEl.scrollLeft / w);
-    return idx === 1 ? grids[1] : grids[0];
+    return Math.max(0, Math.min(grids.length - 1, idx));
+  }
+
+  function currentPageGrid() {
+    return grids[currentPageIndex()];
   }
 
   function startDrag(appEl, touchX, touchY) {
@@ -651,12 +683,15 @@ window.applyHomeScreenIcon = function (url) {
       edgeTimer = setTimeout(function () {
         if (!dragEl) return;
         var w = pagesEl.clientWidth || 0;
-        var targetLeft = edge > 0 ? w : 0;
-        pagesEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
-        var targetGrid = edge > 0 ? grids[1] : grids[0];
-        if (dragEl.parentElement !== targetGrid) {
-          targetGrid.appendChild(dragEl);
-          syncAppNameVisibility(dragEl);
+        var curIdx = currentPageIndex();
+        var nextIdx = Math.max(0, Math.min(grids.length - 1, curIdx + edge));
+        if (nextIdx !== curIdx) {
+          pagesEl.scrollTo({ left: nextIdx * w, behavior: 'smooth' });
+          var targetGrid = grids[nextIdx];
+          if (dragEl.parentElement !== targetGrid) {
+            targetGrid.appendChild(dragEl);
+            syncAppNameVisibility(dragEl);
+          }
         }
         currentEdge = 0;
       }, 420);
