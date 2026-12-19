@@ -1,202 +1,173 @@
-/* =========================================================
-   FaceTime 视讯 App (apps/facetime.css ?v=1)
-   - 全站统一：#efefef 灰底白卡 / 三态深色 / 34px 圆形返回键常驻
-   - 52px 分体液态玻璃底栏（视讯 / 联络人 + 独立圆形搜索键，选中为 FaceTime 绿）
-   - 双列竖版海报卡片 / 全屏视频通话层 / 可拖拽我的小窗 / 画面胶囊与台词分离
-   ========================================================= */
+/* apps/facetime.css ?v=2 - FaceTime 视讯（对齐通话列表与顶栏双圆键 + 联络人 iOS 26 双列大竖卡 + 分体绿底栏） */
 #app-facetime {
   --ft-bg: #efefef;
   --ft-card: #ffffff;
-  --ft-soft: #f2f2f7;
-  --ft-inset: #f4f4f6;
-  --ft-press: #e8e8ed;
-  --ft-text: #111111;
-  --ft-sub: #6e6e73;
-  --ft-muted: #8e8e93;
-  --ft-div: rgba(0, 0, 0, 0.06);
-  --ft-border: rgba(0, 0, 0, 0.08);
+  --ft-slot: #f2f2f7;
+  --ft-text: #1c1c1e;
+  --ft-sub: #8e8e93;
+  --ft-border: rgba(0, 0, 0, 0.06);
+  --ft-sep: rgba(0, 0, 0, 0.06);
   --ft-green: #28cd41;
   --ft-green-soft: rgba(40, 205, 65, 0.14);
+  --ft-green-press: rgba(40, 205, 65, 0.24);
   --ft-danger: #ff3b30;
-  --ft-accent-bg: #111111;
-  --ft-accent-fg: #ffffff;
-  --ft-tab-bg: rgba(0, 0, 0, 0.07);
-  --ft-toast-bg: rgba(28, 28, 30, 0.92);
-  --ft-toast-fg: #ffffff;
-  --ft-toast-border: rgba(255, 255, 255, 0.08);
+  --ft-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  position: absolute;
+  inset: 0;
   background: var(--ft-bg);
   color: var(--ft-text);
-  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  font-family: var(--app-font, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif);
   font-size: var(--app-font-size, 15px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 html[data-theme="dark"] #app-facetime {
   --ft-bg: #000000;
   --ft-card: #1c1c1e;
-  --ft-soft: #2c2c2e;
-  --ft-inset: #252528;
-  --ft-press: #3a3a3c;
+  --ft-slot: #2c2c2e;
   --ft-text: #f5f5f7;
-  --ft-sub: #a1a1a6;
-  --ft-muted: #8e8e93;
-  --ft-div: rgba(255, 255, 255, 0.08);
-  --ft-border: rgba(255, 255, 255, 0.12);
+  --ft-sub: #8e8e93;
+  --ft-border: rgba(255, 255, 255, 0.1);
+  --ft-sep: rgba(255, 255, 255, 0.08);
   --ft-green: #30d158;
   --ft-green-soft: rgba(48, 209, 88, 0.18);
+  --ft-green-press: rgba(48, 209, 88, 0.3);
   --ft-danger: #ff453a;
-  --ft-accent-bg: #f5f5f7;
-  --ft-accent-fg: #111111;
-  --ft-tab-bg: rgba(255, 255, 255, 0.12);
-  --ft-toast-bg: rgba(44, 44, 46, 0.94);
-  --ft-toast-fg: #f5f5f7;
-  --ft-toast-border: rgba(255, 255, 255, 0.12);
+  --ft-shadow: none;
 }
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme="light"]) #app-facetime {
     --ft-bg: #000000;
     --ft-card: #1c1c1e;
-    --ft-soft: #2c2c2e;
-    --ft-inset: #252528;
-    --ft-press: #3a3a3c;
+    --ft-slot: #2c2c2e;
     --ft-text: #f5f5f7;
-    --ft-sub: #a1a1a6;
-    --ft-muted: #8e8e93;
-    --ft-div: rgba(255, 255, 255, 0.08);
-    --ft-border: rgba(255, 255, 255, 0.12);
+    --ft-sub: #8e8e93;
+    --ft-border: rgba(255, 255, 255, 0.1);
+    --ft-sep: rgba(255, 255, 255, 0.08);
     --ft-green: #30d158;
     --ft-green-soft: rgba(48, 209, 88, 0.18);
+    --ft-green-press: rgba(48, 209, 88, 0.3);
     --ft-danger: #ff453a;
-    --ft-accent-bg: #f5f5f7;
-    --ft-accent-fg: #111111;
-    --ft-tab-bg: rgba(255, 255, 255, 0.12);
-    --ft-toast-bg: rgba(44, 44, 46, 0.94);
-    --ft-toast-fg: #f5f5f7;
-    --ft-toast-border: rgba(255, 255, 255, 0.12);
+    --ft-shadow: none;
   }
 }
 
-#app-facetime .ft-shell {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--ft-bg);
+#app-facetime * {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* 顶栏与全站统一 34px 圆形返回键 */
+/* 顶栏（对齐通话：34px 返回圆键 + 粗体标题 + 右侧双 34px 圆键） */
 #app-facetime .ft-header {
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 10px;
   flex-shrink: 0;
+  background: var(--ft-bg);
+  z-index: 5;
 }
 
-#app-facetime .ft-back {
+#app-facetime .ft-back-btn,
+#app-facetime .ft-icon-btn {
   width: 34px;
   height: 34px;
+  flex: 0 0 34px;
   border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  color: #1c1c1e;
   background: #ffffff !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   border: 0.5px solid rgba(0, 0, 0, 0.06) !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  color: #1c1c1e !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
 }
 
-html[data-theme="dark"] #app-facetime .ft-back {
-  color: #f5f5f7 !important;
+html[data-theme="dark"] #app-facetime .ft-back-btn,
+html[data-theme="dark"] #app-facetime .ft-icon-btn {
   background: #1c1c1e !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: none !important;
+  color: #f5f5f7 !important;
 }
 
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) #app-facetime .ft-back {
-    color: #f5f5f7 !important;
+  html:not([data-theme="light"]) #app-facetime .ft-back-btn,
+  html:not([data-theme="light"]) #app-facetime .ft-icon-btn {
     background: #1c1c1e !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: none !important;
+    color: #f5f5f7 !important;
   }
 }
 
-#app-facetime .ft-back svg {
+#app-facetime .ft-back-btn svg {
   width: 16px;
   height: 16px;
-  fill: none;
   stroke: currentColor;
+  fill: none;
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#app-facetime .ft-title {
-  font-size: calc(var(--app-font-size, 15px) + 8px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--ft-text);
-  line-height: 1.2;
-}
-
-#app-facetime .ft-head-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-#app-facetime .ft-pill-btn {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--ft-card);
-  border: 0.5px solid var(--ft-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  color: var(--ft-text);
-  font-size: calc(var(--app-font-size, 15px) - 1px);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease;
-}
-
-#app-facetime .ft-icon-btn {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--ft-card);
-  border: 0.5px solid var(--ft-border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  color: var(--ft-text);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease, opacity 0.16s ease;
-}
-
 #app-facetime .ft-icon-btn svg {
   width: 16px;
   height: 16px;
-  fill: none;
   stroke: currentColor;
+  fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#app-facetime .ft-icon-btn.is-disabled {
-  opacity: 0.36;
+#app-facetime .ft-icon-btn.is-active {
+  background: var(--ft-green) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+#app-facetime .ft-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: calc(var(--app-font-size, 15px) + 8px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ft-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-facetime .ft-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#app-facetime .ft-header-actions.is-hidden,
+#app-facetime .ft-icon-btn.is-hidden {
+  display: none;
+}
+
+#app-facetime .ft-filter-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
 }
 
 #app-facetime .ft-filter-select {
@@ -205,33 +176,30 @@ html[data-theme="dark"] #app-facetime .ft-back {
   width: 100%;
   height: 100%;
   opacity: 0;
-  font-size: max(16px, var(--app-font-size, 15px));
   cursor: pointer;
+  font-size: max(16px, var(--app-font-size, 15px));
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
-#app-facetime .ft-filter-badge {
+#app-facetime .ft-filter-dot {
   position: absolute;
-  top: -2px;
-  right: -2px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--ft-danger) !important;
-  color: #ffffff !important;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 16px;
-  text-align: center;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ft-green);
   display: none;
 }
 
-#app-facetime .ft-filter-badge.show {
-  display: inline-block;
+#app-facetime .ft-filter-wrap.has-filter .ft-filter-dot {
+  display: block;
 }
 
-/* 主体滚动区 */
-#app-facetime .ft-body {
+/* 主内容滚动区 */
+#app-facetime .ft-main {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -239,15 +207,213 @@ html[data-theme="dark"] #app-facetime .ft-back {
   padding: 6px 16px calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
-#app-facetime .ft-view {
+#app-facetime .ft-panel {
   display: none;
 }
 
-#app-facetime .ft-view.active {
+#app-facetime .ft-panel.is-active {
   display: block;
 }
 
-/* 视讯双列竖版海报卡片 */
+/* 编辑操作条 */
+#app-facetime .ft-edit-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  background: var(--ft-card);
+  border: 0.5px solid var(--ft-border);
+  box-shadow: var(--ft-shadow);
+}
+
+#app-facetime .ft-edit-bar.is-open {
+  display: flex;
+}
+
+#app-facetime .ft-edit-count {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  color: var(--ft-sub);
+}
+
+#app-facetime .ft-edit-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#app-facetime .ft-pill-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  background: var(--ft-slot);
+  color: var(--ft-text);
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+#app-facetime .ft-pill-btn.is-danger {
+  background: rgba(255, 59, 48, 0.12);
+  color: var(--ft-danger);
+}
+
+#app-facetime .ft-pill-btn:disabled {
+  opacity: 0.4;
+}
+
+/* Tab 1 视讯：对齐通话的极简白底圆角分组列表 */
+#app-facetime .ft-group-card {
+  background: var(--ft-card);
+  border-radius: 20px;
+  border: 0.5px solid var(--ft-border);
+  box-shadow: var(--ft-shadow);
+  overflow: hidden;
+}
+
+#app-facetime .ft-rec-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+#app-facetime .ft-rec-row + .ft-rec-row::before {
+  content: "";
+  position: absolute;
+  left: 70px;
+  right: 14px;
+  top: 0;
+  height: 0.5px;
+  background: var(--ft-sep);
+}
+
+#app-facetime .ft-check {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  border: 1.8px solid var(--ft-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#app-facetime .ft-check.is-checked {
+  background: var(--ft-green);
+  border-color: var(--ft-green);
+}
+
+#app-facetime .ft-rec-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 50%;
+  background: var(--ft-slot);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ft-sub);
+  font-weight: 600;
+}
+
+#app-facetime .ft-rec-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#app-facetime .ft-rec-info {
+  flex: 1;
+  min-width: 0;
+}
+
+#app-facetime .ft-rec-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+#app-facetime .ft-rec-name {
+  font-size: calc(var(--app-font-size, 15px) + 0.5px);
+  font-weight: 600;
+  color: var(--ft-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-facetime .ft-rec-name.is-missed {
+  color: var(--ft-danger);
+}
+
+#app-facetime .ft-rec-count {
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  color: var(--ft-sub);
+  flex-shrink: 0;
+}
+
+#app-facetime .ft-rec-sub {
+  margin-top: 2px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--ft-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-facetime .ft-rec-sub.is-missed {
+  color: var(--ft-danger);
+}
+
+#app-facetime .ft-rec-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+#app-facetime .ft-rec-time {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--ft-sub);
+  white-space: nowrap;
+}
+
+#app-facetime .ft-rec-call-btn {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ft-green-soft) !important;
+  color: var(--ft-green) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+}
+
+#app-facetime .ft-rec-call-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Tab 2 联络人：iOS 26 原生 FaceTime 双列大竖卡 */
 #app-facetime .ft-poster-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -255,137 +421,54 @@ html[data-theme="dark"] #app-facetime .ft-back {
 }
 
 #app-facetime .ft-poster-card {
-  position: relative;
-  aspect-ratio: 3 / 4.25;
-  border-radius: 24px;
-  overflow: hidden;
   background: var(--ft-card);
+  border-radius: 24px;
+  padding: 14px;
+  min-height: 214px;
   border: 0.5px solid var(--ft-border);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--ft-shadow);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 14px;
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
-}
-
-#app-facetime .ft-poster-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center top;
-  background-repeat: no-repeat;
-  z-index: 0;
-}
-
-#app-facetime .ft-poster-card.has-portrait::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.44) 0%,
-    rgba(0, 0, 0, 0.04) 36%,
-    rgba(0, 0, 0, 0.08) 62%,
-    rgba(0, 0, 0, 0.62) 100%
-  );
-}
-
-#app-facetime .ft-poster-top {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
 }
 
 #app-facetime .ft-poster-name {
-  font-size: var(--app-font-size, 15px);
+  font-size: calc(var(--app-font-size, 15px) + 0.5px);
   font-weight: 700;
   color: var(--ft-text);
-  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
+  padding: 0 2px;
 }
 
-#app-facetime .ft-poster-card.has-portrait .ft-poster-name {
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+#app-facetime .ft-poster-name.is-missed {
+  color: var(--ft-danger);
 }
 
-#app-facetime .ft-poster-card.is-missed .ft-poster-name {
-  color: var(--ft-danger) !important;
-}
-
-#app-facetime .ft-check-circle {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.8px solid var(--ft-muted);
-  background: rgba(255, 255, 255, 0.24);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: #ffffff;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
-}
-
-#app-facetime .ft-poster-card.has-portrait .ft-check-circle {
-  border-color: rgba(255, 255, 255, 0.85);
-}
-
-#app-facetime .ft-shell.is-editing .ft-check-circle {
-  display: inline-flex;
-}
-
-#app-facetime .ft-check-circle.is-selected {
-  background: var(--ft-green) !important;
-  border-color: var(--ft-green) !important;
-}
-
-#app-facetime .ft-check-circle svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0;
-}
-
-#app-facetime .ft-check-circle.is-selected svg {
-  opacity: 1;
-}
-
-#app-facetime .ft-poster-center {
-  position: relative;
-  z-index: 2;
-  flex: 1;
+#app-facetime .ft-poster-avatar-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 10px 0;
 }
 
 #app-facetime .ft-poster-avatar {
-  width: 74px;
-  height: 74px;
+  width: 82px;
+  height: 82px;
   border-radius: 50%;
-  background: var(--ft-soft);
-  border: 0.5px solid var(--ft-border);
+  background: var(--ft-slot);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: var(--ft-sub);
   font-size: calc(var(--app-font-size, 15px) + 10px);
   font-weight: 700;
-  color: var(--ft-sub);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
 #app-facetime .ft-poster-avatar img {
@@ -395,9 +478,7 @@ html[data-theme="dark"] #app-facetime .ft-back {
   display: block;
 }
 
-#app-facetime .ft-poster-bottom {
-  position: relative;
-  z-index: 2;
+#app-facetime .ft-poster-foot {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -406,290 +487,203 @@ html[data-theme="dark"] #app-facetime .ft-back {
 
 #app-facetime .ft-poster-meta {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex: 1;
 }
 
 #app-facetime .ft-poster-type {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
   font-weight: 600;
-  color: var(--ft-sub);
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  color: var(--ft-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app-facetime .ft-poster-type.is-missed {
+  color: var(--ft-danger);
 }
 
 #app-facetime .ft-poster-date {
+  margin-top: 2px;
   font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: var(--ft-muted);
-}
-
-#app-facetime .ft-poster-card.has-portrait .ft-poster-type,
-#app-facetime .ft-poster-card.has-portrait .ft-poster-date {
-  color: rgba(255, 255, 255, 0.9);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  color: var(--ft-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #app-facetime .ft-poster-call-btn {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
   border-radius: 50%;
-  background: var(--ft-soft);
-  color: var(--ft-text);
+  border: 0;
+  background: var(--ft-green-soft) !important;
+  color: var(--ft-green) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  padding: 0;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
 }
 
-#app-facetime .ft-poster-card.has-portrait .ft-poster-call-btn {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
+html[data-theme="dark"] #app-facetime .ft-poster-call-btn {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-facetime .ft-poster-call-btn {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+  }
 }
 
 #app-facetime .ft-poster-call-btn svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke: none;
 }
 
-/* 联络人列表与搜索结果 */
-#app-facetime .ft-list-card {
-  background: var(--ft-card);
-  border-radius: 20px;
-  border: 0.5px solid var(--ft-border);
-  overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-}
-
-#app-facetime .ft-contact-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-bottom: 0.5px solid var(--ft-div);
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-#app-facetime .ft-contact-row:last-child {
-  border-bottom: none;
-}
-
-#app-facetime .ft-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--ft-soft);
-  border: 0.5px solid var(--ft-border);
-  overflow: hidden;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  color: var(--ft-sub);
-}
-
-#app-facetime .ft-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-#app-facetime .ft-contact-info {
-  flex: 1;
-  min-width: 0;
-}
-
-#app-facetime .ft-contact-name {
-  font-size: var(--app-font-size, 15px);
-  font-weight: 600;
-  color: var(--ft-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#app-facetime .ft-contact-sub {
-  margin-top: 2px;
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: var(--ft-sub);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#app-facetime .ft-contact-call-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--ft-green-soft);
-  color: var(--ft-green);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease;
-}
-
-#app-facetime .ft-contact-call-btn svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* 搜索页 */
-#app-facetime .ft-search-card {
-  background: var(--ft-card);
-  border-radius: 16px;
-  border: 0.5px solid var(--ft-border);
-  padding: 6px 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-#app-facetime .ft-search-card svg {
-  width: 16px;
-  height: 16px;
-  color: var(--ft-muted);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-
-#app-facetime .ft-search-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--ft-text);
-  font-family: inherit;
-  font-size: max(16px, var(--app-font-size, 15px));
-  padding: 6px 0;
-}
-
-#app-facetime .ft-search-clear {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ft-soft);
-  color: var(--ft-sub);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-#app-facetime .ft-search-clear.show {
-  display: inline-flex;
-}
-
-#app-facetime .ft-sec-label {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  font-weight: 600;
-  color: var(--ft-sub);
-  margin: 12px 4px 8px;
-}
-
-/* 空状态 */
-#app-facetime .ft-empty {
+/* 空状态卡片（柔和绿调，去纯黑死硬块） */
+#app-facetime .ft-empty-card {
   background: var(--ft-card);
   border-radius: 22px;
   border: 0.5px solid var(--ft-border);
-  padding: 36px 22px;
+  box-shadow: var(--ft-shadow);
+  padding: 30px 22px;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
 }
 
 #app-facetime .ft-empty-icon {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
   border-radius: 50%;
-  background: var(--ft-soft);
-  color: var(--ft-sub);
+  background: var(--ft-green-soft);
+  color: var(--ft-green);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 #app-facetime .ft-empty-icon svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
+  width: 24px;
+  height: 24px;
   stroke: currentColor;
+  fill: none;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 #app-facetime .ft-empty-title {
-  font-size: var(--app-font-size, 15px);
-  font-weight: 600;
+  margin: 0 0 6px;
+  font-size: calc(var(--app-font-size, 15px) + 1px);
+  font-weight: 700;
   color: var(--ft-text);
 }
 
 #app-facetime .ft-empty-desc {
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: var(--ft-sub);
+  margin: 0 0 18px;
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
   line-height: 1.5;
+  color: var(--ft-sub);
 }
 
-#app-facetime .ft-empty-btn {
-  margin-top: 4px;
-  height: 36px;
-  padding: 0 18px;
+#app-facetime .ft-primary-btn {
+  border: 0;
   border-radius: 999px;
-  background: var(--ft-accent-bg);
-  color: var(--ft-accent-fg);
-  font-size: calc(var(--app-font-size, 15px) - 1px);
+  padding: 10px 22px;
+  font-size: var(--app-font-size, 15px);
   font-weight: 600;
-  display: inline-flex;
+  background: var(--ft-green) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(40, 205, 65, 0.24);
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+/* Tab 3 搜索 */
+#app-facetime .ft-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ft-card);
+  border: 0.5px solid var(--ft-border);
+  border-radius: 16px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  box-shadow: var(--ft-shadow);
+}
+
+#app-facetime .ft-search-box svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  stroke: var(--ft-sub);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#app-facetime .ft-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ft-text);
+  font-family: inherit;
+  font-size: max(16px, var(--app-font-size, 15px));
+}
+
+#app-facetime .ft-search-clear {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ft-slot);
+  color: var(--ft-sub);
+  display: none;
   align-items: center;
   justify-content: center;
+  padding: 0;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
 }
 
-/* =========================================================
-   52px 分体液态玻璃底栏（视讯 / 联络人 + 独立圆形搜索键，选中变绿）
-   ========================================================= */
-#app-facetime .ft-bottom-wrap {
+#app-facetime .ft-search-clear.is-show {
+  display: inline-flex;
+}
+
+#app-facetime .ft-section-label {
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  color: var(--ft-sub);
+  margin: 0 0 8px 4px;
+}
+
+#app-facetime .ft-search-gap {
+  height: 14px;
+}
+
+/* 分体液态玻璃底栏（左2格视讯/联络人 + 右独立52px圆形搜索，仅打开态接收点击） */
+#app-facetime .ft-bottom-row {
   position: absolute;
   left: 16px;
   right: 16px;
   bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) * 0.55 + 6px));
-  z-index: 25;
   display: flex;
   align-items: center;
   gap: 10px;
+  z-index: 20;
   pointer-events: none;
 }
 
-#app-facetime .ft-tab-bar,
+#app-facetime .ft-bottom-bar,
 #app-facetime .ft-search-fab {
   position: relative !important;
   inset: auto !important;
@@ -698,100 +692,73 @@ html[data-theme="dark"] #app-facetime .ft-back {
   top: auto !important;
   bottom: auto !important;
   transform: none !important;
+  margin: 0 !important;
   pointer-events: none;
 }
 
-#app-facetime.open .ft-tab-bar,
+#app-facetime.open .ft-bottom-bar,
 #app-facetime.open .ft-search-fab {
   pointer-events: auto;
 }
 
-#app-facetime .ft-tab-bar {
+#app-facetime .ft-bottom-bar {
   flex: 1;
   height: 52px;
   border-radius: 999px;
   padding: 5px;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
   align-items: center;
+  gap: 4px;
 }
 
-#app-facetime .ft-tab-indicator {
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  width: calc(50% - 5px);
-  height: calc(100% - 10px);
-  border-radius: 999px;
-  background: var(--ft-tab-bg);
-  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
-  pointer-events: none;
-}
-
-#app-facetime .ft-tab-bar.is-contacts .ft-tab-indicator {
-  transform: translateX(100%);
-}
-
-#app-facetime .ft-tab-bar.is-search .ft-tab-indicator {
-  opacity: 0;
-}
-
-#app-facetime .ft-tab {
-  position: relative;
-  z-index: 1;
+#app-facetime .ft-tab-btn {
+  flex: 1;
   height: 100%;
+  border: 0;
   border-radius: 999px;
+  background: transparent;
+  color: var(--ft-text);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  color: var(--ft-text);
-  opacity: 0.64;
+  padding: 0;
   cursor: pointer;
-  transition: color 0.18s ease, opacity 0.18s ease, transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  opacity: 0.72;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
 
-#app-facetime .ft-tab svg {
+#app-facetime .ft-tab-btn svg {
   width: 19px;
   height: 19px;
-  fill: none;
   stroke: currentColor;
+  fill: none;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#app-facetime .ft-tab span {
+#app-facetime .ft-tab-btn span {
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
 }
 
-#app-facetime .ft-tab.active {
+#app-facetime .ft-tab-btn.is-active {
+  opacity: 1;
   color: var(--ft-green) !important;
-  opacity: 1 !important;
+  background: rgba(0, 0, 0, 0.06);
 }
 
-#app-facetime .ft-tab-badge {
-  position: absolute;
-  top: 3px;
-  right: calc(50% - 18px);
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--ft-danger) !important;
-  color: #ffffff !important;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
-  display: none;
+html[data-theme="dark"] #app-facetime .ft-tab-btn.is-active {
+  background: rgba(255, 255, 255, 0.14);
 }
 
-#app-facetime .ft-tab-badge.show {
-  display: inline-block;
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) #app-facetime .ft-tab-btn.is-active {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 #app-facetime .ft-search-fab {
@@ -799,105 +766,98 @@ html[data-theme="dark"] #app-facetime .ft-back {
   height: 52px;
   flex: 0 0 52px;
   border-radius: 50%;
+  border: 0;
   padding: 0;
-  display: flex;
+  color: var(--ft-text);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--ft-text);
-  opacity: 0.78;
   cursor: pointer;
-  transition: color 0.18s ease, opacity 0.18s ease, transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
 }
 
 #app-facetime .ft-search-fab svg {
   width: 20px;
   height: 20px;
-  fill: none;
   stroke: currentColor;
+  fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#app-facetime .ft-search-fab.active {
+#app-facetime .ft-search-fab.is-active {
   color: var(--ft-green) !important;
-  opacity: 1 !important;
 }
 
-/* =========================================================
-   全屏视频通话层（沉浸暗色）
-   ========================================================= */
+/* 统一按压反馈（与 JS PRESS_SEL 一一对应） */
+#app-facetime .ft-back-btn.is-pressed,
+#app-facetime .ft-icon-btn.is-pressed,
+#app-facetime .ft-search-fab.is-pressed,
+#app-facetime .ft-rec-call-btn.is-pressed,
+#app-facetime .ft-poster-call-btn.is-pressed,
+#app-facetime .ft-ctrl-btn.is-pressed,
+#app-facetime .ft-send-btn.is-pressed {
+  transform: scale(0.91) !important;
+}
+
+#app-facetime .ft-rec-call-btn.is-pressed,
+#app-facetime .ft-poster-call-btn.is-pressed {
+  background: var(--ft-green-press) !important;
+}
+
+#app-facetime .ft-poster-card.is-pressed,
+#app-facetime .ft-primary-btn.is-pressed,
+#app-facetime .ft-pill-btn.is-pressed,
+#app-facetime .ft-tab-btn.is-pressed,
+#app-facetime .ft-modal-btn.is-pressed,
+#app-facetime .ft-snap-thumb.is-pressed {
+  transform: scale(0.965);
+}
+
+#app-facetime .ft-rec-row.is-pressed {
+  background: var(--ft-slot);
+}
+
+/* 全屏视频通话层 */
 #app-facetime .ft-call-layer {
   position: absolute;
   inset: 0;
   z-index: 60;
-  background: #0a0a0c;
-  color: #ffffff;
   display: none;
   flex-direction: column;
+  background: #0d0f12;
+  color: #ffffff;
   overflow: hidden;
-  animation: ftFadeIn 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: ftFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#app-facetime .ft-call-layer.open {
+#app-facetime .ft-call-layer.is-open {
   display: flex;
 }
 
-@keyframes ftFadeIn {
-  from { opacity: 0; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-#app-facetime .ft-remote-bg {
+#app-facetime .ft-call-bg {
   position: absolute;
   inset: 0;
   background-size: cover;
-  background-position: center top;
-  background-repeat: no-repeat;
-  transition: filter 0.3s ease;
+  background-position: center;
+  filter: blur(22px) brightness(0.45);
+  transform: scale(1.12);
 }
 
-#app-facetime .ft-remote-bg::after {
-  content: "";
+#app-facetime .ft-call-portrait {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.56) 0%,
-    rgba(0, 0, 0, 0.08) 28%,
-    rgba(0, 0, 0, 0.12) 56%,
-    rgba(0, 0, 0, 0.78) 100%
-  );
-}
-
-#app-facetime .ft-remote-fallback {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1;
-}
-
-#app-facetime .ft-remote-fallback-circle {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 38px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
-}
-
-#app-facetime .ft-remote-fallback-circle img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0.92;
+}
+
+#app-facetime .ft-call-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.12) 38%, rgba(0, 0, 0, 0.78) 100%);
 }
 
 #app-facetime .ft-call-top {
@@ -908,45 +868,57 @@ html[data-theme="dark"] #app-facetime .ft-back {
 }
 
 #app-facetime .ft-call-name {
-  font-size: calc(var(--app-font-size, 15px) + 6px);
+  font-size: calc(var(--app-font-size, 15px) + 7px);
   font-weight: 700;
-  color: #ffffff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 
 #app-facetime .ft-call-status {
   margin-top: 4px;
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  color: rgba(255, 255, 255, 0.8);
-  font-variant-numeric: tabular-nums;
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
+  color: rgba(255, 255, 255, 0.82);
 }
 
-/* 可拖拽我的小窗（PiP） */
+#app-facetime .ft-scene-pill {
+  position: relative;
+  z-index: 4;
+  align-self: center;
+  max-width: calc(100% - 36px);
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.62);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  font-size: calc(var(--app-font-size, 15px) - 2.5px);
+  color: rgba(255, 255, 255, 0.92);
+  display: none;
+  text-align: center;
+}
+
+#app-facetime .ft-scene-pill.is-show {
+  display: inline-block;
+}
+
 #app-facetime .ft-pip {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
   right: 16px;
-  width: 90px;
-  height: 124px;
+  width: 96px;
+  height: 132px;
   border-radius: 18px;
   overflow: hidden;
-  background: rgba(28, 28, 30, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
-  z-index: 8;
+  z-index: 6;
+  background: #1c1c1e;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  touch-action: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  touch-action: none;
-  transition: left 0.26s cubic-bezier(0.32, 0.72, 0, 1), top 0.26s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-#app-facetime .ft-pip.is-dragging {
-  transition: none;
-}
-
-#app-facetime .ft-pip-img {
+#app-facetime .ft-pip img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -954,341 +926,365 @@ html[data-theme="dark"] #app-facetime .ft-back {
   object-fit: cover;
 }
 
-#app-facetime .ft-pip-off {
-  position: relative;
-  z-index: 2;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-}
-
-#app-facetime .ft-pip.is-cam-off .ft-pip-img {
-  display: none;
-}
-
-#app-facetime .ft-pip.is-cam-off .ft-pip-off {
-  display: flex;
-}
-
 #app-facetime .ft-pip-tag {
   position: absolute;
   left: 6px;
+  right: 6px;
   bottom: 6px;
-  z-index: 3;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.56);
-  color: rgba(255, 255, 255, 0.88);
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.58);
   font-size: 10px;
-}
-
-/* 镜头画面胶囊 + 口语台词区 */
-#app-facetime .ft-stage-overlay {
-  position: relative;
-  z-index: 5;
-  margin-top: auto;
-  padding: 0 18px 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-#app-facetime .ft-scene-pill {
-  max-width: 100%;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(20, 20, 24, 0.62);
-  border: 0.5px solid rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.86);
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  line-height: 1.4;
+  color: #ffffff;
   text-align: center;
-  display: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#app-facetime .ft-scene-pill.show {
-  display: block;
+#app-facetime .ft-pip.is-cam-off img {
+  opacity: 0.18;
+}
+
+#app-facetime .ft-call-spacer {
+  flex: 1;
 }
 
 #app-facetime .ft-subtitle-box {
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: 18px;
-  background: rgba(14, 14, 18, 0.66);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  font-size: var(--app-font-size, 15px);
-  line-height: 1.5;
-  text-align: center;
-  max-height: 132px;
+  position: relative;
+  z-index: 4;
+  margin: 0 18px 12px;
+  max-height: 24vh;
   overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(20, 20, 22, 0.66);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  font-size: var(--app-font-size, 15px);
+  line-height: 1.55;
+  color: #ffffff;
+  display: none;
 }
 
-/* 通话中按需输入框 */
-#app-facetime .ft-call-input-bar {
+#app-facetime .ft-subtitle-box.is-show {
+  display: block;
+}
+
+#app-facetime .ft-call-dock {
   position: relative;
-  z-index: 6;
-  padding: 8px 14px;
-  display: none;
+  z-index: 5;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 18px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#app-facetime .ft-call-composer {
+  display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(20, 20, 24, 0.88);
-  border-top: 0.5px solid rgba(255, 255, 255, 0.12);
-}
-
-#app-facetime .ft-call-input-bar.open {
-  display: flex;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 6px 6px 6px 14px;
 }
 
 #app-facetime .ft-call-input {
   flex: 1;
   min-width: 0;
-  height: 38px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 0.5px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.12);
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: #ffffff;
   font-family: inherit;
   font-size: max(16px, var(--app-font-size, 15px));
-  outline: none;
 }
 
-#app-facetime .ft-call-send {
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 999px;
+#app-facetime .ft-call-input::placeholder {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+#app-facetime .ft-send-btn {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  border: 0;
   background: var(--ft-green);
   color: #ffffff;
-  font-size: calc(var(--app-font-size, 15px) - 1px);
-  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
   cursor: pointer;
-  flex-shrink: 0;
 }
 
-/* 底部控制条 */
-#app-facetime .ft-call-controls {
-  position: relative;
-  z-index: 6;
-  margin: 0 14px max(14px, calc(env(safe-area-inset-bottom, 0px) * 0.6 + 8px));
-  padding: 10px 8px;
-  border-radius: 28px;
-  background: rgba(30, 30, 34, 0.62);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 0.5px solid rgba(255, 255, 255, 0.16);
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
+#app-facetime .ft-send-btn:disabled {
+  opacity: 0.45;
 }
 
-#app-facetime .ft-ctrl-btn {
+#app-facetime .ft-ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#app-facetime .ft-ctrl-item {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  cursor: pointer;
 }
 
-#app-facetime .ft-ctrl-circle {
-  width: 44px;
-  height: 44px;
+#app-facetime .ft-ctrl-btn {
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
+  border: 0.5px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease, color 0.16s ease;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease;
 }
 
-#app-facetime .ft-ctrl-circle svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
+#app-facetime .ft-ctrl-btn svg {
+  width: 22px;
+  height: 22px;
   stroke: currentColor;
-  stroke-width: 1.95;
+  fill: none;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-#app-facetime .ft-ctrl-label {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.84);
-  line-height: 1;
-}
-
-#app-facetime .ft-ctrl-btn.is-active .ft-ctrl-circle {
+#app-facetime .ft-ctrl-btn.is-active {
   background: #ffffff;
-  color: #111111;
+  color: #1c1c1e;
 }
 
-#app-facetime .ft-ctrl-btn.is-hangup .ft-ctrl-circle {
-  background: #ff3b30;
+#app-facetime .ft-ctrl-btn.is-hangup {
+  background: var(--ft-danger);
+  border-color: transparent;
   color: #ffffff;
 }
 
-#app-facetime .ft-ctrl-btn.is-hangup .ft-ctrl-circle svg {
+#app-facetime .ft-ctrl-btn.is-hangup svg {
   fill: currentColor;
   stroke: none;
   transform: rotate(135deg);
 }
 
-#app-facetime .ft-shutter-flash {
+#app-facetime .ft-ctrl-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+#app-facetime .ft-shutter {
   position: absolute;
   inset: 0;
   z-index: 20;
   background: #ffffff;
   opacity: 0;
+  display: none;
   pointer-events: none;
-  transition: opacity 0.18s ease;
 }
 
-#app-facetime .ft-shutter-flash.flash {
-  opacity: 0.72;
+#app-facetime .ft-shutter.is-flash {
+  display: block;
+  animation: ftShutter 0.28s ease-out;
 }
 
-/* =========================================================
-   通用弹窗（通话详情 / 镜头画面 / 提示弹窗 / 快照大图）
-   ========================================================= */
-#app-facetime .ft-modal {
+/* 模态弹窗（灰底白卡统一规范 + 键盘贴顶支持） */
+#app-facetime .ft-modal-mask {
   position: absolute;
   inset: 0;
   z-index: 80;
-  background: rgba(0, 0, 0, 0.46);
   display: none;
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
+  background: rgba(0, 0, 0, 0.46);
 }
 
-#app-facetime .ft-modal.open {
+#app-facetime .ft-modal-mask.is-open {
   display: flex;
-  animation: ftModalIn 0.2s ease;
+  animation: ftFadeIn 0.18s ease;
 }
 
-#app-facetime .ft-modal.is-kb-open {
+#app-facetime .ft-modal-mask.kb-open {
   align-items: flex-start;
   padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
 }
 
-@keyframes ftModalIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-#app-facetime .ft-sheet {
+#app-facetime .ft-modal-card {
   width: 100%;
   max-width: 360px;
   max-height: 82%;
-  background: var(--ft-bg);
-  border: 0.5px solid var(--ft-border);
-  border-radius: 24px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+  background: var(--ft-card);
+  color: var(--ft-text);
+  border-radius: 22px;
+  border: 0.5px solid var(--ft-border);
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+  animation: ftFadeUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-#app-facetime .ft-sheet-head {
-  padding: 16px 18px 12px;
+#app-facetime .ft-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  padding: 14px 16px 10px;
+  border-bottom: 0.5px solid var(--ft-sep);
 }
 
-#app-facetime .ft-sheet-title {
+#app-facetime .ft-modal-title {
+  margin: 0;
   font-size: calc(var(--app-font-size, 15px) + 1px);
   font-weight: 700;
-  color: var(--ft-text);
 }
 
-#app-facetime .ft-sheet-body {
+#app-facetime .ft-modal-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ft-slot);
+  color: var(--ft-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+#app-facetime .ft-modal-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 16px 14px;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 16px;
+}
+
+#app-facetime .ft-modal-foot {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 0.5px solid var(--ft-sep);
 }
 
-#app-facetime .ft-sheet-card {
-  background: var(--ft-card);
-  border-radius: 16px;
-  border: 0.5px solid var(--ft-border);
-  padding: 12px 14px;
-}
-
-#app-facetime .ft-sheet-input {
-  width: 100%;
-  box-sizing: border-box;
-  border: 0.5px solid var(--ft-border);
+#app-facetime .ft-modal-btn {
+  flex: 1;
+  border: 0;
   border-radius: 12px;
-  background: var(--ft-inset);
+  padding: 10px 12px;
+  font-size: var(--app-font-size, 15px);
+  font-weight: 600;
+  background: var(--ft-slot);
+  color: var(--ft-text);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+#app-facetime .ft-modal-btn.is-green {
+  background: var(--ft-green);
+  color: #ffffff;
+}
+
+#app-facetime .ft-modal-btn.is-danger {
+  background: rgba(255, 59, 48, 0.12);
+  color: var(--ft-danger);
+}
+
+/* 弹窗内部表单与卡片层次 */
+#app-facetime .ft-field-input {
+  width: 100%;
+  border: 0.5px solid var(--ft-border);
+  border-radius: 14px;
+  background: var(--ft-slot);
   color: var(--ft-text);
   font-family: inherit;
   font-size: max(16px, var(--app-font-size, 15px));
   padding: 10px 12px;
-  outline: none;
+  outline: 0;
   resize: none;
 }
 
-#app-facetime .ft-sheet-btns {
-  padding: 0 16px 16px;
+#app-facetime .ft-scene-preview {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  display: none;
+  background: var(--ft-slot);
+}
+
+#app-facetime .ft-scene-preview.is-show {
+  display: block;
+}
+
+#app-facetime .ft-modal-mask.kb-open .ft-scene-preview {
+  max-height: 74px;
+}
+
+#app-facetime .ft-detail-item {
+  background: var(--ft-slot);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+#app-facetime .ft-detail-top {
   display: flex;
-  gap: 10px;
-}
-
-#app-facetime .ft-btn {
-  flex: 1;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--ft-card);
-  border: 0.5px solid var(--ft-border);
-  color: var(--ft-text);
-  font-size: var(--app-font-size, 15px);
-  font-weight: 600;
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  color: var(--ft-sub);
 }
 
-#app-facetime .ft-btn.primary {
-  background: var(--ft-accent-bg);
-  color: var(--ft-accent-fg);
-  border-color: transparent;
-}
-
-#app-facetime .ft-btn.danger {
+#app-facetime .ft-detail-del {
+  border: 0;
+  background: transparent;
   color: var(--ft-danger);
+  font-size: calc(var(--app-font-size, 15px) - 2px);
+  font-weight: 600;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+#app-facetime .ft-detail-line {
+  margin-top: 6px;
+  font-size: calc(var(--app-font-size, 15px) - 1px);
+  line-height: 1.45;
+  color: var(--ft-text);
 }
 
 #app-facetime .ft-snap-strip {
   display: flex;
   gap: 8px;
+  margin-top: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
 }
 
 #app-facetime .ft-snap-thumb {
-  width: 68px;
-  height: 92px;
-  border-radius: 12px;
+  width: 54px;
+  height: 72px;
+  flex: 0 0 54px;
+  border-radius: 10px;
   overflow: hidden;
-  flex-shrink: 0;
-  background: var(--ft-soft);
   border: 0.5px solid var(--ft-border);
+  padding: 0;
+  background: var(--ft-card);
   cursor: pointer;
 }
 
@@ -1299,78 +1295,56 @@ html[data-theme="dark"] #app-facetime .ft-back {
   display: block;
 }
 
-#app-facetime .ft-log-item {
+#app-facetime .ft-snap-full {
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--ft-slot);
+  display: block;
+}
+
+#app-facetime .ft-snap-caption {
+  margin-top: 10px;
   font-size: calc(var(--app-font-size, 15px) - 1px);
   line-height: 1.5;
-  padding: 8px 0;
-  border-bottom: 0.5px solid var(--ft-div);
+  color: var(--ft-text);
 }
 
-#app-facetime .ft-log-item:last-child {
-  border-bottom: none;
-}
-
-#app-facetime .ft-log-role {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  font-weight: 600;
-  color: var(--ft-sub);
-  margin-bottom: 2px;
-}
-
-#app-facetime .ft-log-scene {
-  font-size: calc(var(--app-font-size, 15px) - 3px);
-  color: var(--ft-muted);
-  margin-bottom: 2px;
-}
-
-/* 站内轻提示 */
+/* Toast（深色补描边防融入黑底） */
 #app-facetime .ft-toast {
   position: absolute;
   left: 50%;
   top: calc(env(safe-area-inset-top, 0px) + 56px);
-  transform: translateX(-50%) translateY(-8px) scale(0.95);
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: var(--ft-toast-bg);
-  color: var(--ft-toast-fg);
-  border: 0.5px solid var(--ft-toast-border);
-  font-size: calc(var(--app-font-size, 15px) - 2px);
-  font-weight: 500;
+  transform: translateX(-50%);
   z-index: 95;
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+  max-width: calc(100% - 40px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.92);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: calc(var(--app-font-size, 15px) - 1.5px);
+  text-align: center;
+  display: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
 }
 
-#app-facetime .ft-toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0) scale(1);
+#app-facetime .ft-toast.is-show {
+  display: block;
 }
 
-/* 触控按压态（1-to-1 对齐 JS PRESS_SEL） */
-#app-facetime .ft-back.is-pressed,
-#app-facetime .ft-pill-btn.is-pressed,
-#app-facetime .ft-icon-btn.is-pressed,
-#app-facetime .ft-poster-call-btn.is-pressed,
-#app-facetime .ft-contact-call-btn.is-pressed,
-#app-facetime .ft-tab.is-pressed,
-#app-facetime .ft-search-fab.is-pressed,
-#app-facetime .ft-empty-btn.is-pressed,
-#app-facetime .ft-call-send.is-pressed,
-#app-facetime .ft-btn.is-pressed,
-#app-facetime .ft-snap-thumb.is-pressed,
-#app-facetime .ft-search-clear.is-pressed {
-  transform: scale(0.92);
+@keyframes ftFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-#app-facetime .ft-poster-card.is-pressed {
-  transform: scale(0.97);
+@keyframes ftFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-#app-facetime .ft-contact-row.is-pressed {
-  background: var(--ft-press);
-}
-
-#app-facetime .ft-ctrl-btn.is-pressed .ft-ctrl-circle {
-  transform: scale(0.88);
+@keyframes ftShutter {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
 }
